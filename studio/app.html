@@ -1591,10 +1591,11 @@ async function renderWachstum() {
     const gh = t.gehirne && t.gehirne.getestet && t.gehirne.getestet.length ? `<div><b>Neue Gehirne geprüft:</b> ${t.gehirne.getestet.map(g => esc(g.modell.split("/").pop()) + " " + g.note + " %").join(" · ")}</div>` : "";
     const wa = t.wartung && t.wartung.code ? `<div><b>Programm geprüft:</b> ${t.wartung.code.probleme.length ? "⚠ " + t.wartung.code.probleme.length + " Probleme" : "✅ keine Fehler im Code"} · ${t.wartung.fehlerarten || 0} Fehlerarten ausgewertet</div>` : "";
     const er = t.erfinder && (t.erfinder.ideen || t.erfinder.programmieren) ? `<div><b>💡 Erfinder-Zeit:</b> ${t.erfinder.programmieren && t.erfinder.programmieren.thema ? "Programmieren gelernt: " + esc(t.erfinder.programmieren.thema) + " · " : ""}${t.erfinder.problem ? "erforscht: " + esc(t.erfinder.problem) + " · " : ""}${(t.erfinder.ideen || []).length} Idee(n)</div>` : "";
+    const sk = t.skills && ((t.skills.aufgeraeumt && t.skills.aufgeraeumt.zusammengefuehrt && t.skills.aufgeraeumt.zusammengefuehrt.length) || (t.skills.gesucht && t.skills.gesucht.neu)) ? `<div><b>🧠 Skill-Gehirn:</b> ${(t.skills.aufgeraeumt.zusammengefuehrt || []).map(z => "„" + esc(z.aus[0]) + "“ + „" + esc(z.aus[1]) + "“ → „" + esc(z.neu) + "“").join(" · ")}${t.skills.gesucht && t.skills.gesucht.neu ? ((t.skills.aufgeraeumt.zusammengefuehrt || []).length ? " · " : "") + "neu gelernt: „" + esc(t.skills.gesucht.neu) + "“" : ""}</div>` : "";
     const pr = t.pruefung && t.pruefung.note !== undefined ? `<div><b>Prüfung:</b> ${t.pruefung.note} %</div>` : "";
     return `<details class="wsTag"><summary>🌙 ${esc(t.zeit)} <span class="muted small">(${esc(t.grund)}, ${t.dauer || 0} s)</span></summary>
       ${r.ruhig ? `<div class="muted">${esc(r.text)}</div>` : ""}${liste("👍 Gut gelaufen", r.gut)}${liste("👎 Nicht gut", r.schlecht)}${liste("💡 Gelernt", r.gelernt)}
-      ${vor ? `<div><b>Vorschläge – nur mit deinem OK:</b>${vor}</div>` : ""}${ng ? `<div><b>Selbst nachgeforscht:</b><ul>${ng}</ul></div>` : ""}${wsp}${er}${gh}${wa}${pr}</details>`;
+      ${vor ? `<div><b>Vorschläge – nur mit deinem OK:</b>${vor}</div>` : ""}${ng ? `<div><b>Selbst nachgeforscht:</b><ul>${ng}</ul></div>` : ""}${wsp}${sk}${er}${gh}${wa}${pr}</details>`;
   }).join("") || `<div class="muted">Noch keine Abendrunde. Die erste kommt heute Nacht – oder starte sie jetzt von Hand.</div>`;
   const ersteTag = $("#wsTagebuch details"); if (ersteTag) ersteTag.open = true;
   $("#wsTagebuch").querySelectorAll("[data-va]").forEach(b => b.onclick = async () => {

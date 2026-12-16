@@ -494,6 +494,7 @@ def abendrunde(grund="nachts"):
                               ("erfinder", erfinder_zeit),
                               ("fehler", aus_fehlern_lernen),
                               ("widersprueche", widersprueche_pruefen),
+                              ("skills", lambda: skills_nachts(seit)),
                               ("meinungen", meinungen_nachdenken),
                               ("werkzeuge", werkzeug_wunsch_nachts),
                               ("gehirne", neue_gehirne),
@@ -556,6 +557,40 @@ def widersprueche_pruefen():
     """Nahe Einträge in Wissensbuch, Merkzettel und Meinungsbuch auf Widersprüche prüfen (siehe widerspruch.py)."""
     import widerspruch
     return widerspruch.pruefen(H["frage"], H["stark"], _json_aus, _massstab(), H.get("mem"))
+
+
+def skill_themen(seit):
+    """Aus den Fragen des Tages und Wendys Interessen: Aufgabenarten, für die sich eine Fertigkeit lohnt."""
+    try:
+        zeilen = H["mem"]._x("SELECT content FROM messages WHERE role = 'user' AND ts > ? ORDER BY id DESC LIMIT 30",
+                             (seit,)).fetchall()
+    except Exception:
+        zeilen = []
+    fragen = [str(z[0])[:200] for z in zeilen if z and len(str(z[0]).split()) >= 3]
+    eigene = [i["thema"] for i in interessen()][:5]
+    if not fragen and not eigene:
+        return []
+    text, _ = H["frage"]([
+        {"role": "system", "content": "Du entscheidest selbst, welche neuen Fertigkeiten (Schritt-für-Schritt-Anleitungen) "
+         "du lernen willst. Wähle aus den Fragen deines Nutzers und deinen eigenen Interessen bis zu 3 ARTEN von "
+         "Aufgaben, die immer wieder vorkommen können und für die eine Anleitung wirklich hilft (z. B. „Bewerbung "
+         "schreiben“, „Woche planen“). Keine einmaligen Fakten-Fragen (Uhrzeit, Wetter, Wissen). Kurz, 2–5 Wörter. "
+         "Antworte NUR als JSON: {\"themen\": [\"…\"]}"},
+        {"role": "user", "content": "Fragen heute:\n" + "\n".join(f"- {f}" for f in fragen) +
+         ("\n\nDeine Interessen: " + ", ".join(eigene) if eigene else "")}], H["stark"])
+    return [str(t).strip()[:80] for t in (_json_aus(text) or {}).get("themen") or [] if str(t).strip()][:3]
+
+
+def skills_nachts(seit):
+    """Skill-Gehirn: ähnliche Fertigkeiten zusammenführen und höchstens eine neue im Internet lernen (rezepte.py)."""
+    import rezepte
+    bericht = {"aufgeraeumt": rezepte.zusammenfuehren(H["frage"], H["stark"], _json_aus)}
+    try:
+        themen = skill_themen(seit)
+    except Exception:
+        themen = []
+    bericht["gesucht"] = rezepte.suchen(H["frage"], H["stark"], _json_aus, _internet, themen)
+    return bericht
 
 
 def erfinder_zeit():
