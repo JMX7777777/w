@@ -1309,5 +1309,19 @@
  "Anna (Pocket TTS) – weiblich, sehr natürlich": "Anna (Pocket TTS) – female, very natural",
  "Datenschutz-Wächter an/aus": "Privacy guard on/off",
  "🛡️ Datenschutz-Wächter: AN – klicken zum Ausschalten": "🛡️ Privacy guard: ON – click to switch off",
- "⚠️ Datenschutz-Wächter: AUS – klicken zum Einschalten": "⚠️ Privacy guard: OFF – click to switch on"
+ "⚠️ Datenschutz-Wächter: AUS – klicken zum Einschalten": "⚠️ Privacy guard: OFF – click to switch on",
+ "Wächter bei deinem eigenen Claude/ChatGPT an/aus": "Guard for your own Claude/ChatGPT on/off",
+ "Wächter auch bei deinem eigenen Claude Code und ChatGPT-Plan (empfohlen)": "Guard also for your own Claude Code and ChatGPT plan (recommended)",
+ "Fremde Gehirne (z. B. die Gratis-Gehirne) und hochgeladene Dokumente schützt der Wächter immer – auch wenn dieser Schalter aus ist. Ist dein Claude-Kontingent zu 95 % verbraucht, ist er von selbst wieder ganz an.": "The guard always protects other brains (e.g. the free brains) and uploaded documents – even when this switch is off. When 95 % of your Claude quota is used, it switches fully back on by itself.",
+ "🛡️ Wächter: AN – auch bei deinem eigenen Claude/ChatGPT. Klicken zum Ausschalten": "🛡️ Guard: ON – also for your own Claude/ChatGPT. Click to switch off",
+ "⚠️ Wächter bei deinem eigenen Claude/ChatGPT: AUS – fremde Gehirne und Dokumente bleiben geschützt. Klicken zum Einschalten": "⚠️ Guard for your own Claude/ChatGPT: OFF – other brains and documents stay protected. Click to switch on",
+ "Dann gehen deine Gespräche mit deinem eigenen Claude Code oder ChatGPT-Plan ungeschützt raus. Fremde Gehirne und hochgeladene Dokumente schützt der Wächter weiter.": "Then your conversations with your own Claude Code or ChatGPT plan go out unprotected. The guard keeps protecting other brains and uploaded documents.",
+ "Die Fertigkeit kommt ins Archiv (Obsidian: 06_Skills/_Archiv).": "The skill goes to the archive (Obsidian: 06_Skills/_Archiv).",
+ "Fertigkeit entfernen?": "Remove skill?",
+ "Zusammengeführt": "Merged",
+ "aus zwei zusammengeführt": "merged from two",
+ "neu gelernt: „": "newly learned: “",
+ "– dort kannst du sie auch lesen und ändern.": "– you can read and change them there too.",
+ "– z. B. wie deine Briefe aussehen sollen. Passt eine neue Aufgabe dazu, nutzt Watson diese Fertigkeit. Alle Fertigkeiten liegen als Notizen in deinem Obsidian-Ordner": "– e.g. how your letters should look. When a new task fits, Watson uses this skill. All skills are notes in your Obsidian folder",
+ "🧠 Skill-Gehirn:": "🧠 Skill brain:"
 }

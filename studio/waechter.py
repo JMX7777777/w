@@ -264,13 +264,48 @@ def _json_text(argumente, fn):
         return fn(argumente)
 
 
-def schuetze_nachrichten(messages):
+DOKUMENT_MARKE = "\n\n[Dokument „"          # so hängen Laptop und Handy ein eingelesenes Dokument an
+
+
+def _nur_daten_schuetzen(m, sitzung, b):
+    """Nur Daten schützen: angehängte Dokumente und Werkzeug-Ergebnisse (gelesene Mails, Dateien, Webseiten …).
+    Das Gespräch selbst bleibt, wie es ist (für dein eigenes Claude Code / deinen ChatGPT-Plan, Schalter aus)."""
+    inhalt = m.get("content")
+    if m.get("role") == "tool":
+        if isinstance(inhalt, str):
+            m["content"] = _schuetze_wert(inhalt, sitzung, b)
+        elif isinstance(inhalt, list):
+            for teil in inhalt:
+                if isinstance(teil.get("text"), str):
+                    teil["text"] = _schuetze_wert(teil["text"], sitzung, b)
+        return
+    if m.get("role") != "user":
+        return
+
+    def dok(text):
+        i = text.find(DOKUMENT_MARKE)
+        return text if i < 0 else text[:i] + _schuetze_wert(text[i:], sitzung, b)
+    if isinstance(inhalt, str):
+        m["content"] = dok(inhalt)
+    elif isinstance(inhalt, list):
+        for teil in inhalt:
+            if isinstance(teil.get("text"), str):
+                teil["text"] = dok(teil["text"])
+
+
+def schuetze_nachrichten(messages, nur_daten=False):
     """-> (geschützte Kopie der Nachrichten, Bericht). Das Original bleibt unverändert.
+    nur_daten=True: nur Dokumente und Werkzeug-Ergebnisse schützen, das Gespräch bleibt (eigenes Claude/ChatGPT).
     Wirft BildGesperrt, wenn ein Bild dabei ist und es nicht ausdrücklich erlaubt wurde."""
     sitzung, b = aktuelle_sitzung(), _bericht()
     if not _modell_bereit():
         b["eingeschraenkt"] = True
     out = copy.deepcopy(messages)
+    if nur_daten:
+        for m in out:
+            _nur_daten_schuetzen(m, sitzung, b)
+        sitzung.speichern()
+        return out, b
     for m in out:
         inhalt = m.get("content")
         if isinstance(inhalt, str):

@@ -30,10 +30,11 @@ def test_nichts_echtes_geht_raus_und_antwort_ist_echt(ws):
     assert msg["tool_calls"][0]["function"]["arguments"] == '{"an": "jan@x.de"}'
 
 
-def test_waechter_aus(ws, monkeypatch):
+def test_waechter_aus_eigenes_claude(ws, monkeypatch):
     ws, gesendet = ws
     monkeypatch.setattr(ws, "load_config", lambda: {"waechter": False})
-    ws.brain_message("m", [{"role": "user", "content": "jan@x.de"}], "k")
+    monkeypatch.setattr(ws.claude_code, "fast_leer", lambda: False)
+    ws.brain_message("claude-code/sonnet", [{"role": "user", "content": "jan@x.de"}], "k")
     assert "jan@x.de" in str(gesendet[0])
 
 
@@ -50,7 +51,7 @@ def test_absturz_sendet_nicht(ws, monkeypatch):
 
 def test_systemtext_hat_hinweis(ws):
     ws, _ = ws
-    assert "[PERSON_1]" in ws.build_system({"waechter": True}) and "[PERSON_1]" not in ws.build_system({"waechter": False})
+    assert "[PERSON_1]" in ws.build_system({"waechter": True})
 
 
 def test_bildschirmfoto_ohne_erlaubnis_gesperrt(ws, monkeypatch):

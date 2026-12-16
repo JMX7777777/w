@@ -938,7 +938,7 @@ class Handler(BaseHTTPRequestHandler):
         r = H["api"].dokument_lesen(str(pfad))
         r["gespeichert"] = str(pfad)
         try:                                   # 🛡️ Datenschutz-Wächter: Vorschau, was davon rausginge
-            if r.get("text") and H["api"].get_config().get("waechter", True) is not False:
+            if r.get("text"):                  # Dokumente schützt der Wächter immer (auch Schalter aus)
                 r["vorschau"] = H["api"].waechter_vorschau(r["text"])
         except Exception:
             pass

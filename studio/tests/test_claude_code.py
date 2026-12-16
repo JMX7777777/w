@@ -102,7 +102,7 @@ def test_nachricht_ruft_claude_sicher_auf(cfg, tmp_path, monkeypatch):
     assert a[a.index("--tools") + 1] == ""                       # Claude Code darf selbst NICHTS am PC tun
     assert a[a.index("--model") + 1] == "opus"
     assert "--no-session-persistence" in a and "--strict-mcp-config" in a
-    assert a[a.index("--output-format") + 1] == "json"
+    assert a[a.index("--output-format") + 1] == "stream-json"
     assert m["system_text"] == "Du bist Watson."
     assert "[Nutzer]\nHallo" in m["input"]
     assert "ANTHROPIC_API_KEY" not in m["env"]                    # immer über das Abo, nie still über bezahlte API
@@ -145,3 +145,40 @@ def test_status_fuer_oberflaeche(cfg):
     s = claude_code.status()
     assert s["gefunden"] and s["an"] and s["modell"] == "sonnet"
     assert set(s["modelle"]) == {"sonnet", "opus", "haiku"}
+
+
+def lauf_strom(auslastung, zuruecksetzen_in=3600, merken=None):
+    """Wie `claude -p --output-format stream-json --verbose`: Zeilen mit Ereignissen, zuletzt das Ergebnis."""
+    def starten(args, **kw):
+        if merken is not None:
+            merken.update(args=args)
+        zeilen = [
+            {"type": "system", "subtype": "init"},
+            {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "unifiedWindows": {
+                "five_hour": {"utilization": auslastung, "resetsAt": time.time() + zuruecksetzen_in, "status": "allowed"},
+                "seven_day": {"utilization": 0.10, "resetsAt": time.time() + 86400, "status": "allowed"}}}},
+            {"type": "result", "subtype": "success", "is_error": False, "result": "Hallo Jim!"}]
+        return subprocess.CompletedProcess(args, 0, "\n".join(json.dumps(z) for z in zeilen), "")
+    return starten
+
+
+def test_strom_ausgabe_und_kontingent_fast_leer(cfg):
+    m = {}
+    msg, _ = claude_code.nachricht("claude-code/sonnet", [{"role": "user", "content": "Hi"}],
+                                   starten=lauf_strom(0.96, merken=m))
+    assert msg["content"] == "Hallo Jim!"
+    a = m["args"]
+    assert a[a.index("--output-format") + 1] == "stream-json" and "--verbose" in a
+    assert claude_code.fast_leer() is True
+    assert "95" in claude_code.fast_leer_hinweis()
+
+
+def test_kontingent_unter_95_prozent(cfg):
+    claude_code.nachricht("claude-code/sonnet", [{"role": "user", "content": "Hi"}], starten=lauf_strom(0.94))
+    assert claude_code.fast_leer() is False and claude_code.fast_leer_hinweis() == ""
+
+
+def test_kontingent_nach_zuruecksetzen_wieder_frei(cfg):
+    claude_code.nachricht("claude-code/sonnet", [{"role": "user", "content": "Hi"}],
+                          starten=lauf_strom(0.99, zuruecksetzen_in=-60))
+    assert claude_code.fast_leer() is False

@@ -25,6 +25,8 @@ ENTFERNEN = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 H = {}                                  # Helfer aus watson_studio: load_config, save_config, daten (Ordner)
 
 WERKZEUG_RE = re.compile(r"<werkzeug>\s*(.*?)\s*</werkzeug>", re.S)
+FAST_LEER = 0.95                        # ab 95 % verbrauchtem Kontingent wird der Wächter wach (Wunsch JMX, 16.12.2026)
+_kontingent = {}                        # zuletzt gemeldete Auslastung je Zeitfenster: {"five_hour": (0.74, resetsAt)}
 
 
 class ClaudeFehler(RuntimeError):
@@ -166,6 +168,34 @@ def antwort_lesen(text):
 
 
 # ---------------- Claude Code fragen ----------------
+def kontingent_merken(info):
+    """Merkt sich, wie viel vom Claude-Abo verbraucht ist (aus dem rate_limit_event von `claude -p`)."""
+    for name, w in ((info.get("unifiedWindows") or {}).items()):
+        try:
+            _kontingent[name] = (float(w.get("utilization")), float(w.get("resetsAt") or 0))
+        except (TypeError, ValueError):
+            pass
+
+
+def auslastung():
+    """Höchste noch gültige Auslastung (0..1) über alle Zeitfenster; abgelaufene Fenster zählen nicht."""
+    jetzt = time.time()
+    werte = [u for u, bis in _kontingent.values() if not bis or bis > jetzt]
+    return max(werte, default=0.0)
+
+
+def fast_leer():
+    """True, wenn das Claude-Kontingent zu mindestens 95 % verbraucht ist -> der Wächter wird wach."""
+    return auslastung() >= FAST_LEER
+
+
+def fast_leer_hinweis():
+    if not fast_leer():
+        return ""
+    return (f"🛡️ Dein Claude-Kontingent ist zu {int(auslastung() * 100)} % verbraucht – der Datenschutz-Wächter ist "
+            "jetzt wach (ab 95 %), damit beim Umspringen auf ein anderes Gehirn nichts ungeschützt rausgeht.")
+
+
 def _fehler_einordnen(text):
     t = (text or "").lower()
     if "limit" in t or "rate" in t or "usage" in t:
@@ -195,7 +225,7 @@ def nachricht(model, messages, tools=None, timeout=180, starten=subprocess.run):
             f.write(system or "Du bist Watson, ein hilfsbereiter Assistent.")
         args = [exe, "-p", "--tools", "", "--strict-mcp-config", "--setting-sources", "",
                 "--no-session-persistence", "--model", modell, "--system-prompt-file", sys_datei,
-                "--output-format", "json"]
+                "--output-format", "stream-json", "--verbose"]   # stream-json meldet auch die Auslastung des Abos
         env = {k: v for k, v in os.environ.items() if k not in ENTFERNEN}
         try:
             r = starten(args, input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -210,9 +240,17 @@ def nachricht(model, messages, tools=None, timeout=180, starten=subprocess.run):
             os.remove(sys_datei)
         except OSError:
             pass
-    try:
-        d = json.loads((r.stdout or "").strip().splitlines()[-1])
-    except (ValueError, IndexError):
+    d = None
+    for zeile in (r.stdout or "").strip().splitlines():
+        try:
+            e = json.loads(zeile)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get("type") == "rate_limit_event":
+            kontingent_merken(e.get("rate_limit_info") or {})
+        elif isinstance(e, dict) and (e.get("type") == "result" or "result" in e):
+            d = e
+    if d is None:
         _fehler_einordnen((r.stderr or r.stdout or "").strip())
     if d.get("is_error") or d.get("subtype") not in (None, "success"):
         _fehler_einordnen(str(d.get("result") or d.get("subtype") or r.stderr))

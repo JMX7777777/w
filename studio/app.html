@@ -385,7 +385,7 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
           </div>
           <textarea id="input" placeholder="Schreib Watson etwas – oder sag „Hey Watson …“"></textarea>
           <button id="docBtn" class="iconBtn" style="display:none" title="Dokument einlesen (PDF, Word, TXT)"><i class="ti ti-paperclip"></i></button>
-          <button id="wSchalter" class="iconBtn" title="Datenschutz-Wächter an/aus"><i class="ti ti-shield-check"></i></button>
+          <button id="wSchalter" class="iconBtn" title="Wächter bei deinem eigenen Claude/ChatGPT an/aus"><i class="ti ti-shield-check"></i></button>
           <button id="micBtn" class="iconBtn" title="Drücken und sprechen"><i class="ti ti-microphone"></i></button>
           <button id="gespraechBtn" class="iconBtn" title="Gesprächsmodus: einfach reden – Watson hört dauerhaft zu"><i class="ti ti-wave-sine"></i></button>
           <button id="stopBtn" style="display:none" title="Watson sofort anhalten"><i class="ti ti-player-stop"></i> Stopp</button>
@@ -638,7 +638,8 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
       <div class="pageHead"><h1><i class="ti ti-settings"></i>Einstellungen</h1><p>Aussehen und weitere Möglichkeiten.</p></div>
       <div class="card"><h3><i class="ti ti-shield-lock"></i>Datenschutz-Wächter</h3>
         <div class="muted small" style="margin-bottom:10px">Bevor Watson etwas an ein KI-Gehirn im Internet schickt, ersetzt der Wächter persönliche Daten (Namen, E-Mail, Telefon, IBAN, Anschrift …) durch Platzhalter wie [PERSON_1]. Die echten Daten bleiben auf deinem Laptop und kommen in der Antwort wieder hinein. Der Wächter arbeitet gründlich, aber nicht perfekt – er ist keine Rechtsberatung.</div>
-        <div class="row"><label><input type="checkbox" id="wOn"> Datenschutz-Wächter benutzen (empfohlen)</label></div>
+        <div class="row"><label><input type="checkbox" id="wOn"> Wächter auch bei deinem eigenen Claude Code und ChatGPT-Plan (empfohlen)</label></div>
+        <div class="muted small" style="margin-top:6px">Fremde Gehirne (z. B. die Gratis-Gehirne) und hochgeladene Dokumente schützt der Wächter immer – auch wenn dieser Schalter aus ist. Ist dein Claude-Kontingent zu 95 % verbraucht, ist er von selbst wieder ganz an.</div>
         <div class="row" style="margin-top:10px"><span class="lbl">Immer schützen</span><input type="text" id="wSchuetzen" placeholder="z. B. eigene Firma, Kunden – mit Komma trennen" style="flex:1;min-width:260px"></div>
         <div class="row" style="margin-top:6px"><span class="lbl">Nie schützen</span><input type="text" id="wFrei" placeholder="Wörter, die kein Name sind – mit Komma trennen" style="flex:1;min-width:260px"></div></div>
       <div class="card"><h3><i class="ti ti-palette"></i>Aussehen</h3>
@@ -2657,18 +2658,18 @@ async function init() {
     const an = cfg.waechter !== false, b = $("#wSchalter");
     b.innerHTML = `<i class="ti ti-${an ? "shield-check" : "shield-off"}"></i>`;
     b.style.color = an ? "#2e9d57" : "#c0392b";
-    b.title = an ? "🛡️ Datenschutz-Wächter: AN – klicken zum Ausschalten" : "⚠️ Datenschutz-Wächter: AUS – klicken zum Einschalten";
+    b.title = an ? "🛡️ Wächter: AN – auch bei deinem eigenen Claude/ChatGPT. Klicken zum Ausschalten" : "⚠️ Wächter bei deinem eigenen Claude/ChatGPT: AUS – fremde Gehirne und Dokumente bleiben geschützt. Klicken zum Einschalten";
     $("#wOn").checked = an;
   };
   $("#wSchalter").onclick = async () => {
     const an = cfg.waechter !== false;
-    if (an && !(await frage("🛡️ Wächter ausschalten?", "Dann gehen Namen, E-Mails, Telefonnummern und andere persönliche Daten ungeschützt an die KI-Gehirne im Internet.", {ja: "Ausschalten"}))) return;
+    if (an && !(await frage("🛡️ Wächter ausschalten?", "Dann gehen deine Gespräche mit deinem eigenen Claude Code oder ChatGPT-Plan ungeschützt raus. Fremde Gehirne und hochgeladene Dokumente schützt der Wächter weiter.", {ja: "Ausschalten"}))) return;
     cfg.waechter = !an; save({waechter: cfg.waechter}); wSchalterZeigen();
   };
   wSchalterZeigen();
   $("#wOn").checked = cfg.waechter !== false;
   $("#wOn").onchange = async e => {
-    if (!e.target.checked && !(await frage("🛡️ Wächter ausschalten?", "Dann gehen Namen, E-Mails, Telefonnummern und andere persönliche Daten ungeschützt an die KI-Gehirne im Internet.", {ja: "Ausschalten", nein: "Anlassen", art: "warnung"}))) { e.target.checked = true; return; }
+    if (!e.target.checked && !(await frage("🛡️ Wächter ausschalten?", "Dann gehen deine Gespräche mit deinem eigenen Claude Code oder ChatGPT-Plan ungeschützt raus. Fremde Gehirne und hochgeladene Dokumente schützt der Wächter weiter.", {ja: "Ausschalten", nein: "Anlassen", art: "warnung"}))) { e.target.checked = true; return; }
     cfg.waechter = e.target.checked; save({waechter: cfg.waechter}); wSchalterZeigen();
   };
   const wListe = v => v.split(",").map(x => x.trim()).filter(Boolean);
@@ -2930,7 +2931,7 @@ async function dateienEinlesen() {
   }
   if (!namen.length) return;
   const dokText = teile.join("\n\n").slice(0, 40000);
-  if (cfg.waechter !== false && !(await waechterVorschau(dokText, namen.join(", ")))) {
+  if (!(await waechterVorschau(dokText, namen.join(", ")))) {          // Dokumente schützt der Wächter immer
     status("🛡️ Dokument nicht übernommen – es geht nichts raus."); return;
   }
   aktivDokument = {name: namen.join(", "), text: dokText};

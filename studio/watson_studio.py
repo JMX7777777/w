@@ -229,8 +229,7 @@ def build_system(cfg):
     lt = selbst.lehren_text(user)
     if lt:
         text += "\n\n" + lt
-    if waechter.aktiv(cfg):
-        text += WAECHTER_HINWEIS
+    text += WAECHTER_HINWEIS          # immer: auch bei Schalter aus kommen Dokumente/fremde Gehirne mit Platzhaltern
     return text
 
 
@@ -368,18 +367,23 @@ def zeit_merken(was, sekunden):
 def brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort=None):
     """Watsons Tür nach draußen. Seit 03.12.2026 mit Datenschutz-Wächter: vor dem Senden werden persönliche Daten
     durch Platzhalter ersetzt, in der Antwort (Text und Werkzeug-Aufträge) wieder eingesetzt. Kann der Wächter nicht
-    prüfen, wird NICHT gesendet (nie still ungeschützt)."""
-    if not waechter.aktiv(load_config()):
-        return _brain_message_roh(model, messages, api_key, tools, timeout, erstes_wort)
+    prüfen, wird NICHT gesendet (nie still ungeschützt).
+    Seit 16.12.2026 je nach Ziel (Wunsch JMX): fremde Gehirne immer geschützt. Dein eigenes Claude Code / dein
+    ChatGPT-Plan: der Schild-Schalter entscheidet über das Gespräch – Dokumente und gelesene Daten (Werkzeug-
+    Ergebnisse) bleiben immer geschützt. Ist das Claude-Kontingent zu 95 % verbraucht, ist der Wächter wieder ganz an."""
+    eigenes = chatgpt_plan.ist_chatgpt(model) or claude_code.ist_claude(model)
+    nur_daten = (eigenes and not waechter.aktiv(load_config())
+                 and not (claude_code.ist_claude(model) and claude_code.fast_leer()))
     try:
         t0 = time.time()
-        geschuetzt, _ = waechter.schuetze_nachrichten(messages)
-        zeit_merken("Wächter", time.time() - t0)
+        geschuetzt, _ = (waechter.schuetze_nachrichten(messages, nur_daten=True) if nur_daten
+                         else waechter.schuetze_nachrichten(messages))
+        zeit_merken("Wächter (nur Daten)" if nur_daten else "Wächter", time.time() - t0)
     except waechter.BildGesperrt:
         raise
     except Exception as e:
         raise RuntimeError("🛡️ Der Datenschutz-Wächter konnte die Nachricht nicht prüfen – sie wurde NICHT gesendet "
-                           f"({type(e).__name__}). Du kannst den Wächter unter Einstellungen kurz ausschalten.")
+                           f"({type(e).__name__}). Versuch es gleich noch einmal.")
     t0 = time.time()
     msg, used = _brain_message_roh(model, geschuetzt, api_key, tools, timeout, erstes_wort)
     zeit_merken(f"Gehirn {str(used).split('/')[-1]}", time.time() - t0)
@@ -1858,6 +1862,8 @@ class Api:
                 grund = f"{dirigent.NAMEN.get(kat, kat)} → 💬 dein ChatGPT-Plan ({cfg.get('chatgpt_modell')})"
             gewaehlt = brain
             seen.append("🎼 Dirigent: " + grund)
+            if claude_code.ist_claude(brain) and claude_code.fast_leer_hinweis():
+                seen.append(claude_code.fast_leer_hinweis())
         n = int(payload.get("rat_anzahl", cfg.get("rat_anzahl", 0)) or 0)
         if n > 0 and not getattr(self, "_stop", False):
             answers, asked = self._council(cfg, [{"role": "system", "content": system}] + history, n)
