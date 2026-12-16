@@ -12,6 +12,8 @@ Erkennung, alles offline:
   4. kleines lokales Erkennungs-Modell für unbekannte Namen (waechter_modell.py)
 Der Wächter ist nicht perfekt. Er senkt das Risiko stark, ist aber keine Rechtsgarantie.
 """
+import collections
+import hashlib
 import json
 import re
 import threading
@@ -97,12 +99,46 @@ def _wort_treffer(text, wert, art):
     return [Fund(m.start(), m.end(), art, m.group()) for m in re.finditer(muster, text)]
 
 
+_MODELL_MERKER = collections.OrderedDict()          # Absatz-Fingerabdruck -> Funde des Namens-Modells
+_MERKER_MAX = 4000
+_merker_lock = threading.Lock()
+_ABSATZ = re.compile(r"\n\s*\n")
+
+
+def _absatz_personen(m, absatz):
+    k = hashlib.sha256(absatz.encode("utf-8", "replace")).hexdigest()
+    with _merker_lock:
+        if k in _MODELL_MERKER:
+            _MODELL_MERKER.move_to_end(k)
+            return _MODELL_MERKER[k]
+    funde = tuple((a, e, w) for a, e, w in m.finde_personen(absatz))
+    with _merker_lock:
+        _MODELL_MERKER[k] = funde
+        while len(_MODELL_MERKER) > _MERKER_MAX:
+            _MODELL_MERKER.popitem(last=False)
+    return funde
+
+
 def _modell_personen(text):
+    """Funde des Namens-Modells, Absatz für Absatz. Das Modell liefert für denselben Absatz immer dasselbe – darum
+    merkt sich der Wächter das Ergebnis pro Absatz (Tempo, 16.12.2026: vorher wurden die langen Anweisungen bei JEDER
+    Frage komplett neu geprüft, weil sich ein kleiner Teil darin geändert hatte – 5–8 s). Neue oder geänderte Absätze
+    prüft das Modell wie immer; Regeln, Listen und Namen der Sitzung laufen weiter bei jedem Text."""
     try:
         import waechter_modell
         if not waechter_modell.bereit():
             return []
-        return [Fund(a, e, "PERSON", w) for a, e, w in waechter_modell.finde_personen(text)]
+        out, pos = [], 0
+        for trenner in list(_ABSATZ.finditer(text)) + [None]:
+            ende = trenner.start() if trenner else len(text)
+            if trenner and ende - pos < 80:
+                continue                     # kurze Absätze (Überschriften) mit dem nächsten prüfen -> mehr Zusammenhang
+            absatz = text[pos:ende]
+            if absatz.strip():
+                out += [Fund(pos + a, pos + e, "PERSON", w) for a, e, w in _absatz_personen(waechter_modell, absatz)]
+            if trenner:
+                pos = trenner.end()
+        return out
     except Exception:
         return []
 

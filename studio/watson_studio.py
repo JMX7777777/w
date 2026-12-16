@@ -356,6 +356,15 @@ def is_free_model(model):
         chatgpt_plan.ist_chatgpt(model) or claude_code.ist_claude(model)     # Claude Code: über das eigene Claude-Abo
 
 
+_ZEITEN = threading.local()                       # Zeitmessung pro Antwort (wo geht die Zeit hin?)
+
+
+def zeit_merken(was, sekunden):
+    liste = getattr(_ZEITEN, "liste", None)
+    if liste is not None:
+        liste.append(f"{was} {sekunden:.1f}s")
+
+
 def brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort=None):
     """Watsons Tür nach draußen. Seit 03.12.2026 mit Datenschutz-Wächter: vor dem Senden werden persönliche Daten
     durch Platzhalter ersetzt, in der Antwort (Text und Werkzeug-Aufträge) wieder eingesetzt. Kann der Wächter nicht
@@ -363,13 +372,17 @@ def brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort
     if not waechter.aktiv(load_config()):
         return _brain_message_roh(model, messages, api_key, tools, timeout, erstes_wort)
     try:
+        t0 = time.time()
         geschuetzt, _ = waechter.schuetze_nachrichten(messages)
+        zeit_merken("Wächter", time.time() - t0)
     except waechter.BildGesperrt:
         raise
     except Exception as e:
         raise RuntimeError("🛡️ Der Datenschutz-Wächter konnte die Nachricht nicht prüfen – sie wurde NICHT gesendet "
                            f"({type(e).__name__}). Du kannst den Wächter unter Einstellungen kurz ausschalten.")
+    t0 = time.time()
     msg, used = _brain_message_roh(model, geschuetzt, api_key, tools, timeout, erstes_wort)
+    zeit_merken(f"Gehirn {str(used).split('/')[-1]}", time.time() - t0)
     return waechter.zuruecksetzen_nachricht(msg), used
 
 
@@ -1796,7 +1809,9 @@ class Api:
         if payload.get("chat_id") and fehlerbuch.KORREKTUR_RE.match(text):
             self._korrektur_merken(chat_id, text)          # Nutzer korrigiert Watson -> ins Fehlerbuch
         self._user_mid = MEM.add_message(chat_id, "user", text)   # damit die Oberfläche die Nachricht später bearbeiten kann
+        _ZEITEN.liste, t_kontext = [], time.time()
         system = build_system(cfg) + "\n\n" + self._context(cfg, text, chat_id)
+        zeit_merken("Kontext", time.time() - t_kontext)
         seen = []
         look = payload.get("look")
         if look:
@@ -1882,6 +1897,9 @@ class Api:
                             gewaehlt, extra)
 
     def _fertig(self, chat_id, text, kat, answer, used, tools, t_start, gewaehlt, extra=None):
+        zeiten, _ZEITEN.liste = getattr(_ZEITEN, "liste", None), None
+        if zeiten is not None:
+            protokoll("watson__zeiten", {"gesamt": round(time.time() - t_start, 1)}, " · ".join(zeiten))
         """Antwort abschließen: Lehrer-Frage herauslösen, ins Lernbuch eintragen, im Gedächtnis speichern."""
         lehrer = None
         m = LEHRER_RE.search(answer or "")
