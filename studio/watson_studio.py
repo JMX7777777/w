@@ -2335,6 +2335,7 @@ class Api:
         if an:                                   # wieder einschalten -> Pause/Grenze/Anmeldung neu probieren
             cfg.pop("claude_code_pause_bis", None)
             cfg["claude_code_status"] = "ok"
+            cfg["model"] = dirigent.ID           # nur der Dirigent wählt Claude Code (sonst bliebe es ungenutzt)
         save_config(cfg)
         protokoll("watson__claude_code", {"an": cfg.get("claude_code_an"), "modell": cfg.get("claude_code_modell")}, "ok")
         return claude_code.status()
