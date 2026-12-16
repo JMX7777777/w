@@ -8,65 +8,164 @@ Passt eine neue Aufgabe zu einem Rezept, bekommt das Gehirn das Rezept als Anlei
 """
 import json
 import re
+import shutil
 import threading
 import time
 
 import pfade
 
-DATEI = pfade.DATEN / "rezepte.json"
-_lock = threading.Lock()
+# Skill-Gehirn (16.12.2026): jede Fertigkeit ist eine Notiz im Obsidian-Tresor des Nutzers, damit er sie lesen,
+# ändern und selbst schreiben kann. Zähler und Merker liegen getrennt, damit sich die Notizen nicht ständig ändern.
+ORDNER = pfade.WATSON_HOME / "06_Skills"
+ARCHIV = ORDNER / "_Archiv"
+NUTZUNG = pfade.DATEN / "skills.json"
+DATEI = pfade.DATEN / "rezepte.json"                  # alter Speicher (bis 1.8) – wird einmal umgezogen
+_lock = threading.RLock()
 STOP = set("der die das ein eine einer eines und oder aber ich du er sie es wir mir mich dir dich ist sind war wie was "
            "wer wo wann warum mit von zu zum zur im in am an auf für bei über unter nach vor aus bitte kannst kann "
            "soll mein meine dein deine watson nicht noch auch nur schon sehr mal dann wenn als so ja nein".split())
+_SCHRITT = re.compile(r"^\s*(?:\d+[.)]|[-*•])\s+(.*\S)\s*$")
 
 
 def _woerter(t):
     return {w for w in re.findall(r"[a-zäöüß0-9]{3,}", (t or "").lower()) if w not in STOP}
 
 
-def _laden():
+def _dateiname(titel):
+    n = re.sub(r'[<>:"/\\|?*\x00-\x1f#\[\]^]', "", titel)
+    n = re.sub(r"\s+", " ", n).strip(" .")[:80]
+    return n or "Fertigkeit"
+
+
+def _nutzung():
     try:
-        return json.loads(DATEI.read_text(encoding="utf-8"))
+        d = json.loads(NUTZUNG.read_text(encoding="utf-8"))
     except Exception:
-        return {"naechste": 1, "rezepte": []}
+        d = {}
+    d.setdefault("benutzt", {})
+    d.setdefault("geprueft", {})
+    return d
 
 
-def _speichern(d):
-    tmp = DATEI.with_suffix(".tmp")
+def _nutzung_speichern(d):
+    NUTZUNG.parent.mkdir(parents=True, exist_ok=True)
+    tmp = NUTZUNG.with_suffix(".tmp")
     tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(DATEI)
+    tmp.replace(NUTZUNG)
+
+
+def _lesen(pfad):
+    text = pfad.read_text(encoding="utf-8", errors="replace")
+    meta = {}
+    m = re.match(r"^---\s*\n(.*?)\n---\s*\n?", text, re.S)
+    if m:
+        for z in m.group(1).splitlines():
+            if ":" in z:
+                k, v = z.split(":", 1)
+                meta[k.strip().lower()] = v.strip()
+        text = text[m.end():]
+    titel, schritte, frei = "", [], []
+    for z in text.splitlines():
+        if not z.strip():
+            continue
+        h = re.match(r"^\s*#+\s+(.*\S)", z)
+        if h:
+            titel = titel or h.group(1)
+            continue
+        s = _SCHRITT.match(z)
+        if s:
+            schritte.append(s.group(1))
+        else:
+            frei.append(z.strip())
+    return {"id": pfad.stem, "titel": titel or pfad.stem, "wann": meta.get("wann", ""),
+            "schritte": schritte or frei, "quelle": meta.get("quelle", "Nutzer"),
+            "erstellt": meta.get("erstellt", ""), "quellen": meta.get("quellen", "")}
+
+
+def _schreiben(pfad, titel, wann, schritte, quelle, erstellt, quellen=""):
+    kopf = ["---", f"wann: {wann}", f"quelle: {quelle}", f"erstellt: {erstellt}"]
+    if quellen:
+        kopf.append(f"quellen: {quellen}")
+    kopf += ["---", "", f"# {titel}", ""]
+    ORDNER.mkdir(parents=True, exist_ok=True)
+    pfad.write_text("\n".join(kopf + [f"{i}. {s}" for i, s in enumerate(schritte, 1)]) + "\n", encoding="utf-8")
 
 
 def liste():
-    return sorted(_laden()["rezepte"], key=lambda r: (-r.get("benutzt", 0), r["titel"].lower()))
+    if not ORDNER.is_dir():
+        return []
+    zahl = _nutzung()["benutzt"]
+    out = []
+    for p in ORDNER.glob("*.md"):
+        try:
+            r = _lesen(p)
+        except Exception:
+            continue
+        if r["schritte"]:
+            r["benutzt"] = int(zahl.get(r["id"], 0))
+            out.append(r)
+    return sorted(out, key=lambda r: (-r["benutzt"], r["titel"].lower()))
 
 
-def speichern(titel, wann, schritte, quelle="Nutzer", rid=None):
-    titel = (titel or "").strip()[:120]
-    schritte = [s.strip() for s in (schritte or []) if s and s.strip()][:30]
+def speichern(titel, wann, schritte, quelle="Nutzer", rid=None, quellen=None):
+    titel = re.sub(r"\s+", " ", (titel or "")).strip()[:120]
+    schritte = [re.sub(r"\s+", " ", s).strip() for s in (schritte or []) if s and s.strip()][:30]
     if not titel or not schritte:
         raise ValueError("Ein Rezept braucht einen Titel und mindestens einen Schritt.")
+    wann = re.sub(r"\s+", " ", (wann or "")).strip()[:400]
+    quellen = " ".join(quellen) if isinstance(quellen, (list, tuple)) else (quellen or "")
     with _lock:
-        d = _laden()
-        if rid:
-            for r in d["rezepte"]:
-                if r["id"] == int(rid):
-                    r.update(titel=titel, wann=(wann or "").strip()[:400], schritte=schritte,
-                             geaendert=time.strftime("%d.%m.%Y"))
-                    _speichern(d)
-                    return r["id"]
-        rid = d["naechste"]; d["naechste"] += 1
-        d["rezepte"].append({"id": rid, "titel": titel, "wann": (wann or "").strip()[:400], "schritte": schritte,
-                             "quelle": quelle, "erstellt": time.strftime("%d.%m.%Y"), "benutzt": 0})
-        _speichern(d)
-        return rid
+        if rid and (ORDNER / f"{rid}.md").exists():
+            p = ORDNER / f"{rid}.md"
+            alt = _lesen(p)
+            _schreiben(p, titel, wann, schritte, alt["quelle"] or quelle, alt["erstellt"] or time.strftime("%d.%m.%Y"),
+                       quellen or alt["quellen"])
+            return p.stem
+        basis = _dateiname(titel)
+        name, n = basis, 2
+        while (ORDNER / f"{name}.md").exists():
+            name = f"{basis} {n}"; n += 1
+        _schreiben(ORDNER / f"{name}.md", titel, wann, schritte, quelle, time.strftime("%d.%m.%Y"), quellen)
+        return name
+
+
+def archivieren(rid):
+    with _lock:
+        p = ORDNER / f"{rid}.md"
+        if not p.exists():
+            return
+        ARCHIV.mkdir(parents=True, exist_ok=True)
+        ziel = ARCHIV / p.name
+        n = 2
+        while ziel.exists():
+            ziel = ARCHIV / f"{p.stem} ({n}).md"; n += 1
+        shutil.move(str(p), str(ziel))
 
 
 def loeschen(rid):
+    """Nichts geht verloren: „Löschen“ verschiebt ins Archiv."""
+    archivieren(rid)
+
+
+def umziehen():
+    """Einmalig: alte Fertigkeiten aus rezepte.json werden Notizen in 06_Skills."""
     with _lock:
-        d = _laden()
-        d["rezepte"] = [r for r in d["rezepte"] if r["id"] != int(rid)]
-        _speichern(d)
+        if not DATEI.exists():
+            return 0
+        try:
+            alt = json.loads(DATEI.read_text(encoding="utf-8")).get("rezepte", [])
+        except Exception:
+            return 0
+        d = _nutzung()
+        for r in alt:
+            try:
+                rid = speichern(r.get("titel"), r.get("wann", ""), r.get("schritte", []), quelle=r.get("quelle", "Nutzer"))
+                d["benutzt"][rid] = int(r.get("benutzt", 0))
+            except ValueError:
+                pass
+        _nutzung_speichern(d)
+        DATEI.replace(DATEI.with_name(DATEI.name + ".umgezogen"))
+        return len(alt)
 
 
 def passend(aufgabe, anzahl=2):
@@ -75,7 +174,7 @@ def passend(aufgabe, anzahl=2):
     if not q:
         return []
     treffer = []
-    for r in _laden()["rezepte"]:
+    for r in liste():
         w = _woerter(r["titel"] + " " + r.get("wann", ""))
         gleich = q & w
         # Treffer: zwei gemeinsame Wörter – oder ein deutliches, längeres Wort (z. B. „bibelvers“, „bewerbung“)
@@ -89,15 +188,19 @@ def benutzt(rids):
     if not rids:
         return
     with _lock:
-        d = _laden()
-        for r in d["rezepte"]:
-            if r["id"] in rids:
-                r["benutzt"] = r.get("benutzt", 0) + 1
-        _speichern(d)
+        d = _nutzung()
+        for rid in rids:
+            d["benutzt"][str(rid)] = int(d["benutzt"].get(str(rid), 0)) + 1
+        _nutzung_speichern(d)
+
+
+def _herkunft(q):
+    return {"Watson": "selbst gelernt", "Internet": "selbst im Internet gelernt",
+            "Zusammengeführt": "aus zwei Fertigkeiten zusammengeführt"}.get(q, "vom Nutzer geschrieben")
 
 
 def als_text(rezepte_liste):
-    return "\n".join(f"FERTIGKEIT „{r['titel']}“ ({'selbst gelernt' if r.get('quelle') == 'Watson' else 'vom Nutzer geschrieben'}):\n" +
+    return "\n".join(f"FERTIGKEIT „{r['titel']}“ ({_herkunft(r.get('quelle'))}):\n" +
                      "\n".join(f"  {i}. {s}" for i, s in enumerate(r["schritte"], 1)) for r in rezepte_liste)
 
 

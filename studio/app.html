@@ -464,7 +464,7 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
         <div class="muted small" style="margin-bottom:10px">Wissen aus der <b>Lehrer-Brücke</b>: Fragen, die du einer anderen KI (ChatGPT, Claude, Gemini …) gestellt und Watson beigebracht hast – immer mit Quelle und Datum. Passt eine neue Frage dazu, nutzt Watson dieses Wissen.</div>
         <div id="wissenList"></div></div>
       <div class="card"><h3><i class="ti ti-list-check"></i>Fertigkeiten – erprobte Vorgehensweisen</h3>
-        <div class="muted small" style="margin-bottom:10px">Wenn eine Aufgabe am Computer geklappt hat, kann Watson sich das Vorgehen als Fertigkeit merken. Du kannst Watson auch <b>selbst Fertigkeiten beibringen</b> – z. B. wie deine Briefe aussehen sollen. Passt eine neue Aufgabe dazu, nutzt Watson diese Fertigkeit.</div>
+        <div class="muted small" style="margin-bottom:10px">Wenn eine Aufgabe am Computer geklappt hat, kann Watson sich das Vorgehen als Fertigkeit merken. Du kannst Watson auch <b>selbst Fertigkeiten beibringen</b> – z. B. wie deine Briefe aussehen sollen. Passt eine neue Aufgabe dazu, nutzt Watson diese Fertigkeit. Alle Fertigkeiten liegen als Notizen in deinem Obsidian-Ordner <b>06_Skills</b> – dort kannst du sie auch lesen und ändern.</div>
         <label class="row" style="gap:8px;margin:2px 0 10px;cursor:pointer;align-items:flex-start"><input type="checkbox" id="fkOhneFrage" style="margin-top:3px"><span><b>Watson darf Fertigkeiten selbst schreiben, ohne zu fragen</b><br><span class="muted small">Fertigkeiten sind Anleitungen (Wissen), kein fremder Programmcode. Du siehst sie hier und kannst jede löschen.</span></span></label>
         <div class="row" style="margin-bottom:10px"><button id="rezeptNeu"><i class="ti ti-plus"></i> Eigene Fertigkeit schreiben</button></div>
         <div id="rezeptNeuForm"></div>
@@ -1510,17 +1510,17 @@ async function fkSchalter() {
 async function renderRezepte() {
   const r = await P().rezepte_liste();
   $("#rezeptList").innerHTML = r.rezepte.map(x => `<div class="hit"><div class="row" style="align-items:flex-start"><span style="flex:1">
-      <b>${esc(x.titel)}</b> <span class="muted small">· ${x.quelle === "Watson" ? "selbst gelernt" : "von dir geschrieben"} · ${esc(x.erstellt)} · ${x.benutzt || 0}× benutzt</span>
+      <b>${esc(x.titel)}</b> <span class="muted small">· ${({Watson: "selbst gelernt", Internet: "selbst im Internet gelernt", "Zusammengeführt": "aus zwei zusammengeführt"})[x.quelle] || "von dir geschrieben"} · ${esc(x.erstellt)} · ${x.benutzt || 0}× benutzt</span>
       ${x.wann ? `<div class="muted small">Gilt für: ${esc(x.wann)}</div>` : ""}
       <ol class="small" style="margin:4px 0 0;padding-left:20px">${x.schritte.map(s => `<li>${esc(s)}</li>`).join("")}</ol><div class="rEdit"></div></span>
-      <button data-redit="${x.id}" class="ghost" title="Ändern"><i class="ti ti-pencil"></i></button><button data-rdel="${x.id}" class="ghost" title="Löschen"><i class="ti ti-trash"></i></button></div></div>`).join("")
+      <button data-redit="${esc(x.id)}" class="ghost" title="Ändern"><i class="ti ti-pencil"></i></button><button data-rdel="${esc(x.id)}" class="ghost" title="Ins Archiv"><i class="ti ti-trash"></i></button></div></div>`).join("")
     || `<div class="muted">Noch keine Fertigkeiten. Watson schlägt eine vor, wenn eine Aufgabe am Computer geklappt hat – oder du schreibst selbst eine, z. B. „So möchte ich meine Briefe haben“.</div>`;
   $("#rezeptList").querySelectorAll("[data-rdel]").forEach(b => b.onclick = async () => {
-    if (!(await frage("Fertigkeit löschen?", "Diese Fertigkeit wird gelöscht.", {ja: "Löschen"}))) return;
-    await P().rezept_loeschen(+b.dataset.rdel); renderRezepte();
+    if (!(await frage("Fertigkeit entfernen?", "Die Fertigkeit kommt ins Archiv (Obsidian: 06_Skills/_Archiv).", {ja: "Entfernen"}))) return;
+    await P().rezept_loeschen(b.dataset.rdel); renderRezepte();
   });
   $("#rezeptList").querySelectorAll("[data-redit]").forEach(b => b.onclick = () => {
-    const x = r.rezepte.find(y => y.id === +b.dataset.redit);
+    const x = r.rezepte.find(y => y.id === b.dataset.redit);
     rezeptFormular(b.closest(".hit").querySelector(".rEdit"), x, x.quelle, () => renderRezepte());
   });
 }
