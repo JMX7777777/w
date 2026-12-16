@@ -75,6 +75,7 @@ WINDOW = None
 OPENROUTER = "https://openrouter.ai/api/v1"
 
 DEFAULT_CONFIG = {
+    "fertigkeiten_ohne_frage": True,  # Skill-Gehirn: Wendy entscheidet selbst, was sie lernt (Wunsch JMX, 16.12.2026)
     "use_system": False,          # System-Auskunft + PowerShell (nur mit Freigabe des Nutzers, fragt vor jeder Nutzung)
     "api_key": "",
     "model": "openrouter/free",
@@ -825,6 +826,10 @@ def verknuepfung_anpassen(name):
     threading.Thread(target=los, daemon=True).start()
 
 
+try:
+    rezepte.umziehen()                            # Fertigkeiten aus rezepte.json -> Obsidian-Notizen (einmalig)
+except Exception as _e:
+    fehler_melden("Fertigkeiten umziehen", _e)
 verknuepfung_anpassen((load_config().get("charakter") or {}).get("name"))   # beim Start abgleichen (z. B. nach Installation)
 if OHREN:                                         # Aufwach-Wort folgt dem Namen der Assistentin (z. B. „Hey Wendy“)
     OHREN.name_holen = lambda: (load_config().get("charakter") or {}).get("name") or "Watson"
@@ -1930,7 +1935,7 @@ class Api:
         return {"ok": True, "id": rid}
 
     def rezept_loeschen(self, rid):
-        rezepte.loeschen(int(rid))
+        rezepte.loeschen(str(rid))
         return {"ok": True}
 
     def _fertigkeit_selbst(self, aufgabe, schritte):
