@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Watson</title>
+<title>W</title>
 <link rel="icon" href="assets/watson-logo.svg">
 <link rel="stylesheet" href="assets/tabler-icons.min.css">
 <script src="i18n.js"></script>
@@ -1118,7 +1118,7 @@ async function saveCharakter() {
   c.vorlage = (document.querySelector("input[name=cVorlage]:checked") || {}).value || "christlich";
   c.sprache = $("#cSprache").value || "de";
   if ($("#cLand").value.trim() !== (c.land_name || "")) { c.land_name = $("#cLand").value.trim(); c.land = ""; }
-  await save({charakter: c}); cfg.charakter = c;
+  await save({charakter: c}); cfg.charakter = c; if (window.watsonName) window.watsonName(botName());
   await renderCharakter();
   $("#cState").textContent = "✓ gespeichert – gilt ab der nächsten Nachricht";
 }
@@ -2555,6 +2555,7 @@ async function init() {
   if (!cfg.accent || cfg.accent === "#378ADD") cfg.accent = "#185FA5";
   applyLook();
   if (cfg.ui_sprache === "en" && window.watsonSprache) window.watsonSprache("en");   // Menüs auf Englisch
+  if (window.watsonName) window.watsonName(botName());          // „Watson“ -> gewählter Name
   try { models = await api("/api/models"); } catch (e) { status("Gehirn-Liste nicht ladbar – Internet?"); }
   document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
   document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => showTab(b.dataset.go));

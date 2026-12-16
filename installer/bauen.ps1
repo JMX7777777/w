@@ -1,10 +1,10 @@
-﻿# Baut Watson-Setup.exe – nur mit Windows-Bordmitteln (Compress-Archive + eingebauter .NET-Compiler csc.exe).
+﻿# Baut W-Setup.exe – nur mit Windows-Bordmitteln (Compress-Archive + eingebauter .NET-Compiler csc.exe).
 # Nimmt NUR Programm-Dateien mit – keine Einstellungen, Gespräche, Schlüssel oder Gedächtnis.
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Studio = Join-Path (Split-Path -Parent $Root) "studio"
 $Bau = Join-Path $Root "bau"; $Prog = Join-Path $Bau "programm"; $Aus = Join-Path $Root "Ausgabe"
-$Version = "1.7." + (Get-Date -Format "yyMMdd")
+$Version = "1.8." + (Get-Date -Format "yyMMdd")
 Remove-Item $Bau -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $Prog, $Aus | Out-Null
 $utf8bom = New-Object System.Text.UTF8Encoding($true)
@@ -38,13 +38,13 @@ Remove-Item $uvZip, (Join-Path $Bau "uvtmp") -Recurse -Force
 Copy-Item (Join-Path $Studio "assets\watson.ico"), (Join-Path $Studio "assets\watson-logo.png") $Bau
 Set-Content (Join-Path $Bau "version.txt") $Version -Encoding ascii
 
-# 4) Alles in eine Datei: payload.zip als Ressource in Watson-Setup.exe
+# 4) Alles in eine Datei: payload.zip als Ressource in W-Setup.exe
 $payload = Join-Path $Root "payload.zip"
 Remove-Item $payload -ErrorAction SilentlyContinue
 Compress-Archive -Path (Join-Path $Bau "*") -DestinationPath $payload -Force
 $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework\v4.0.30319\csc.exe" }
-$target = Join-Path $Aus "Watson-Setup.exe"
+$target = Join-Path $Aus "W-Setup.exe"
 Remove-Item $target -ErrorAction SilentlyContinue
 Push-Location $Root
 & $csc /nologo /target:winexe /optimize+ "/out:$target" "/win32icon:$(Join-Path $Studio 'assets\watson.ico')" `

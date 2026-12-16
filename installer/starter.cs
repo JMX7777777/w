@@ -1,4 +1,4 @@
-// Watson-Setup.exe: entpackt den Installer in einen Temp-Ordner und startet das Installationsfenster.
+// W-Setup.exe: entpackt den Installer in einen Temp-Ordner und startet das Installationsfenster.
 // Läuft OHNE Administrator-Rechte (siehe starter.manifest: asInvoker).
 using System;
 using System.Diagnostics;
@@ -12,7 +12,7 @@ class WatsonSetup
     [STAThread]
     static int Main(string[] args)
     {
-        string tmp = Path.Combine(Path.GetTempPath(), "Watson-Setup-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        string tmp = Path.Combine(Path.GetTempPath(), "W-Setup-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         try
         {
             Directory.CreateDirectory(tmp);
@@ -29,7 +29,7 @@ class WatsonSetup
         }
         catch (Exception e)
         {
-            MessageBox.Show("Watson setup could not be started / Watson konnte nicht gestartet werden:\n\n" + e.Message, "Watson", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show("W setup could not be started / W konnte nicht gestartet werden:\n\n" + e.Message, "W", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
         finally

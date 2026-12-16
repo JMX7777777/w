@@ -87,7 +87,7 @@ DEFAULT_CONFIG = {
                   "beschreibung": "Testablauf: antwortet mit Gruß und Uhrzeit"}],
     "voice": True,
     "theme": "system",
-    "charakter": {"name": "Watson", "nutzer": "", "anrede": "du", "vorlage": "freundlich", "eigenes": ""},
+    "charakter": {"name": "Wendy", "nutzer": "", "anrede": "du", "vorlage": "freundlich", "eigenes": ""},
     "waechter": True,          # Datenschutz-Wächter an (persönliche Daten -> Platzhalter, bevor etwas rausgeht)
     "waechter_frei": [],       # Wörter, die der Wächter nie ersetzen soll
     "waechter_schuetzen": [],  # Wörter, die er immer ersetzen soll (z. B. eigene Firma, Kunden)
@@ -132,7 +132,7 @@ EIGENE_MEINUNG = ("\n\nDU DARFST FREI LERNEN UND EINE EIGENE MEINUNG HABEN – w
                   "gesehen habe …“). Kommen neue Belege, lernst du dazu und änderst deine Meinung offen – wie jemand, "
                   "der nur rote Rosen kannte und dann gelbe sieht. Dein Maßstab bleibt dabei immer derselbe.")
 
-CHARAKTER_DEFAULT = {"name": "Watson", "nutzer": "", "anrede": "du", "vorlage": "christlich", "eigenes": "",
+CHARAKTER_DEFAULT = {"name": "Wendy", "nutzer": "", "anrede": "du", "vorlage": "christlich", "eigenes": "",
                      "massstab": "",      # Gewissen/Maßstab – leer = aus der Vorlage
                      "land": "", "land_name": "",   # wo der Nutzer wohnt (ISO-Kürzel + Name) – für die Gesetze
                      "sprache": "de"}     # in dieser Sprache hört, antwortet und spricht Watson
@@ -397,7 +397,7 @@ def _brain_message_roh(model, messages, api_key, tools=None, timeout=180, erstes
     req = urllib.request.Request(OPENROUTER + "/chat/completions", body, {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {api_key}",
-        "X-Title": "Watson",
+        "X-Title": "W",
     })
     try:
         if erstes_wort:
@@ -511,7 +511,7 @@ def selbstauskunft(cfg, brain):
         if brain in (dirigent.ID, RANK_ID):
             name = "ein kostenloses Gehirn aus deiner Rangliste" if cfg.get("nur_gratis", True) else "ein Gehirn aus deiner Rangliste"
         ich = ((cfg.get("charakter") or {}).get("name") or "Watson").strip()[:40]
-        programm = "" if ich == "Watson" else " (das Programm heißt Watson)"
+        programm = "" if ich == "W" else " (das Programm heißt W)"
         werkstatt = ("Claude ist die Werkstatt, die dich baut, und gerade auch dein Gehirn (über Claude Code des Nutzers)."
                      if claude_code.ist_claude(brain) else "Claude ist die Werkstatt, die dich baut, aber nicht dein Gehirn.")
         return (f"\n\nÜBER DICH SELBST (wahr, aus deinen Einstellungen): {kosten} Diese Antwort schreibt: {name}. "
@@ -2659,7 +2659,7 @@ class Api:
         """n8n in einem eigenen Watson-Fenster zeigen (kein Browser)."""
         if not n8n_hub.running() and not n8n_hub.start():
             return {"error": "n8n konnte nicht gestartet werden."}
-        webview.create_window("Watson – Abläufe (n8n)", n8n_hub.BASE, width=1300, height=850)
+        webview.create_window("W – Abläufe (n8n)", n8n_hub.BASE, width=1300, height=850)
         return {"ok": True}
 
     def n8n_test(self, pfad):
@@ -2850,8 +2850,13 @@ class Api:
             import winreg
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
                                 r"Software\Microsoft\Windows\CurrentVersion\Run") as k:
-                winreg.QueryValueEx(k, "Watson")
-            return {"aktiv": True}
+                for n in ("W", "Watson"):                # „Watson“ = Eintrag von vor der Umbenennung (1.8.0)
+                    try:
+                        winreg.QueryValueEx(k, n)
+                        return {"aktiv": True}
+                    except FileNotFoundError:
+                        pass
+            return {"aktiv": False}
         except FileNotFoundError:
             return {"aktiv": False}
         except Exception as e:
@@ -2865,13 +2870,13 @@ class Api:
             studio  = pfade.PROGRAMM / "watson_studio.py"
             befehl  = f'"{venv_py}" "{studio}"'
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, REG, 0, winreg.KEY_SET_VALUE) as k:
-                if an:
-                    winreg.SetValueEx(k, "Watson", 0, winreg.REG_SZ, befehl)
-                else:
+                for alt in (("Watson",) if an else ("W", "Watson")):
                     try:
-                        winreg.DeleteValue(k, "Watson")
+                        winreg.DeleteValue(k, alt)
                     except FileNotFoundError:
                         pass
+                if an:
+                    winreg.SetValueEx(k, "W", 0, winreg.REG_SZ, befehl)
             return {"ok": True, "aktiv": bool(an)}
         except Exception as e:
             return {"error": str(e)}
@@ -2883,7 +2888,7 @@ class Api:
             from winrt.windows.ui.notifications import (
                 ToastNotificationManager, ToastNotification)
             from winrt.windows.data.xml.dom import XmlDocument
-            app_id = "Watson.Assistent"
+            app_id = "W"
             xml_str = f"""<toast>
   <visual><binding template="ToastGeneric">
     <text>{titel}</text>
@@ -2905,7 +2910,7 @@ class Api:
                       f'$xml.GetElementsByTagName("text")[0].AppendChild($xml.CreateTextNode("{titel}")) | Out-Null; '
                       f'$xml.GetElementsByTagName("text")[1].AppendChild($xml.CreateTextNode("{text}")) | Out-Null; '
                       f'$toast = [Windows.UI.Notifications.ToastNotification]::new($xml); '
-                      f'[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("Watson").Show($toast)')
+                      f'[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("W").Show($toast)')
                 subprocess.Popen(["powershell", "-WindowStyle", "Hidden", "-Command", ps],
                                  creationflags=0x08000000, stdin=subprocess.DEVNULL)
                 return {"ok": True}
@@ -3423,7 +3428,7 @@ if __name__ == "__main__":
                     n8n_export=n8n_hub.export_workflows if n8n_hub.installed() else None,
                     handy_still=handy.handy_modus, melden=API._herz_melden, puls=API._herz_puls)
     threading.Thread(target=herzschlag.schleife, daemon=True).start()   # 💓 alle 20 Min. selbst nachschauen
-    WINDOW = webview.create_window("Watson", str(HERE / "app.html"), js_api=API,
+    WINDOW = webview.create_window("W", str(HERE / "app.html"), js_api=API,
                                    width=1240, height=800, min_size=(820, 560),
                                    **fenster_art(_sys.argv),   # beim Start immer sichtbar (früher: im Handy-Modus minimiert); --minimiert nur zum Testen
                                    background_color="#16181c" if _dark else "#f6f5f2")

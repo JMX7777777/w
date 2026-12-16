@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="/logo.png">
 <script src="/i18n.js"></script>
 <script src="/markdown.js"></script>
-<title>Watson</title>
+<title>W</title>
 <style>
 :root{
   --bg:#07090e;--bg2:#0d1119;--glass:rgba(255,255,255,.045);--glass2:rgba(255,255,255,.075);--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.16);
@@ -373,7 +373,7 @@ let status0 = {};
 async function start() {
   const s = status0 = await fetch("/api/status", {credentials: "same-origin"}).then(r => r.json());
   if (s.ui_sprache === "en" && window.watsonSprache) window.watsonSprache("en");   // Menüs auf Englisch
-  name = s.name || "Watson"; $("#loginName").textContent = name; $("#kopfName").textContent = name; document.title = name;
+  name = s.name || "Watson"; if (window.watsonName) window.watsonName(name); $("#loginName").textContent = name; $("#kopfName").textContent = name; document.title = name;
   $("#fingerBtn").style.display = s.fingerabdruck_eingerichtet && window.PublicKeyCredential ? "" : "none";
   $("#anmeldenTeil").style.display = "contents"; $("#erstPinTeil").style.display = "none";
   if (!s.pin_gesetzt && s.erst_pin_moeglich) { zeigeLogin(); $("#anmeldenTeil").style.display = "none"; $("#erstPinTeil").style.display = "flex"; setTimeout(() => $("#pinNeu").focus(), 100); return; }

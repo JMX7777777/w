@@ -1,4 +1,4 @@
-# Watson – Installer / Einrichtungs-Assistent (nur Windows-Bordmittel, keine Admin-Rechte nötig)
+# W – Installer / Einrichtungs-Assistent (nur Windows-Bordmittel, keine Admin-Rechte nötig)
 # Standard-Sprache Englisch, umschaltbar auf Deutsch. Fragt Land, Sprache, Name, Grundhaltung und Datenschutz,
 # lädt die passende Stimme und zeigt einen Fortschrittsbalken mit Zeitschätzung.
 param([switch]$Still, [string]$Ziel = "", [switch]$Test)
@@ -16,58 +16,58 @@ if (-not $Version) { $Version = "1.0" }
 # ---------------- Texte (Englisch = Standard, Deutsch) ----------------
 $T = @{
  en = @{
-  title = "Install Watson"; sub = "Your personal assistant – version {0}"; back = "Back"; next = "Next"; cancel = "Cancel"
-  install = "Install"; close = "Close"; start = "Start Watson"; retry = "Try again"
-  p1h = "Welcome"; p1t = "Watson is a personal assistant that lives on your computer. He listens, speaks, remembers things for you and can help you on your PC.`n`nThis assistant will ask you a few short questions so that Watson fits you: where you live, which language he should speak, and how he should be.`n`nWatson is installed only for you – no administrator rights needed."
-  p2h = "Where do you live?"; p2t = "Watson respects the laws of the country you live in. Your country also helps to suggest the right language."
-  p2hint = "Watson does not know every law exactly. With sensitive matters he warns you and advises you to ask official bodies or an expert."
-  p3h = "Which language should Watson speak?"; p3t = "Watson will listen, answer and speak in this language. Watson's menus are available in English and German."
+  title = "Install W"; sub = "Your personal assistant – version {0}"; back = "Back"; next = "Next"; cancel = "Cancel"
+  install = "Install"; close = "Close"; start = "Start W"; retry = "Try again"
+  p1h = "Welcome"; p1t = "W is a personal assistant that lives on your computer. He listens, speaks, remembers things for you and can help you on your PC.`n`nThis assistant will ask you a few short questions so that W fits you: where you live, which language he should speak, and how he should be.`n`nW is installed only for you – no administrator rights needed."
+  p2h = "Where do you live?"; p2t = "W respects the laws of the country you live in. Your country also helps to suggest the right language."
+  p2hint = "W does not know every law exactly. With sensitive matters he warns you and advises you to ask official bodies or an expert."
+  p3h = "Which language should W speak?"; p3t = "W will listen, answer and speak in this language. W's menus are available in English and German."
   p3other = "Show all languages"; p3menu = "Menus and buttons:"
   p4h = "About you"; p4name = "Your name:"; p4bot = "Name of your assistant:"; p4formal = "Formal address (e.g. Sie / vous / u)"
-  p4att = "What basis should Watson have?"; p4c = "Christian – polite, honest, the Bible as the standard"
+  p4att = "What basis should W have?"; p4c = "Christian – polite, honest, the Bible as the standard"
   p4n = "Without religion – friendly, honest, the laws of your country as the standard"
-  p4o = "Describe it myself"; p4law = "In every case Watson respects the laws of your country."
+  p4o = "Describe it myself"; p4law = "In every case W respects the laws of your country."
   p5h = "Privacy and options"
-  p5t = "What stays on your computer: your conversations, memory, settings, voice and recordings.`r`n`r`nWhat goes to the internet: the questions you ask Watson are sent to the AI service OpenRouter (and the AI models it uses) so that Watson can think. Do not share passwords or very private data in conversations.`r`n`r`nThe privacy guard replaces names, e-mail addresses, phone numbers and similar details with placeholders before they leave your computer (thorough, but not perfect).`r`n`r`nYour keys are stored encrypted in the Windows vault. You can uninstall Watson at any time under Settings → Apps."
+  p5t = "What stays on your computer: your conversations, memory, settings, voice and recordings.`r`n`r`nWhat goes to the internet: the questions you ask W are sent to the AI service OpenRouter (and the AI models it uses) so that W can think. Do not share passwords or very private data in conversations.`r`n`r`nThe privacy guard replaces names, e-mail addresses, phone numbers and similar details with placeholders before they leave your computer (thorough, but not perfect).`r`n`r`nYour keys are stored encrypted in the Windows vault. You can uninstall W at any time under Settings → Apps."
   p5ok = "I have read and understood this"; p5voice = "Install a voice for the chosen language"; p5desk = "Icon on the desktop"
-  p5auto = "Start Watson automatically when I turn on the computer"
+  p5auto = "Start W automatically when I turn on the computer"
   p5video = "Also install the video tool for the video studio (FFmpeg, about 140 MB)"; s_video = "Loading the video tool (FFmpeg) …"
   p6h = "Installing …"; p6est = "Estimating the time …"; p6left = "About {0} minutes left"; p6min = "Less than a minute left"
-  p7h = "Done!"; p7t = "Watson is installed.`n`nWhen Watson starts for the first time, it may take 15–30 seconds. Then choose how Watson thinks: if you have ChatGPT Plus or Pro, just press 'Continue with ChatGPT' (one click). Otherwise he helps you get a free key for the AI brains (about 2 minutes)."
+  p7h = "Done!"; p7t = "W is installed.`n`nWhen W starts for the first time, it may take 15–30 seconds. Then choose how W thinks: if you have ChatGPT Plus or Pro, just press 'Continue with ChatGPT' (one click). Otherwise he helps you get a free key for the AI brains (about 2 minutes)."
   needOk = "Please confirm that you have read the privacy note."; needName = "Please enter your name."
-  chkDisk = "Not enough free disk space: {0} GB free, at least {1} GB needed."; chkNet = "No internet connection. Watson needs the internet during installation."
-  s_dir = "Watson is installed to: {0}"; s_copy = "Copying program files …"; s_py = "Preparing Python (once) …"
+  chkDisk = "Not enough free disk space: {0} GB free, at least {1} GB needed."; chkNet = "No internet connection. W needs the internet during installation."
+  s_dir = "W is installed to: {0}"; s_copy = "Copying program files …"; s_py = "Preparing Python (once) …"
   s_pkg = "Downloading components – this takes a few minutes …"; s_voice = "Looking for a voice for {0} …"; s_voiceok = "Voice: {0} (license: {1})"
-  s_novoice = "No freely licensed voice found for {0} – Watson will answer in writing in this language."; s_voicedl = "Downloading voice: {0}"
-  s_cfg = "Saving your settings …"; s_links = "Creating shortcuts …"; s_auto = "Autostart switched on."; s_done = "Done! Watson is installed. 🎉"
+  s_novoice = "No freely licensed voice found for {0} – W will answer in writing in this language."; s_voicedl = "Downloading voice: {0}"
+  s_cfg = "Saving your settings …"; s_links = "Creating shortcuts …"; s_auto = "Autostart switched on."; s_done = "Done! W is installed. 🎉"
   s_test = "Test mode: no shortcuts, no entry in Apps, no autostart."; s_speed = "Internet speed: about {0} MB/s – estimated time: about {1} minutes."
   err = "The installation did not work:`n`n{0}`n`nPlease check the internet and try again."
  }
  de = @{
-  title = "Watson installieren"; sub = "Dein persönlicher Assistent – Version {0}"; back = "Zurück"; next = "Weiter"; cancel = "Abbrechen"
-  install = "Installieren"; close = "Schließen"; start = "Watson starten"; retry = "Erneut versuchen"
-  p1h = "Willkommen"; p1t = "Watson ist ein persönlicher Assistent, der auf deinem Computer wohnt. Er hört zu, spricht, merkt sich Dinge für dich und kann dir am PC helfen.`n`nDieser Assistent stellt dir ein paar kurze Fragen, damit Watson zu dir passt: wo du wohnst, welche Sprache er sprechen soll und wie er sein soll.`n`nWatson wird nur für dich installiert – ohne Administrator-Rechte."
-  p2h = "Wo wohnst du?"; p2t = "Watson achtet die Gesetze des Landes, in dem du wohnst. Dein Land hilft außerdem, die passende Sprache vorzuschlagen."
-  p2hint = "Watson kennt nicht jedes Gesetz genau. Bei heiklen Dingen warnt er dich und rät, offizielle Stellen oder eine Fachperson zu fragen."
-  p3h = "Welche Sprache soll Watson sprechen?"; p3t = "Watson hört, antwortet und spricht in dieser Sprache. Watsons Menüs gibt es auf Englisch und Deutsch."
+  title = "W installieren"; sub = "Dein persönlicher Assistent – Version {0}"; back = "Zurück"; next = "Weiter"; cancel = "Abbrechen"
+  install = "Installieren"; close = "Schließen"; start = "W starten"; retry = "Erneut versuchen"
+  p1h = "Willkommen"; p1t = "W ist ein persönlicher Assistent, der auf deinem Computer wohnt. Er hört zu, spricht, merkt sich Dinge für dich und kann dir am PC helfen.`n`nDieser Assistent stellt dir ein paar kurze Fragen, damit W zu dir passt: wo du wohnst, welche Sprache er sprechen soll und wie er sein soll.`n`nW wird nur für dich installiert – ohne Administrator-Rechte."
+  p2h = "Wo wohnst du?"; p2t = "W achtet die Gesetze des Landes, in dem du wohnst. Dein Land hilft außerdem, die passende Sprache vorzuschlagen."
+  p2hint = "W kennt nicht jedes Gesetz genau. Bei heiklen Dingen warnt er dich und rät, offizielle Stellen oder eine Fachperson zu fragen."
+  p3h = "Welche Sprache soll W sprechen?"; p3t = "W hört, antwortet und spricht in dieser Sprache. Die Menüs von W gibt es auf Englisch und Deutsch."
   p3other = "Alle Sprachen zeigen"; p3menu = "Menüs und Knöpfe:"
   p4h = "Über dich"; p4name = "Dein Name:"; p4bot = "Name deines Assistenten:"; p4formal = "Höfliche Anrede (z. B. Sie / vous / u)"
-  p4att = "Welche Grundlage soll Watson haben?"; p4c = "Christlich – höflich, ehrlich, die Bibel als Maßstab"
+  p4att = "Welche Grundlage soll W haben?"; p4c = "Christlich – höflich, ehrlich, die Bibel als Maßstab"
   p4n = "Ohne Religion – freundlich, ehrlich, die Gesetze deines Landes als Maßstab"
-  p4o = "Selbst beschreiben"; p4law = "In jedem Fall achtet Watson die Gesetze deines Landes."
+  p4o = "Selbst beschreiben"; p4law = "In jedem Fall achtet W die Gesetze deines Landes."
   p5h = "Datenschutz und Optionen"
-  p5t = "Was auf deinem Computer bleibt: deine Gespräche, das Gedächtnis, Einstellungen, Stimme und Aufnahmen.`r`n`r`nWas ins Internet geht: die Fragen, die du Watson stellst, gehen an den KI-Dienst OpenRouter (und die KI-Modelle, die er nutzt), damit Watson denken kann. Teile in Gesprächen keine Passwörter oder sehr privaten Daten.`r`n`r`nDer Datenschutz-Wächter ersetzt Namen, E-Mail-Adressen, Telefonnummern und Ähnliches durch Platzhalter, bevor sie deinen Computer verlassen (gründlich, aber nicht perfekt).`r`n`r`nDeine Schlüssel liegen verschlüsselt im Windows-Tresor. Du kannst Watson jederzeit unter Einstellungen → Apps deinstallieren."
+  p5t = "Was auf deinem Computer bleibt: deine Gespräche, das Gedächtnis, Einstellungen, Stimme und Aufnahmen.`r`n`r`nWas ins Internet geht: die Fragen, die du W stellst, gehen an den KI-Dienst OpenRouter (und die KI-Modelle, die er nutzt), damit W denken kann. Teile in Gesprächen keine Passwörter oder sehr privaten Daten.`r`n`r`nDer Datenschutz-Wächter ersetzt Namen, E-Mail-Adressen, Telefonnummern und Ähnliches durch Platzhalter, bevor sie deinen Computer verlassen (gründlich, aber nicht perfekt).`r`n`r`nDeine Schlüssel liegen verschlüsselt im Windows-Tresor. Du kannst W jederzeit unter Einstellungen → Apps deinstallieren."
   p5ok = "Ich habe das gelesen und verstanden"; p5voice = "Stimme für die gewählte Sprache installieren"; p5desk = "Symbol auf dem Desktop"
-  p5auto = "Watson automatisch starten, wenn ich den Computer anmache"
+  p5auto = "W automatisch starten, wenn ich den Computer anmache"
   p5video = "Video-Werkzeug fürs Video-Studio gleich mitinstallieren (FFmpeg, ca. 140 MB)"; s_video = "Video-Werkzeug (FFmpeg) wird geladen …"
   p6h = "Wird installiert …"; p6est = "Die Zeit wird geschätzt …"; p6left = "Noch etwa {0} Minuten"; p6min = "Noch weniger als eine Minute"
-  p7h = "Fertig!"; p7t = "Watson ist installiert.`n`nBeim ersten Start braucht Watson 15–30 Sekunden. Danach wählst du, womit Watson denkt: Hast du ChatGPT Plus oder Pro, drückst du einfach 'Mit ChatGPT anmelden' (ein Klick). Sonst hilft er dir, einen kostenlosen Schlüssel für die KI-Gehirne zu holen (etwa 2 Minuten)."
+  p7h = "Fertig!"; p7t = "W ist installiert.`n`nBeim ersten Start braucht W 15–30 Sekunden. Danach wählst du, womit W denkt: Hast du ChatGPT Plus oder Pro, drückst du einfach 'Mit ChatGPT anmelden' (ein Klick). Sonst hilft er dir, einen kostenlosen Schlüssel für die KI-Gehirne zu holen (etwa 2 Minuten)."
   needOk = "Bitte bestätige, dass du den Datenschutz-Hinweis gelesen hast."; needName = "Bitte gib deinen Namen ein."
-  chkDisk = "Zu wenig freier Speicher: {0} GB frei, mindestens {1} GB nötig."; chkNet = "Keine Internetverbindung. Watson braucht beim Installieren das Internet."
-  s_dir = "Watson wird installiert nach: {0}"; s_copy = "Programm-Dateien werden kopiert …"; s_py = "Python wird vorbereitet (einmalig) …"
+  chkDisk = "Zu wenig freier Speicher: {0} GB frei, mindestens {1} GB nötig."; chkNet = "Keine Internetverbindung. W braucht beim Installieren das Internet."
+  s_dir = "W wird installiert nach: {0}"; s_copy = "Programm-Dateien werden kopiert …"; s_py = "Python wird vorbereitet (einmalig) …"
   s_pkg = "Bausteine werden geladen – das dauert ein paar Minuten …"; s_voice = "Suche eine Stimme für {0} …"; s_voiceok = "Stimme: {0} (Lizenz: {1})"
-  s_novoice = "Keine frei lizenzierte Stimme für {0} gefunden – Watson antwortet in dieser Sprache schriftlich."; s_voicedl = "Stimme wird geladen: {0}"
-  s_cfg = "Deine Einstellungen werden gespeichert …"; s_links = "Verknüpfungen werden angelegt …"; s_auto = "Autostart eingeschaltet."; s_done = "Fertig! Watson ist installiert. 🎉"
+  s_novoice = "Keine frei lizenzierte Stimme für {0} gefunden – W antwortet in dieser Sprache schriftlich."; s_voicedl = "Stimme wird geladen: {0}"
+  s_cfg = "Deine Einstellungen werden gespeichert …"; s_links = "Verknüpfungen werden angelegt …"; s_auto = "Autostart eingeschaltet."; s_done = "Fertig! W ist installiert. 🎉"
   s_test = "Test-Modus: keine Verknüpfungen, kein Eintrag in Apps, kein Autostart."; s_speed = "Internet: etwa {0} MB/s – geschätzte Dauer: etwa {1} Minuten."
   err = "Die Installation hat nicht geklappt:`n`n{0}`n`nBitte Internet prüfen und erneut versuchen."
  }
@@ -115,7 +115,7 @@ $ico = Join-Path $Quelle "watson.ico"; if (Test-Path $ico) { $f.Icon = New-Objec
 function Ctl($typ, $x, $y, $w, $h, $parent) { $c = New-Object "System.Windows.Forms.$typ"; $c.Location = New-Object System.Drawing.Point($x, $y); if ($w) { $c.Size = New-Object System.Drawing.Size($w, $h) } else { $c.AutoSize = $true }; $parent.Controls.Add($c); $c }
 
 $logo = Ctl PictureBox 28 20 56 56 $f; $png = Join-Path $Quelle "watson-logo.png"; if (Test-Path $png) { $logo.Image = [System.Drawing.Image]::FromFile($png) }; $logo.SizeMode = "Zoom"
-$titel = Ctl Label 96 18 0 0 $f; $titel.Text = "Watson"; $titel.Font = New-Object System.Drawing.Font("Segoe UI Semibold", 20)
+$titel = Ctl Label 96 18 0 0 $f; $titel.Text = "W"; $titel.Font = New-Object System.Drawing.Font("Segoe UI Semibold", 20)
 $untertitel = Ctl Label 99 56 0 0 $f; $untertitel.ForeColor = [System.Drawing.Color]::DimGray
 $uiWahl = Ctl ComboBox 500 26 120 28 $f; $uiWahl.DropDownStyle = "DropDownList"; [void]$uiWahl.Items.AddRange(@("English", "Deutsch"))
 
@@ -137,7 +137,7 @@ $menuLbl = Ctl Label 8 276 0 0 $seiten[2]; $menuWahl = Ctl ComboBox 190 272 160 
 # Seite 4: Über dich
 $h4 = Kopf $seiten[3]
 $nameLbl = Ctl Label 8 44 0 0 $seiten[3]; $nameBox = Ctl TextBox 230 40 250 26 $seiten[3]; $nameBox.Text = ""
-$botLbl = Ctl Label 8 80 0 0 $seiten[3]; $botBox = Ctl TextBox 230 76 250 26 $seiten[3]; $botBox.Text = "Watson"
+$botLbl = Ctl Label 8 80 0 0 $seiten[3]; $botBox = Ctl TextBox 230 76 250 26 $seiten[3]; $botBox.Text = "Wendy"
 $formal = Ctl CheckBox 8 114 470 24 $seiten[3]
 $attLbl = Ctl Label 8 150 0 0 $seiten[3]; $attLbl.Font = New-Object System.Drawing.Font("Segoe UI Semibold", 10)
 $rbC = Ctl RadioButton 14 176 570 24 $seiten[3]; $rbN = Ctl RadioButton 14 202 570 24 $seiten[3]; $rbO = Ctl RadioButton 14 228 570 24 $seiten[3]; $rbN.Checked = $true
@@ -278,10 +278,10 @@ function Run($exe, [string[]]$argv, $pctFrom, $pctTo, $sekunden) {
 function New-Link($path, $target, $arguments, $icon) {
     $sh = New-Object -ComObject WScript.Shell
     $l = $sh.CreateShortcut($path); $l.TargetPath = $target; $l.Arguments = $arguments
-    $l.WorkingDirectory = $Ziel; $l.IconLocation = "$icon,0"; $l.Description = "Watson"; $l.Save()
+    $l.WorkingDirectory = $Ziel; $l.IconLocation = "$icon,0"; $l.Description = "W"; $l.Save()
 }
 function Laden($url, $datei) {
-    $wc = New-Object System.Net.WebClient; $wc.Headers.Add("User-Agent", "Watson-Setup")
+    $wc = New-Object System.Net.WebClient; $wc.Headers.Add("User-Agent", "W-Setup")
     $wc.DownloadFile($url, $datei)
 }
 
@@ -317,7 +317,7 @@ function Install {
     try {
         # Tempo messen: bis zu 3 Sekunden lang ein Stück einer großen Datei laden (kleine Dateien messen nur die Wartezeit)
         $req = [System.Net.HttpWebRequest]::Create("https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx")
-        $req.UserAgent = "Watson-Setup"; $req.AddRange(0, 16MB); $req.Timeout = 15000
+        $req.UserAgent = "W-Setup"; $req.AddRange(0, 16MB); $req.Timeout = 15000
         $resp = $req.GetResponse(); $st = $resp.GetResponseStream(); $buf = New-Object byte[] 65536; $n = 0
         $tTest = Get-Date
         while (((Get-Date) - $tTest).TotalSeconds -lt 3) { $r = $st.Read($buf, 0, $buf.Length); if ($r -le 0) { break }; $n += $r }
@@ -334,7 +334,7 @@ function Install {
     Say (L "s_copy") 3
     Expand-Archive -Path (Join-Path $Quelle "watson-programm.zip") -DestinationPath $Ziel -Force
     Copy-Item (Join-Path $Quelle "uv.exe") (Join-Path $Ziel "uv.exe") -Force
-    Set-Content (Join-Path $Ziel "installiert.txt") "Watson $Version – $(Get-Date -Format 'yyyy-MM-dd')" -Encoding UTF8
+    Set-Content (Join-Path $Ziel "installiert.txt") "W $Version – $(Get-Date -Format 'yyyy-MM-dd')" -Encoding UTF8
     $env:UV_PYTHON_INSTALL_DIR = Join-Path $Ziel "python"; $env:UV_CACHE_DIR = Join-Path $Daten "uv-cache"; $env:UV_LINK_MODE = "copy"
     $uv = Join-Path $Ziel "uv.exe"
     Say (L "s_py") 6
@@ -397,13 +397,17 @@ function Install {
     $script:startCmd = @($pyw, $main)
     if ($Test) { Say (L "s_test") 100; $eta.Text = ""; return }
     Say (L "s_links") 96
-    New-Link (Join-Path ([Environment]::GetFolderPath("Programs")) "Watson.lnk") $pyw $main $icon
-    if ($cbDesk.Checked) { New-Link (Join-Path ([Environment]::GetFolderPath("Desktop")) "Watson.lnk") $pyw $main $icon }
-    if ($cbAuto.Checked) { Set-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "Watson" -Value "`"$pyw`" $main"; Say (L "s_auto") }
-    $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Watson"
+    # Umstieg Watson -> W: alte Verknüpfungen und Einträge entfernen (Daten und Ordner bleiben)
+    foreach ($alt in @((Join-Path ([Environment]::GetFolderPath("Programs")) "Watson.lnk"), (Join-Path ([Environment]::GetFolderPath("Desktop")) "Watson.lnk"))) { Remove-Item $alt -Force -ErrorAction SilentlyContinue }
+    Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "Watson" -ErrorAction SilentlyContinue
+    Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Watson" -Recurse -Force -ErrorAction SilentlyContinue
+    New-Link (Join-Path ([Environment]::GetFolderPath("Programs")) "W.lnk") $pyw $main $icon
+    if ($cbDesk.Checked) { New-Link (Join-Path ([Environment]::GetFolderPath("Desktop")) "W.lnk") $pyw $main $icon }
+    if ($cbAuto.Checked) { Set-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "W" -Value "`"$pyw`" $main"; Say (L "s_auto") }
+    $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\W"
     New-Item -Force $key | Out-Null
     $un = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Ziel\deinstallieren.ps1`""
-    @{ DisplayName = "Watson"; DisplayVersion = $Version; Publisher = "Watson"; DisplayIcon = $icon; InstallLocation = $Ziel
+    @{ DisplayName = "W"; DisplayVersion = $Version; Publisher = "W"; DisplayIcon = $icon; InstallLocation = $Ziel
        UninstallString = $un; NoModify = 1; NoRepair = 1 }.GetEnumerator() | ForEach-Object {
         if ($_.Value -is [int]) { New-ItemProperty $key -Name $_.Key -Value $_.Value -PropertyType DWord -Force | Out-Null }
         else { New-ItemProperty $key -Name $_.Key -Value $_.Value -PropertyType String -Force | Out-Null } }
@@ -412,14 +416,14 @@ function Install {
 
 $weiter.Add_Click({
     switch ($script:seite) {
-        3 { if (-not $nameBox.Text.Trim()) { [System.Windows.Forms.MessageBox]::Show((L "needName"), "Watson") | Out-Null; return } ; Zeige 4 }
+        3 { if (-not $nameBox.Text.Trim()) { [System.Windows.Forms.MessageBox]::Show((L "needName"), "W") | Out-Null; return } ; Zeige 4 }
         4 {
-            if (-not $ok5.Checked) { [System.Windows.Forms.MessageBox]::Show((L "needOk"), "Watson") | Out-Null; return }
+            if (-not $ok5.Checked) { [System.Windows.Forms.MessageBox]::Show((L "needOk"), "W") | Out-Null; return }
             Zeige 5
             try { Install; Zeige 6 }
             catch {
                 Say ("❌ " + $_.Exception.Message)
-                [System.Windows.Forms.MessageBox]::Show(((L "err") -f $_.Exception.Message), "Watson", "OK", "Error") | Out-Null
+                [System.Windows.Forms.MessageBox]::Show(((L "err") -f $_.Exception.Message), "W", "OK", "Error") | Out-Null
                 $script:seite = 4; $weiter.Text = L "retry"; $weiter.Enabled = $true; $abbr.Enabled = $true; $zurueck.Visible = $true
             }
         }
