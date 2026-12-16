@@ -115,8 +115,8 @@ $ico = Join-Path $Quelle "watson.ico"; if (Test-Path $ico) { $f.Icon = New-Objec
 function Ctl($typ, $x, $y, $w, $h, $parent) { $c = New-Object "System.Windows.Forms.$typ"; $c.Location = New-Object System.Drawing.Point($x, $y); if ($w) { $c.Size = New-Object System.Drawing.Size($w, $h) } else { $c.AutoSize = $true }; $parent.Controls.Add($c); $c }
 
 $logo = Ctl PictureBox 28 20 56 56 $f; $png = Join-Path $Quelle "watson-logo.png"; if (Test-Path $png) { $logo.Image = [System.Drawing.Image]::FromFile($png) }; $logo.SizeMode = "Zoom"
-$titel = Ctl Label 96 18 0 0 $f; $titel.Text = "W"; $titel.Font = New-Object System.Drawing.Font("Segoe UI Semibold", 20)
-$untertitel = Ctl Label 99 56 0 0 $f; $untertitel.ForeColor = [System.Drawing.Color]::DimGray
+# Das Logo ist selbst ein W – kein zusätzlicher Schriftzug daneben (Wunsch JMX, 1.8.1)
+$untertitel = Ctl Label 96 38 0 0 $f; $untertitel.ForeColor = [System.Drawing.Color]::DimGray; $untertitel.Font = New-Object System.Drawing.Font("Segoe UI", 11)
 $uiWahl = Ctl ComboBox 500 26 120 28 $f; $uiWahl.DropDownStyle = "DropDownList"; [void]$uiWahl.Items.AddRange(@("English", "Deutsch"))
 
 $seiten = @(); for ($i = 0; $i -lt 7; $i++) { $p = Ctl Panel 24 92 600 360 $f; $p.Visible = $false; $seiten += $p }
