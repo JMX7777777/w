@@ -9,6 +9,8 @@ official sources. Their own licenses apply. This list was checked carefully, but
 | Python (via uv, Astral) | runtime | PSF License / uv: Apache-2.0 or MIT |
 | pywebview | program window | BSD-3-Clause |
 | piper-tts | speech output | **GPL-3.0** |
+| kokoro-onnx, phonemizer, espeakng-loader | speech output (voice "Martin") | MIT (kokoro-onnx) / **GPL-3.0** (phonemizer, espeak-ng) |
+| Kokoro voice "Martin" (Godelaune/Kokoro-82M-ONNX-German-Martin, from kikiri-tts) | German voice, downloaded by the installer for German | **Apache-2.0** |
 | Piper voices (rhasspy/piper-voices) | voices | **per voice** – the installer only downloads voices whose model card names a free license (CC0, CC-BY, MIT, Apache, …) and shows it |
 | faster-whisper, CTranslate2, Whisper models | speech recognition | MIT |
 | webrtcvad-wheels | voice detection | MIT |

@@ -323,7 +323,8 @@ function Install {
         while (((Get-Date) - $tTest).TotalSeconds -lt 3) { $r = $st.Read($buf, 0, $buf.Length); if ($r -le 0) { break }; $n += $r }
         $sek = [Math]::Max(0.3, ((Get-Date) - $tTest).TotalSeconds); $st.Close(); $resp.Close()
         $mbs = [Math]::Max(0.2, ($n / 1MB) / $sek)
-        $script:schaetzung = [Math]::Max(2, [Math]::Ceiling((450 / $mbs) / 60 + 1.5))   # ca. 450 MB laden + Auspacken/Einrichten
+        $mbLaden = if ($code -eq "de" -and $cbStimme.Checked) { 780 } else { 450 }   # Deutsch: + Stimme „Martin“ (≈ 330 MB)
+        $script:schaetzung = [Math]::Max(2, [Math]::Ceiling(($mbLaden / $mbs) / 60 + 1.5))   # laden + Auspacken/Einrichten
         Say ((L "s_speed") -f [Math]::Round($mbs, 1), $script:schaetzung)
         $eta.Text = (L "p6left") -f $script:schaetzung
     } catch { throw (L "chkNet") }
@@ -355,6 +356,23 @@ function Install {
             Say ((L "s_voiceok") -f $v.key, $v.lizenz) 92
             $stimme = "piper:" + $v.key
         }
+    }
+    # Deutsch: natürlichere Stimme „Martin“ (Kokoro, Apache-2.0) – feste Version, Prüfsumme kontrolliert.
+    # Klappt das Laden nicht, bleibt die Piper-Stimme von oben (kein Abbruch der Installation).
+    if ($cbStimme.Checked -and $code -eq "de") {
+        try {
+            $kd = Join-Path $Daten "stimmen\kokoro"; New-Item -ItemType Directory -Force $kd | Out-Null
+            Say ((L "s_voicedl") -f "kokoro-martin") 90
+            $kb = "https://huggingface.co/Godelaune/Kokoro-82M-ONNX-German-Martin/resolve/a1cba7fbf0e72fbae38f0a3a48ce0dc8e6077804"
+            $kokoro = [ordered]@{ "voices-martin.npz"  = "5b9c8553398d7abf67498ce500c186cefaa7b68fed3e3d415da5380670105acd"
+                                  "kokoro-martin.onnx" = "c302f1d8bc7adf40a842cb550e18c39a5026bdb1afdd29dbb700b501cb49276b" }
+            foreach ($n in $kokoro.Keys) {
+                $z = Join-Path $kd $n; Laden "$kb/$n" $z
+                if ((Get-FileHash $z -Algorithm SHA256).Hash.ToLower() -ne $kokoro[$n]) { Remove-Item $z -Force; throw "Voice download damaged (SHA256): $n" }
+            }
+            Say ((L "s_voiceok") -f "kokoro-martin", "Apache-2.0") 92
+            $stimme = "kokoro:martin"
+        } catch { Say ("⚠ " + $_.Exception.Message) }
     }
     # Antworten aus dem Assistenten in Watsons Einstellungen schreiben
     Say (L "s_cfg") 93
