@@ -801,6 +801,19 @@ wachstum.init(massstab=lambda: massstab_text(load_config()) + ("\n\n" + selbst.l
                   ([chatgpt_plan.modell_id(load_config())] if chatgpt_plan.bereit(load_config()) else []))
 chatgpt_plan.init(load_config=load_config, save_config=save_config, fehler_melden=fehler_melden)
 claude_code.init(load_config=load_config, save_config=save_config, daten=pfade.DATEN)
+def fenstertitel(cfg):
+    """Fenstertitel = Name der Assistentin (z. B. „Wanda“); ohne Namen „W“."""
+    return ((cfg.get("charakter") or {}).get("name") or "").strip()[:40] or "W"
+
+
+def fenstertitel_setzen(name):
+    try:
+        if WINDOW is not None:
+            WINDOW.set_title(fenstertitel({"charakter": {"name": name}}))
+    except Exception as e:
+        fehler_melden("Fenstertitel setzen", e)
+
+
 def verknuepfung_anpassen(name):
     """Startmenü-/Desktop-Verknüpfung nach der Assistentin benennen (im Hintergrund, Fehler nur protokollieren)."""
     def los():
@@ -961,6 +974,7 @@ class Api:
             c["land_name"] = str(c.get("land_name") or "").strip()[:60]
             if c.get("name") != (cfg.get("charakter") or {}).get("name"):
                 verknuepfung_anpassen(c.get("name"))        # Startmenü/Desktop heißen wie die Assistentin
+                fenstertitel_setzen(c.get("name"))          # Fenstertitel ebenso, sofort
             cfg["charakter"] = c
         if part.get("ui_sprache") in ("de", "en"):
             cfg["ui_sprache"] = part["ui_sprache"]
@@ -3442,7 +3456,7 @@ if __name__ == "__main__":
                     n8n_export=n8n_hub.export_workflows if n8n_hub.installed() else None,
                     handy_still=handy.handy_modus, melden=API._herz_melden, puls=API._herz_puls)
     threading.Thread(target=herzschlag.schleife, daemon=True).start()   # 💓 alle 20 Min. selbst nachschauen
-    WINDOW = webview.create_window("W", str(HERE / "app.html"), js_api=API,
+    WINDOW = webview.create_window(fenstertitel(load_config()), str(HERE / "app.html"), js_api=API,
                                    width=1240, height=800, min_size=(820, 560),
                                    **fenster_art(_sys.argv),   # beim Start immer sichtbar (früher: im Handy-Modus minimiert); --minimiert nur zum Testen
                                    background_color="#16181c" if _dark else "#f6f5f2")
