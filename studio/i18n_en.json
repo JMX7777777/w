@@ -1292,5 +1292,17 @@
  "Strafsachen": "criminal records",
  "Herkunft": "ethnic origin",
  "Politik": "politics",
- "Biometrie/Genetik": "biometrics/genetics"
+ "Biometrie/Genetik": "biometrics/genetics",
+ "-Abo und": "subscription and",
+ "auf diesem PC? Dann kann Watson damit denken – ohne Schlüssel.": "on this PC? Then Watson can think with it – no key needed.",
+ "Claude Code gerade nicht erreichbar": "Claude Code not reachable right now",
+ "Grenze deines Claude-Abos erreicht": "Your Claude subscription limit is reached",
+ "Claude Code wurde auf diesem PC nicht gefunden. Installiere es und melde dich einmal mit deinem Claude-Abo an.": "Claude Code was not found on this PC. Install it and sign in once with your Claude subscription.",
+ "Dein Claude Code": "Your Claude Code",
+ "Claude Code benutzen": "Use Claude Code",
+ "Frage Claude Code …": "Asking Claude Code …",
+ "Watson startet dafür dein eigenes Claude Code. Claude Code darf dabei selbst nichts an deinem PC tun – Werkzeuge laufen nur über Watson. Was du fragst, zählt zu deinem Claude-Kontingent. Es gelten die Nutzungsbedingungen von Anthropic.": "Watson starts your own Claude Code for this. Claude Code itself may not do anything on your PC – tools only run through Watson. What you ask counts toward your Claude usage. Anthropic's terms of use apply.",
+ "⏸ {0} – bis etwa {1} Uhr denkt Watson mit anderen Gehirnen.": "⏸ {0} – until about {1} Watson thinks with other brains.",
+ "⚠ Claude Code ist nicht angemeldet. Öffne Claude Code einmal und melde dich an, dann hier wieder einschalten.": "⚠ Claude Code is not signed in. Open Claude Code once and sign in, then switch it on here again.",
+ "✓ Watson denkt mit deinem Claude Code.": "✓ Watson thinks with your Claude Code."
 }

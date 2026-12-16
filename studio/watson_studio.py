@@ -38,6 +38,7 @@ import werkzeug_auswahl
 import suche
 import youtube
 import chatgpt_plan
+import claude_code
 import werkzeug_wahl
 import erfinder
 import fehlerbuch
@@ -351,7 +352,7 @@ def ask_brain(model, messages, api_key):
 def is_free_model(model):
     # ChatGPT-Plan: kostet nichts extra (läuft über das ChatGPT-Abo des Besitzers)
     return str(model).endswith(":free") or model in ("openrouter/free", HERMES_ID, "watson/dirigent") or \
-        chatgpt_plan.ist_chatgpt(model)
+        chatgpt_plan.ist_chatgpt(model) or claude_code.ist_claude(model)     # Claude Code: über das eigene Claude-Abo
 
 
 def brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort=None):
@@ -377,6 +378,8 @@ def _brain_message_roh(model, messages, api_key, tools=None, timeout=180, erstes
     (Text, Denk-Text oder Werkzeug-Wunsch), gilt das Gehirn als hängend -> Timeout (22.11.2026)."""
     if chatgpt_plan.ist_chatgpt(model):          # ChatGPT-Plan des Besitzers (Responses API, eigener Anschluss)
         return chatgpt_plan.nachricht(model, messages, tools, timeout)
+    if claude_code.ist_claude(model):            # Claude Code des Besitzers (`claude -p`, eigenes Claude-Abo)
+        return claude_code.nachricht(model, messages, tools, timeout)
     if load_config().get("nur_gratis", True) and not is_free_model(model):
         # Gratis-Sperre: kein Geld ausgeben -> bezahlte Gehirne werden nie gefragt
         raise RuntimeError(f"Gratis-Modus: {model} kostet Geld und wird übersprungen.")
@@ -493,7 +496,10 @@ def selbstauskunft(cfg, brain):
     """Kurze, wahre Auskunft über Watson selbst (21.11.2026): Er sah seine Einstellungen nicht und riet bei
     „Kostest du Geld?“ – und behauptete sogar, er sei Claude. Jetzt weiß er es (~80 Tokens)."""
     try:
-        if chatgpt_plan.bereit(cfg):
+        if claude_code.bereit(cfg) and claude_code.ist_claude(brain):
+            kosten = ("Du denkst gerade mit Claude Code des Nutzers (sein eigenes Claude-Abo, kein zusätzliches Geld). "
+                      "Ist das Kontingent leer, springen andere Gehirne ein.")
+        elif chatgpt_plan.bereit(cfg):
             kosten = ("Du denkst gerade mit dem ChatGPT-Plan des Nutzers (sein ChatGPT-Abo, kein zusätzliches Geld). "
                       "Ist das Kontingent leer, springen kostenlose Gehirne ein.")
         elif cfg.get("nur_gratis", True):
@@ -791,6 +797,7 @@ wachstum.init(massstab=lambda: massstab_text(load_config()) + ("\n\n" + selbst.l
               programmier_kandidaten=lambda: [m for m in _gratis_ids() if "stealth" not in m] +
                   ([chatgpt_plan.modell_id(load_config())] if chatgpt_plan.bereit(load_config()) else []))
 chatgpt_plan.init(load_config=load_config, save_config=save_config, fehler_melden=fehler_melden)
+claude_code.init(load_config=load_config, save_config=save_config, daten=pfade.DATEN)
 selbsttest.init(frage=gehirn_frage, schnell=dirigent.SCHNELL, mem=MEM, mund=lambda: MUND, handy=handy,
                 stimme_name=lambda: load_config().get("piper_voice", "thorsten"), sicherung=sicherung,
                 n8n_hub=n8n_hub, n8n_an=lambda: bool(load_config().get("use_n8n", True)))
@@ -911,6 +918,7 @@ class Api:
         cfg = load_config()
         cfg["has_key"] = bool(cfg.get("api_key"))
         cfg["has_chatgpt"] = chatgpt_plan.aktiv(cfg)      # ChatGPT-Plan verbunden -> Watson braucht keinen Schlüssel
+        cfg["has_claude_code"] = claude_code.aktiv(cfg)   # Claude Code eingeschaltet -> ebenfalls kein Schlüssel nötig
         cfg["has_n8n_key"] = bool(cfg.get("n8n_api_key"))
         for k in _secret_ids(cfg):              # Schlüssel nie an die Oberfläche geben
             cfg.pop(k, None)
@@ -1463,11 +1471,12 @@ class Api:
                 # kein erstes Lebenszeichen nach 25 s -> sofort das nächste Gehirn (vorher wartete Watson 60–90 s).
                 werkzeug_auswahl.kuerzen(msgs)        # alte, schon verarbeitete Werkzeug-Ergebnisse kürzen
                 msg, used = brain_message(model, msgs, api_key, tools, timeout=150,
-                                          erstes_wort=None if chatgpt_plan.ist_chatgpt(model) else ERSTES_WORT)
+                                          erstes_wort=None if chatgpt_plan.ist_chatgpt(model) or claude_code.ist_claude(model)
+                                          else ERSTES_WORT)
             except Exception as e:
                 err = str(e)
-                if err.startswith("ChatGPT-Plan:") and candidates:
-                    log.append("💬 " + err[:140] + " – ein Gratis-Gehirn springt ein")
+                if err.startswith(("ChatGPT-Plan:", "Claude Code:")) and candidates:
+                    log.append(("🟠 " if err.startswith("Claude") else "💬 ") + err[:140] + " – ein anderes Gehirn springt ein")
                     model, retries = candidates.pop(0), 0
                     continue
                 if "Schlüssel" in err:
@@ -1731,7 +1740,7 @@ class Api:
     def chat(self, payload):
         """Normale Unterhaltung: speichert alles im Gedächtnis und holt passendes Wissen dazu."""
         cfg = load_config()
-        if not cfg["api_key"] and not chatgpt_plan.aktiv(cfg):
+        if not cfg["api_key"] and not chatgpt_plan.aktiv(cfg) and not claude_code.aktiv(cfg):
             return {"error": "Noch kein Gehirn verbunden. Geh auf „Gehirne“: entweder „Mit ChatGPT anmelden“ "
                              "(wenn du ChatGPT Plus hast) oder einen kostenlosen Schlüssel holen."}
         text = (payload.get("text") or "").strip()
@@ -1785,7 +1794,10 @@ class Api:
             bezahlt = [m for m in rank_list(cfg) if m not in (RANK_ID, HERMES_ID, "openrouter/free")
                        and not is_free_model(m)]
             brain, grund = dirigent.waehle(kat, cfg, RANK_ID, HERMES_ID, False, bezahlt)
-            if chatgpt_plan.bereit(cfg):
+            if claude_code.bereit(cfg):
+                brain = claude_code.modell_id(cfg)
+                grund = f"{dirigent.NAMEN.get(kat, kat)} → 🟠 dein Claude Code ({brain[len(claude_code.PREFIX):]})"
+            elif chatgpt_plan.bereit(cfg):
                 brain = chatgpt_plan.modell_id(cfg)
                 grund = f"{dirigent.NAMEN.get(kat, kat)} → 💬 dein ChatGPT-Plan ({cfg.get('chatgpt_modell')})"
             gewaehlt = brain
@@ -2309,6 +2321,32 @@ class Api:
     def chatgpt_nutzung(self):
         webbrowser.open(chatgpt_plan.NUTZUNG_URL)
         return {"ok": True}
+
+    # ---------- 🟠 Claude Code als Gehirn (claude_code.py) ----------
+    def claude_code_status(self):
+        return claude_code.status()
+
+    def claude_code_setzen(self, an=None, modell=None):
+        cfg = load_config()
+        if an is not None:
+            cfg["claude_code_an"] = bool(an)
+        if modell in claude_code.MODELLE:
+            cfg["claude_code_modell"] = modell
+        if an:                                   # wieder einschalten -> Pause/Grenze/Anmeldung neu probieren
+            cfg.pop("claude_code_pause_bis", None)
+            cfg["claude_code_status"] = "ok"
+        save_config(cfg)
+        protokoll("watson__claude_code", {"an": cfg.get("claude_code_an"), "modell": cfg.get("claude_code_modell")}, "ok")
+        return claude_code.status()
+
+    def claude_code_testen(self):
+        """Kurzer Probelauf: antwortet Claude Code?"""
+        try:
+            msg, used = claude_code.nachricht(claude_code.modell_id(load_config()),
+                                              [{"role": "user", "content": "Sag in einem kurzen Satz Hallo."}], timeout=90)
+            return dict(claude_code.status(), antwort=(msg.get("content") or "")[:200])
+        except Exception as e:
+            return dict(claude_code.status(), fehler=str(e)[:200])
 
     # ---------- 💓 Herzschlag: Watson schaut von selbst nach (herzschlag.py) ----------
     def herzschlag_status(self):

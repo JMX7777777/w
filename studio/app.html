@@ -420,6 +420,7 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
     <div id="pageGehirne" class="page">
       <div class="pageHead"><h1><i class="ti ti-brain"></i>Gehirne</h1><p>Ein „Gehirn“ ist die KI, die für Watson denkt. Hier wählst du, welche – und ob es gratis bleibt.</p></div>
       <div class="card" id="cgKarte"><h3><i class="ti ti-message-chatbot"></i>Dein ChatGPT-Plan</h3><div id="cgInhalt"></div></div>
+      <div class="card" id="ccKarte"><h3><i class="ti ti-terminal-2"></i>Dein Claude Code</h3><div id="ccInhalt"></div></div>
       <div class="card"><h3><i class="ti ti-coin"></i>Gratis oder bezahlt?</h3>
         <label style="display:flex;gap:10px;align-items:flex-start;font-size:15px"><input type="checkbox" id="gGratis" style="margin-top:5px"><span><b>💚 Nur kostenlose Gehirne</b><br><span class="muted small">Nichts kostet Geld. Bezahlte Gehirne werden immer übersprungen – auch als Ersatz und im Gehirn-Rat. Ausschalten = 💶 Bezahlt-Modus (Watson fragt vorher nach).</span></span></label></div>
       <div class="card"><h3><i class="ti ti-brain"></i>Deine Gehirne</h3>
@@ -2331,6 +2332,37 @@ function cgBannerWeg() { try { localStorage.setItem("cgBannerWeg", "1"); } catch
 function cgLaden() { try { P().chatgpt_status().then(cgZeigen); } catch (e) {} }
 function cgStart() { cgLaden(); setInterval(cgLaden, 60000); }
 if (window.pywebview && window.pywebview.api) cgStart(); else window.addEventListener("pywebviewready", cgStart);
+
+// ---------- 🟠 Claude Code als Gehirn (claude_code.py) ----------
+function ccZeigen(st) {
+  const k = $("#ccInhalt"); if (!k || !st) return;
+  if (!st.gefunden) {
+    k.innerHTML = `<div class="muted small">Hast du ein <b>Claude</b>-Abo und <b>Claude Code</b> auf diesem PC? Dann kann Watson damit denken – ohne Schlüssel.</div>
+      <div class="muted small" style="margin-top:6px">Claude Code wurde auf diesem PC nicht gefunden. Installiere es und melde dich einmal mit deinem Claude-Abo an.</div>`;
+    return;
+  }
+  const z = st.zustand;
+  const zeile = z === "anmelden" ? `<span class="cgWarn">⚠ Claude Code ist nicht angemeldet. Öffne Claude Code einmal und melde dich an, dann hier wieder einschalten.</span>`
+    : st.pause_bis ? `<span class="cgWarn">⏸ ${z === "grenze" ? "Grenze deines Claude-Abos erreicht" : "Claude Code gerade nicht erreichbar"} – bis etwa ${esc(st.pause_bis)} Uhr denkt Watson mit anderen Gehirnen.</span>`
+    : st.an ? `<span class="cgOk">✓ Watson denkt mit deinem Claude Code.</span>` : `<span class="muted">Ausgeschaltet.</span>`;
+  k.innerHTML = `<div class="small">${zeile}</div>
+    <div class="row" style="margin-top:10px;gap:10px;align-items:center;flex-wrap:wrap">
+      <label><input type="checkbox" id="ccAn" ${st.an ? "checked" : ""}> Claude Code benutzen</label>
+      <span class="lbl">Gehirn</span><select id="ccModell">${st.modelle.map(m => `<option ${m === st.modell ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>
+      <button class="ghost" id="ccTest"><i class="ti ti-player-play"></i> Testen</button></div>
+    <div class="small" id="ccErgebnis" style="margin-top:8px"></div>
+    <div class="muted small" style="margin-top:8px">Watson startet dafür dein eigenes Claude Code. Claude Code darf dabei selbst nichts an deinem PC tun – Werkzeuge laufen nur über Watson. Was du fragst, zählt zu deinem Claude-Kontingent. Es gelten die Nutzungsbedingungen von Anthropic.</div>`;
+  $("#ccAn").onchange = e => P().claude_code_setzen(e.target.checked).then(ccZeigen);
+  $("#ccModell").onchange = e => P().claude_code_setzen(null, e.target.value).then(ccZeigen);
+  $("#ccTest").onclick = async () => {
+    $("#ccErgebnis").textContent = "Frage Claude Code …";
+    const r = await P().claude_code_testen(); ccZeigen(r);
+    $("#ccErgebnis").innerHTML = r.fehler ? `<span class="cgFehler">⚠ ${esc(r.fehler)}</span>` : `<span class="cgOk">✓ ${esc(r.antwort)}</span>`;
+  };
+}
+function ccLaden() { try { P().claude_code_status().then(ccZeigen); } catch (e) {} }
+function ccStart() { ccLaden(); setInterval(ccLaden, 60000); }
+if (window.pywebview && window.pywebview.api) ccStart(); else window.addEventListener("pywebviewready", ccStart);
 // ---------- 💓 Herzschlag: Watson schaut alle paar Minuten selbst nach (herzschlag.py) ----------
 let herzStand = null;
 function herzZeigen(st) {
