@@ -16,9 +16,12 @@ Fund = namedtuple("Fund", "start ende art wert")
 _B = r"A-Za-zÄÖÜäöüß"          # Buchstaben inkl. Umlaute
 
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# verschleiert: „karl [at] firma [dot] de“, „lisa(at)web(dot)de“ (nach Mascoro)
+EMAIL_VERSTECKT = re.compile(r"(?<![\w.+-])[\w.+-]+\s?[\[(]\s?(?:at|AT|ät)\s?[\])]\s?[\w-]+"
+                             r"(?:(?:\s?[\[(]\s?(?:dot|DOT|punkt|Punkt)\s?[\])]\s?|\.)[\w-]+)+")
 IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b")
 KARTE = re.compile(r"(?<![\d])(?:\d[ -]?){12,18}\d(?![\d])")
-TELEFON = re.compile(r"(?<![\w+])(?:\+\d{1,3}|0)(?:[ /-]?\(?\d+\)?){1,6}(?![\d])")
+TELEFON = re.compile(r"(?<![\w+])(?:\+\d{1,3}|0)(?:(?: ?[/-] ?| )?\(?\d+\)?){1,8}(?![\d])")
 STRASSE_ENDUNG = r"(?:straße|strasse|str\.|weg|platz|allee|gasse|ring|damm|ufer|chaussee|steig|pfad|markt|hof)"
 ADRESSE = re.compile(
     rf"(?:\b(?:Am|An der|An den|Im|In der|In den|Auf der|Auf dem|Zum|Zur|Unter den)\s)?"
@@ -27,15 +30,59 @@ ADRESSE = re.compile(
     rf"\s+\d{{1,4}}\s?[a-zA-Z]?\b"
     rf"(?:,?\s+\d{{5}}\s+[A-ZÄÖÜ][{_B}-]+)?"
 )
-DATUM = re.compile(r"(?:\bgeb\.|\bgeboren(?:\s+am)?|\bGeburtsdatum:?|\bGeburtstag:?|\bGeb\.-?Datum:?|\*)\s*"
-                   r"(\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})", re.I)
-ID = re.compile(r"\b(?:Steuer-?ID|Steuer-?Identifikationsnummer|Steuer-?Nr\.?|Steuernummer|SV-?Nr\.?|SV-?Nummer|"
-                r"Sozialversicherungs-?nummer|Rentenversicherungs-?nummer|Versicherten-?nummer|"
-                r"Personalausweis(?:-?nummer)?|Ausweis(?:-?nummer|-Nr\.?)?|Reisepass(?:-?nummer)?|Pass(?:-?nummer|-Nr\.?)|"
-                r"Personal-?nummer|Kunden-?nummer|Mitglieds-?nummer|Patienten-?nummer)"
-                r"(?:\s*(?:ist|lautet|Nr\.?))?\s*:?\s*([A-Z0-9](?:[ /-]?[A-Z0-9]){5,19})", re.I)
+_MONAT = r"(?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Jan|Feb|Mär|Apr|Jun|Jul|Aug|Sep|Sept|Okt|Nov|Dez)\.?"
+_GEB_WORT = r"(?:\bgeb\.|\bgeboren(?:\s+(?:am|den))?|\bGeburtsdatum:?|\bGeburtstag:?|\bGeb\.-?Datum:?)"
+DATUM = re.compile(rf"(?:{_GEB_WORT}|(?<!\*)\*(?!\*))\s*"
+                   rf"(\d{{1,2}}\.\s?\d{{1,2}}\.\s?\d{{2,4}}|\d{{1,2}}\.\s?{_MONAT}\s\d{{4}})", re.I)
+# ISO-Datum und bloßes Jahr nur direkt nach einem Geburts-Stichwort („geb. 1979“, „Geburtsdatum: 1980-07-14“)
+DATUM_WORT = re.compile(rf"{_GEB_WORT}\s*((?:19|20)\d{{2}}-\d{{2}}-\d{{2}}|(?:19|20)\d{{2}}(?![\d.-]))", re.I)
+# Alter und Jahrgang machen zusammen mit Ort oder Beruf wiedererkennbar (nach Mascoro)
+ALTER = re.compile(r"\(\s?(\d{1,3})\s?(?:Jahre|J\.)\s?\)|(?<!\d)(\d{1,3})\s?Jahre\salt\b|\bim\sAlter\svon\s(\d{1,3})(?!\d)"
+                   r"|(?<!\d)(\d{1,3})-?jährige[rnms]?\b|\b(?:Jahrgang|Jg\.)\s?((?:19|20)\d{2})(?!\d)")
+# Stichwort + Nummer. Längere Stichwörter zuerst, damit „Steuer-Identifikationsnummer“ nicht als „Steuer-Id“ endet.
+_ID_WORT = (r"Steuer-?Identifikationsnummer|Steueridentifikationsnummer|Identifikationsnummer|Steuer-?ID|IdNr\.?|"
+            r"Umsatzsteuer-?Identifikationsnummer|USt-?ID-?Nr\.?|USt-?Id(?:Nr)?\.?|Steuernummer|Steuer-?Nr\.?|St\.?-?Nr\.?|StNr\.?|"
+            r"Sozialversicherungs-?nummer|Rentenversicherungs-?nummer|Renten-?nummer|Versicherungs-?nummer|Versicherten-?nummer|"
+            r"SV-?Nummer|SV-?Nr\.?|RV-?Nr\.?|"
+            r"Personalausweis(?:-?nummer)?|Ausweis(?:-?nummer|-Nr\.?)?|Reisepass(?:-?nummer)?|Pass(?:-?nummer|-Nr\.?)|"
+            r"Personal-?nummer|Personal-?Nr\.?|Patienten-?nummer|"
+            r"Kundenkonto(?:-?Nr\.?|-?nummer)?|Kunden-?nummer|Kunden-?Nr\.?|Kundennr\.?|Kd\.?-?Nr\.?|"
+            r"Vertragskonto(?:nummer)?|Vertrags-?nummer|Vertrags-?Nr\.?|Rechnungs-?nummer|Rechnungs-?Nr\.?|"
+            r"Debitor(?:ennummer)?|Kreditor(?:ennummer)?|Mandatsreferenz|Mitglieds-?nummer|Mitglieds-?Nr\.?|"
+            r"Auftrags-?nummer|Auftrags-?Nr\.?|Aktenzeichen|Az\.|Ihr\sZeichen|Unser\sZeichen|"
+            r"Marktlokations?-?ID|Marktlokation|MaLo(?:-?ID)?|Messlokations?-?ID|Messlokation|MeLo(?:-?ID)?|"
+            r"Zählpunkt(?:bezeichnung|nummer)?|Versicherungsschein(?:-?nummer)?|Policen-?nummer|Schadens?-?nummer")
+ID = re.compile(rf"(?<![{_B}])(?:{_ID_WORT})(?![{_B}])(?:\s*(?:ist|lautet|Nr\.?))?\s*[:#]?\s*"
+                r"([A-Z0-9](?:(?:[ /.-]|\s?/\s?)?[A-Z0-9]){3,33})(?![A-Za-z0-9])", re.I)
+STEUER_ID = re.compile(r"(?<![\d])\d{2} ?\d{3} ?\d{3} ?\d{3}(?![\d])")
+UST_ID = re.compile(r"(?<![A-Za-z0-9])DE\d{9}(?![A-Za-z0-9])")
+RV_NR = re.compile(r"(?<![A-Za-z0-9])\d{2} ?\d{6} ?[A-Z] ?\d{3}(?![A-Za-z0-9])")
+# Passwörter und Zugangsdaten (nach Mascoro)
+GEHEIM = re.compile(r"(?<![A-Za-zÄÖÜäöüß-])(?:Passwort|Kennwort|Password|Passwd|Pwd|PIN|PUK|Zugangscode|"
+                    r"WLAN-Schlüssel|WLAN-Passwort|WLAN-Kennwort|WPA-Schlüssel|API-?Key|API-?Schlüssel|Geheimwort|"
+                    r"Login-Passwort|Passcode|Benutzername|Benutzer|Username|User|Login)"
+                    r"(?:\s+(?:is|was|lautet|ist))?(\s*[:=]\s*|\s+)([^\s,;]+?)(?=[.,;)]?(?:\s|$))", re.I)
+_GEHEIM_ZEICHEN = re.compile(r"[\d!#$%&*_.@+=?/\\-]")
+_KEIN_GEHEIM = {"solltest", "sollte", "muss", "musst", "bitte", "ändern", "vergessen", "eingeben", "für", "und", "oder",
+                "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "neu", "neues", "nicht", "ist", "war",
+                "regelmäßig", "sicher", "geheim", "zurücksetzen", "vergessen?", "mit", "von", "zu", "im", "in", "am"}
+IPV6 = re.compile(r"(?<![\w:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![\w:])")
+POSTFACH = re.compile(r"(?<![A-Za-zÄÖÜäöüß])Postfach\s\d[\d ]{1,10}\d(?!\d)")
+_WORT = r"[A-ZÄÖÜ][a-zäöüß]+"
+PLZ_ORT = re.compile(rf"(?<![\w-])(?:(?:D|DE|A|AT|CH)-)?\d{{5}}\s({_WORT}(?:-{_WORT})*(?:\s{_WORT})?"
+                     rf"(?:\s(?:am|an der|im|in|bei|ob der|vor der|a\.)\s{_WORT})?)(?![{_B}])")
+_KEIN_ORT = {"Euro", "Dollar", "Franken", "Pfund", "Menschen", "Personen", "Einwohner", "Mitarbeiter", "Kunden",
+             "Nutzer", "Besucher", "Follower", "Stück", "Meter", "Kilometer", "Jahre", "Jahren", "Tage", "Stunden",
+             "Minuten", "Sekunden", "Liter", "Kilo", "Gramm", "Punkte", "Seiten", "Wörter", "Zeichen", "Schritte",
+             "Downloads", "Mal", "Haushalte", "Exemplare", "Teilnehmer", "Fans", "Aufrufe", "Klicks", "Bytes"}
 KENNZEICHEN = re.compile(r"\b[A-ZÄÖÜ]{1,3}[- ][A-Z]{1,2} ?\d{1,4}[EH]?\b")
 IP = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
+# „Am Lindenhof 7b“, „An der Mühle 12“ (ohne Straßen-Endung) und „Konrad-Adenauer-Allee 3“
+ADRESSE_PRAEP = re.compile(rf"\b(?:Am|An der|An den|An dem|Auf der|Auf dem|Auf den|Im|In der|In den|Zum|Zur|Unter den|"
+                           rf"Unter der|Hinter der|Hinter dem|Vor dem|Vor der|Bei der|Alte|Alter|Neue|Neuer)\s{_WORT}"
+                           rf"(?:\s{_WORT})?\s\d{{1,3}}(?:\s?[a-zA-Z])?(?![\d{_B}])")
+ADRESSE_BINDE = re.compile(rf"\b(?:{_WORT}-)+(?:Straße|Strasse|Str\.|Weg|Allee|Platz|Gasse|Ring|Damm|Ufer|Markt|Kai|"
+                           rf"Promenade|Park|Steig|Pfad|Hof|Chaussee)\s\d{{1,3}}(?:\s?[a-zA-Z])?(?![\d{_B}])")
 
 
 def _luhn(ziffern):
@@ -48,6 +95,43 @@ def _luhn(ziffern):
     return s % 10 == 0
 
 
+def _steuer_id_ok(wert):
+    z = re.sub(r"\D", "", wert)
+    if len(z) != 11 or z[0] == "0":
+        return False
+    wiederholt = [n for n in (z[:10].count(c) for c in set(z[:10])) if n > 1]
+    if wiederholt not in ([2], [3]):
+        return False
+    p = 10
+    for c in z[:10]:
+        s = (int(c) + p) % 10 or 10
+        p = s * 2 % 11
+    pruef = 11 - p
+    return (0 if pruef == 10 else pruef) == int(z[10])
+
+
+def _rv_nr_ok(wert):
+    n = re.sub(r"\s", "", wert).upper()
+    if len(n) != 12 or not (n[:8].isdigit() and n[8].isalpha() and n[9:].isdigit()):
+        return False
+    tag, monat = int(n[2:4]), int(n[4:6])
+    if not (1 <= tag <= 81 and 1 <= monat <= 12):
+        return False
+    z = n[:8] + f"{ord(n[8]) - 64:02d}" + n[9:11]
+    g = [2, 1, 2, 5, 7, 1, 2, 1, 2, 1, 2, 1]
+    summe = sum((int(z[i]) * g[i]) // 10 + (int(z[i]) * g[i]) % 10 for i in range(12))
+    return summe % 10 == int(n[11])
+
+
+def _ipv6_ok(wert):
+    if wert.count("::") > 1 or wert.count(":") < 2:
+        return False
+    teile = [t for t in wert.split(":") if t]
+    if not teile or not any(re.search(r"[0-9]", t) for t in teile):
+        return False
+    return ("::" in wert and len(teile) <= 7) or len(teile) == 8
+
+
 def _iban_ok(wert):
     w = wert.replace(" ", "")
     if not 15 <= len(w) <= 34:
@@ -58,6 +142,8 @@ def _iban_ok(wert):
 
 def _alle(text):
     for m in EMAIL.finditer(text):
+        yield Fund(m.start(), m.end(), "EMAIL", m.group())
+    for m in EMAIL_VERSTECKT.finditer(text):
         yield Fund(m.start(), m.end(), "EMAIL", m.group())
     for m in IBAN.finditer(text):
         if _iban_ok(m.group()):
@@ -72,12 +158,45 @@ def _alle(text):
             yield Fund(m.start(), m.end(), "TELEFON", m.group().rstrip(" /-"))
     for m in ADRESSE.finditer(text):
         yield Fund(m.start(), m.end(), "ADRESSE", m.group())
-    for m in DATUM.finditer(text):
-        yield Fund(m.start(1), m.end(1), "DATUM", m.group(1))
+    for rx in (DATUM, DATUM_WORT):
+        for m in rx.finditer(text):
+            yield Fund(m.start(1), m.end(1), "DATUM", m.group(1))
+    for m in ALTER.finditer(text):
+        g = next(i for i in range(1, 6) if m.group(i))
+        yield Fund(m.start(g), m.end(g), "ALTER", m.group(g))
+    for rx, art in ((ADRESSE_PRAEP, "ADRESSE"), (ADRESSE_BINDE, "ADRESSE"), (POSTFACH, "ADRESSE")):
+        for m in rx.finditer(text):
+            yield Fund(m.start(), m.end(), art, m.group())
+    for m in PLZ_ORT.finditer(text):
+        if m.group(1).split("-")[0].split()[0] not in _KEIN_ORT:
+            yield Fund(m.start(), m.end(), "ADRESSE", m.group())
+    for m in STEUER_ID.finditer(text):
+        if _steuer_id_ok(m.group()):
+            yield Fund(m.start(), m.end(), "ID", m.group())
+    for m in UST_ID.finditer(text):
+        yield Fund(m.start(), m.end(), "ID", m.group())
+    for m in RV_NR.finditer(text):
+        if _rv_nr_ok(m.group()):
+            yield Fund(m.start(), m.end(), "ID", m.group())
+    for m in GEHEIM.finditer(text):
+        w = m.group(2)
+        kern = w.strip("*„“”\"'«»")
+        if not kern or kern[0] in "([{" or len(kern) < 3 or kern.lower().rstrip("!?.") in _KEIN_GEHEIM:
+            continue
+        mit_trenner = bool(re.search(r"[:=]", m.group(1)))
+        if not mit_trenner and not _GEHEIM_ZEICHEN.search(kern.rstrip(".!?")):
+            continue                                   # „Login nach Hause“, „User interface“
+        a = m.start(2) + w.find(kern)
+        yield Fund(a, a + len(kern), "GEHEIM", kern)
+    for m in IPV6.finditer(text):
+        if _ipv6_ok(m.group()):
+            yield Fund(m.start(), m.end(), "IP", m.group())
     for m in ID.finditer(text):
         if re.search(r"\d", m.group(1)):
             yield Fund(m.start(1), m.end(1), "ID", m.group(1).strip())
     for m in KENNZEICHEN.finditer(text):
+        if re.match(r"(?:DIN|ISO|EN|IEC|VDE|VDI|DVGW|ATV|DWA)\b", m.group()):
+            continue
         yield Fund(m.start(), m.end(), "KENNZEICHEN", m.group())
     for m in IP.finditer(text):
         yield Fund(m.start(), m.end(), "IP", m.group())
