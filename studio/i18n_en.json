@@ -1306,5 +1306,8 @@
  "⚠ Claude Code ist nicht angemeldet. Öffne Claude Code einmal und melde dich an, dann hier wieder einschalten.": "⚠ Claude Code is not signed in. Open Claude Code once and sign in, then switch it on here again.",
  "✓ Watson denkt mit deinem Claude Code.": "✓ Watson thinks with your Claude Code.",
  "Jürgen (Pocket TTS) – männlich, sehr natürlich": "Jürgen (Pocket TTS) – male, very natural",
- "Anna (Pocket TTS) – weiblich, sehr natürlich": "Anna (Pocket TTS) – female, very natural"
+ "Anna (Pocket TTS) – weiblich, sehr natürlich": "Anna (Pocket TTS) – female, very natural",
+ "Datenschutz-Wächter an/aus": "Privacy guard on/off",
+ "🛡️ Datenschutz-Wächter: AN – klicken zum Ausschalten": "🛡️ Privacy guard: ON – click to switch off",
+ "⚠️ Datenschutz-Wächter: AUS – klicken zum Einschalten": "⚠️ Privacy guard: OFF – click to switch on"
 }

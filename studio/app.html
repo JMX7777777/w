@@ -385,6 +385,7 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
           </div>
           <textarea id="input" placeholder="Schreib Watson etwas – oder sag „Hey Watson …“"></textarea>
           <button id="docBtn" class="iconBtn" style="display:none" title="Dokument einlesen (PDF, Word, TXT)"><i class="ti ti-paperclip"></i></button>
+          <button id="wSchalter" class="iconBtn" title="Datenschutz-Wächter an/aus"><i class="ti ti-shield-check"></i></button>
           <button id="micBtn" class="iconBtn" title="Drücken und sprechen"><i class="ti ti-microphone"></i></button>
           <button id="gespraechBtn" class="iconBtn" title="Gesprächsmodus: einfach reden – Watson hört dauerhaft zu"><i class="ti ti-wave-sine"></i></button>
           <button id="stopBtn" style="display:none" title="Watson sofort anhalten"><i class="ti ti-player-stop"></i> Stopp</button>
@@ -2652,10 +2653,23 @@ async function init() {
   vorratZeigen().then(s => { if (s.laeuft && !vorratUhr) vorratUhr = setInterval(vorratZeigen, 5000); });
   speechSynthesis.onvoiceschanged = loadVoices; loadVoices();
   $("#memOn").checked = cfg.use_memory; $("#memOn").onchange = e => { cfg.use_memory = e.target.checked; save({use_memory: cfg.use_memory}); };
+  const wSchalterZeigen = () => {
+    const an = cfg.waechter !== false, b = $("#wSchalter");
+    b.innerHTML = `<i class="ti ti-${an ? "shield-check" : "shield-off"}"></i>`;
+    b.style.color = an ? "#2e9d57" : "#c0392b";
+    b.title = an ? "🛡️ Datenschutz-Wächter: AN – klicken zum Ausschalten" : "⚠️ Datenschutz-Wächter: AUS – klicken zum Einschalten";
+    $("#wOn").checked = an;
+  };
+  $("#wSchalter").onclick = async () => {
+    const an = cfg.waechter !== false;
+    if (an && !(await frage("🛡️ Wächter ausschalten?", "Dann gehen Namen, E-Mails, Telefonnummern und andere persönliche Daten ungeschützt an die KI-Gehirne im Internet.", {ja: "Ausschalten"}))) return;
+    cfg.waechter = !an; save({waechter: cfg.waechter}); wSchalterZeigen();
+  };
+  wSchalterZeigen();
   $("#wOn").checked = cfg.waechter !== false;
   $("#wOn").onchange = async e => {
     if (!e.target.checked && !(await frage("🛡️ Wächter ausschalten?", "Dann gehen Namen, E-Mails, Telefonnummern und andere persönliche Daten ungeschützt an die KI-Gehirne im Internet.", {ja: "Ausschalten", nein: "Anlassen", art: "warnung"}))) { e.target.checked = true; return; }
-    cfg.waechter = e.target.checked; save({waechter: cfg.waechter});
+    cfg.waechter = e.target.checked; save({waechter: cfg.waechter}); wSchalterZeigen();
   };
   const wListe = v => v.split(",").map(x => x.trim()).filter(Boolean);
   $("#wSchuetzen").value = (cfg.waechter_schuetzen || []).join(", ");
