@@ -401,8 +401,15 @@ function Install {
     foreach ($alt in @((Join-Path ([Environment]::GetFolderPath("Programs")) "Watson.lnk"), (Join-Path ([Environment]::GetFolderPath("Desktop")) "Watson.lnk"))) { Remove-Item $alt -Force -ErrorAction SilentlyContinue }
     Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "Watson" -ErrorAction SilentlyContinue
     Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Watson" -Recurse -Force -ErrorAction SilentlyContinue
-    New-Link (Join-Path ([Environment]::GetFolderPath("Programs")) "W.lnk") $pyw $main $icon
-    if ($cbDesk.Checked) { New-Link (Join-Path ([Environment]::GetFolderPath("Desktop")) "W.lnk") $pyw $main $icon }
+    # Verknüpfung heißt wie die Assistentin (z. B. „Wendy“); W benennt sie um, wenn sich der Name ändert
+    $lnkName = (($botBox.Text -replace '[<>:"/\\|?*]', '') -replace '\s+', ' ').Trim(' .'); if (-not $lnkName) { $lnkName = "W" }
+    if ($lnkName -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$') { $lnkName += " (W)" }
+    foreach ($o in @([Environment]::GetFolderPath("Programs"), [Environment]::GetFolderPath("Desktop"))) {
+        Get-ChildItem $o -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object {
+            $alt = (New-Object -ComObject WScript.Shell).CreateShortcut($_.FullName)
+            if ("$($alt.TargetPath) $($alt.Arguments)" -like "*$Ziel*") { Remove-Item $_.FullName -Force -ErrorAction SilentlyContinue } } }
+    New-Link (Join-Path ([Environment]::GetFolderPath("Programs")) "$lnkName.lnk") $pyw $main $icon
+    if ($cbDesk.Checked) { New-Link (Join-Path ([Environment]::GetFolderPath("Desktop")) "$lnkName.lnk") $pyw $main $icon }
     if ($cbAuto.Checked) { Set-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "W" -Value "`"$pyw`" $main"; Say (L "s_auto") }
     $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\W"
     New-Item -Force $key | Out-Null

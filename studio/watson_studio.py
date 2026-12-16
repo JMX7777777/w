@@ -801,6 +801,18 @@ wachstum.init(massstab=lambda: massstab_text(load_config()) + ("\n\n" + selbst.l
                   ([chatgpt_plan.modell_id(load_config())] if chatgpt_plan.bereit(load_config()) else []))
 chatgpt_plan.init(load_config=load_config, save_config=save_config, fehler_melden=fehler_melden)
 claude_code.init(load_config=load_config, save_config=save_config, daten=pfade.DATEN)
+def verknuepfung_anpassen(name):
+    """Startmenü-/Desktop-Verknüpfung nach der Assistentin benennen (im Hintergrund, Fehler nur protokollieren)."""
+    def los():
+        try:
+            import verknuepfung
+            verknuepfung.umbenennen(name or "W")
+        except Exception as e:
+            fehler_melden("Verknüpfung umbenennen", e)
+    threading.Thread(target=los, daemon=True).start()
+
+
+verknuepfung_anpassen((load_config().get("charakter") or {}).get("name"))   # beim Start abgleichen (z. B. nach Installation)
 if OHREN:                                         # Aufwach-Wort folgt dem Namen der Assistentin (z. B. „Hey Wendy“)
     OHREN.name_holen = lambda: (load_config().get("charakter") or {}).get("name") or "Watson"
 if MUND and str(load_config().get("piper_voice", "")).startswith("pocket:"):   # Jürgen/Anna schon beim Start laden
@@ -947,6 +959,8 @@ class Api:
                 c["sprache"] = "de"
             c["land"] = re.sub(r"[^A-Z]", "", str(c.get("land") or "").upper())[:2]
             c["land_name"] = str(c.get("land_name") or "").strip()[:60]
+            if c.get("name") != (cfg.get("charakter") or {}).get("name"):
+                verknuepfung_anpassen(c.get("name"))        # Startmenü/Desktop heißen wie die Assistentin
             cfg["charakter"] = c
         if part.get("ui_sprache") in ("de", "en"):
             cfg["ui_sprache"] = part["ui_sprache"]

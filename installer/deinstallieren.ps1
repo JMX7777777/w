@@ -22,10 +22,11 @@ if (-not $Still) {
 Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -like "*$Ziel*" } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Milliseconds 800
-foreach ($l in @((Join-Path ([Environment]::GetFolderPath("Programs")) "W.lnk"), (Join-Path ([Environment]::GetFolderPath("Desktop")) "W.lnk"), (Join-Path ([Environment]::GetFolderPath("Programs")) "Watson.lnk"), (Join-Path ([Environment]::GetFolderPath("Desktop")) "Watson.lnk"))) {
-    if (Test-Path $l) {
-        $t = (New-Object -ComObject WScript.Shell).CreateShortcut($l).Arguments
-        if ($t -like "*$Ziel*") { Remove-Item $l -Force }      # nur UNSERE Verknüpfungen
+# Verknüpfungen heißen wie die Assistentin (z. B. „Wendy“) – darum alle .lnk prüfen, die auf DIESE Installation zeigen
+foreach ($o in @([Environment]::GetFolderPath("Programs"), [Environment]::GetFolderPath("Desktop"))) {
+    Get-ChildItem $o -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object {
+        $t = (New-Object -ComObject WScript.Shell).CreateShortcut($_.FullName).Arguments
+        if ($t -like "*$Ziel*") { Remove-Item $_.FullName -Force }      # nur UNSERE Verknüpfungen
     }
 }
 # Autostart nur entfernen, wenn er auf DIESE Installation zeigt
