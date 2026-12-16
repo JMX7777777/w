@@ -510,9 +510,12 @@ def selbstauskunft(cfg, brain):
         name = str(brain).split("/")[-1].replace(":free", " (kostenlos)")
         if brain in (dirigent.ID, RANK_ID):
             name = "ein kostenloses Gehirn aus deiner Rangliste" if cfg.get("nur_gratis", True) else "ein Gehirn aus deiner Rangliste"
+        ich = ((cfg.get("charakter") or {}).get("name") or "Watson").strip()[:40]
+        programm = "" if ich == "Watson" else " (das Programm heißt Watson)"
+        werkstatt = ("Claude ist die Werkstatt, die dich baut, und gerade auch dein Gehirn (über Claude Code des Nutzers)."
+                     if claude_code.ist_claude(brain) else "Claude ist die Werkstatt, die dich baut, aber nicht dein Gehirn.")
         return (f"\n\nÜBER DICH SELBST (wahr, aus deinen Einstellungen): {kosten} Diese Antwort schreibt: {name}. "
-                "Du bist Watson, ein eigenes Programm auf dem Laptop – nicht Claude, nicht ChatGPT. Claude ist die "
-                "Werkstatt, die dich baut, aber nicht dein Gehirn.")
+                f"Du bist {ich}{programm}, ein eigenes Programm auf dem Laptop – nicht Claude, nicht ChatGPT. " + werkstatt)
     except Exception:
         return ""
 
@@ -798,6 +801,8 @@ wachstum.init(massstab=lambda: massstab_text(load_config()) + ("\n\n" + selbst.l
                   ([chatgpt_plan.modell_id(load_config())] if chatgpt_plan.bereit(load_config()) else []))
 chatgpt_plan.init(load_config=load_config, save_config=save_config, fehler_melden=fehler_melden)
 claude_code.init(load_config=load_config, save_config=save_config, daten=pfade.DATEN)
+if OHREN:                                         # Aufwach-Wort folgt dem Namen der Assistentin (z. B. „Hey Wendy“)
+    OHREN.name_holen = lambda: (load_config().get("charakter") or {}).get("name") or "Watson"
 if MUND and str(load_config().get("piper_voice", "")).startswith("pocket:"):   # Jürgen/Anna schon beim Start laden
     import pocket_stimme
     pocket_stimme.vorladen(load_config()["piper_voice"][7:])

@@ -74,6 +74,27 @@ FRAME = 480                      # 30 ms
 FOLLOWUP_SECONDS = 8
 
 WAKE_RE = re.compile(r"(hey|hei|hi|hallo|ok|okay)?[\s,\-]*[wv]a[tdrzs]{1,4}oh?n\w*[\s,.!?:]*", re.IGNORECASE)
+_WECK_CACHE = {}
+
+
+def weckwort_re(name):
+    """Aufwach-Wort zum Namen der Assistentin. „Watson“ (oder leer) = das bewährte Muster; sonst ein Muster aus dem
+    Namen, das typische Hörfehler von Whisper verzeiht (w/v, y/i/ie/ey am Ende)."""
+    name = (name or "").strip()
+    if not name or name.lower() == "watson":
+        return WAKE_RE
+    if name not in _WECK_CACHE:
+        teile = []
+        for i, ch in enumerate(name.lower()):
+            if ch in "wv":
+                teile.append("[wv]")
+            elif ch in "yi" and i == len(name) - 1:
+                teile.append("(?:y|i|ie|ey)")
+            elif ch.isalnum():
+                teile.append(re.escape(ch))
+        _WECK_CACHE[name] = re.compile(r"(?<!\w)(?:(?:hey|hei|hi|hallo|ok|okay)[\s,\-]*)?" + "".join(teile) +
+                                       r"\w*[\s,.!?:]*", re.IGNORECASE)
+    return _WECK_CACHE[name]
 STOP_RE = re.compile(r"^\s*(stopp?|halt|ruhe|sei still|aufhören)\W*$", re.IGNORECASE)
 # Gesprächsmodus beenden per Sprache
 GESPRAECH_ENDE_RE = re.compile(r"^\W*(gespräch beenden|beende das gespräch|sprachmodus (beenden|aus)|gesprächsmodus (beenden|aus)"
@@ -495,6 +516,13 @@ class Mund:
 
 class Ohren:
     """Hört zu, erkennt Sprache und das Aktivierungswort."""
+    name_holen = staticmethod(lambda: "Watson")      # watson_studio setzt: Name der Assistentin aus den Einstellungen
+
+    def weckwort(self):
+        try:
+            return weckwort_re(self.name_holen())
+        except Exception:
+            return WAKE_RE
 
     def __init__(self, mund: Mund):
         self.mund = mund
@@ -727,7 +755,7 @@ class Ohren:
             if STOP_RE.match(text):
                 self.mund.stop()
                 return
-            wake = WAKE_RE.search(text)
+            wake = self.weckwort().search(text)
             if not wake and not in_followup:
                 return
             # nur was NACH „Watson“ kommt, ist der Befehl (Wortreste davor ignorieren)
