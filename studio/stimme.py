@@ -335,6 +335,15 @@ class Mund:
         return pcm.astype(np.float32) / 32768.0, rate
 
     def _synth(self, text, name):
+        if name.startswith("pocket:"):                       # Jürgen/Anna (Pocket TTS) – eigenes Tempo, nicht verlangsamen
+            import pocket_stimme
+            try:
+                return pocket_stimme.synth(text, name[7:])
+            except pocket_stimme.NichtInstalliert:
+                pocket_stimme.installieren_starten()          # einmalig nachladen (~1 GB); solange spricht Martin
+            except Exception:
+                pass
+            name = "kokoro:martin"
         if name.startswith("kokoro:"):
             try:
                 return self._synth_kokoro(text, name[7:])    # Tempo stellt Kokoro selbst ein

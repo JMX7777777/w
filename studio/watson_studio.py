@@ -798,6 +798,9 @@ wachstum.init(massstab=lambda: massstab_text(load_config()) + ("\n\n" + selbst.l
                   ([chatgpt_plan.modell_id(load_config())] if chatgpt_plan.bereit(load_config()) else []))
 chatgpt_plan.init(load_config=load_config, save_config=save_config, fehler_melden=fehler_melden)
 claude_code.init(load_config=load_config, save_config=save_config, daten=pfade.DATEN)
+if MUND and str(load_config().get("piper_voice", "")).startswith("pocket:"):   # Jürgen/Anna schon beim Start laden
+    import pocket_stimme
+    pocket_stimme.vorladen(load_config()["piper_voice"][7:])
 selbsttest.init(frage=gehirn_frage, schnell=dirigent.SCHNELL, mem=MEM, mund=lambda: MUND, handy=handy,
                 stimme_name=lambda: load_config().get("piper_voice", "thorsten"), sicherung=sicherung,
                 n8n_hub=n8n_hub, n8n_an=lambda: bool(load_config().get("use_n8n", True)))

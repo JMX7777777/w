@@ -1,0 +1,21 @@
+# Zusatz für die Stimmen Jürgen und Anna (Pocket TTS von Kyutai). Watson lädt das erst, wenn jemand eine dieser
+# Stimmen wählt (~1 GB). Feste Versionen, passend zu requirements.txt.
+pocket-tts==4.0.1
+torch==2.15.0
+einops==0.8.2
+safetensors==0.8.0
+scipy==1.18.1
+sentencepiece==0.2.3
+typer==0.29.4
+fastapi==0.168.1
+annotated-doc==0.0.7
+jinja2==3.1.6
+markupsafe==3.0.4
+markdown-it-py==4.4.0
+mdurl==0.1.2
+mpmath==1.3.0
+networkx==3.7
+rich==15.0.0
+setuptools==84.2.1
+shellingham==1.5.4
+sympy==1.14.0

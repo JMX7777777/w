@@ -1304,5 +1304,7 @@
  "Watson startet dafür dein eigenes Claude Code. Claude Code darf dabei selbst nichts an deinem PC tun – Werkzeuge laufen nur über Watson. Was du fragst, zählt zu deinem Claude-Kontingent. Es gelten die Nutzungsbedingungen von Anthropic.": "Watson starts your own Claude Code for this. Claude Code itself may not do anything on your PC – tools only run through Watson. What you ask counts toward your Claude usage. Anthropic's terms of use apply.",
  "⏸ {0} – bis etwa {1} Uhr denkt Watson mit anderen Gehirnen.": "⏸ {0} – until about {1} Watson thinks with other brains.",
  "⚠ Claude Code ist nicht angemeldet. Öffne Claude Code einmal und melde dich an, dann hier wieder einschalten.": "⚠ Claude Code is not signed in. Open Claude Code once and sign in, then switch it on here again.",
- "✓ Watson denkt mit deinem Claude Code.": "✓ Watson thinks with your Claude Code."
+ "✓ Watson denkt mit deinem Claude Code.": "✓ Watson thinks with your Claude Code.",
+ "Jürgen (Pocket TTS) – männlich, sehr natürlich": "Jürgen (Pocket TTS) – male, very natural",
+ "Anna (Pocket TTS) – weiblich, sehr natürlich": "Anna (Pocket TTS) – female, very natural"
 }

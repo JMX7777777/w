@@ -827,7 +827,8 @@ $("#stimmeBtn").onclick = stimmeOeffnen;
 
 // ================= Menü =================
 const hx = (aktion, daten) => api("/api/handy/" + aktion, daten || {});
-const STIMMEN = [["kokoro:martin", "Martin (Kokoro) – natürlich und schnell"], ["ov:eigene", "Meine eigene Stimme (langsam)"],
+const STIMMEN = [["pocket:juergen", "Jürgen (Pocket TTS) – männlich, sehr natürlich"], ["pocket:anna", "Anna (Pocket TTS) – weiblich, sehr natürlich"],
+                 ["kokoro:martin", "Martin (Kokoro) – natürlich und schnell"], ["ov:eigene", "Meine eigene Stimme (langsam)"],
                  ["thorsten", "Thorsten – männlich, ruhig"], ["kerstin", "Kerstin – weiblich"]];
 function menuOeffnen(t) { $("#menuSeite").style.display = "flex"; if (t) menuZeige(t); else { $("#menuInhalt").innerHTML = ""; document.querySelectorAll("#menuSeite .kachel button").forEach(b => b.classList.remove("an")); } }
 async function menuZeige(t) {
