@@ -1757,6 +1757,32 @@ function loadVoices() {
   const idx = voices.findIndex(v => v.name === saved); if (idx >= 0) $("#voiceSel").value = idx;
 }
 let fromVoice = false;
+// Satz für Satz: fertige Sätze der EIGENEN Frage holen (Kennung) und der Reihe nach sprechen.
+// Der Laptop prüft selbst: ist Jim am Handy, bleibt er still.
+function stromStarten(spoken) {
+  const s = {id: "laptop-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8), ab: 0, gesagt: 0, spoken, laeuft: false};
+  const ziehen = async () => {
+    const r = await P().saetze_holen(s.id, s.ab).catch(() => null);
+    for (const satz of (r && r.saetze) || []) {
+      s.ab++;
+      await P().voice_weiter(satz, s.gesagt === 0, false, spoken).catch(() => {});   // nacheinander, nie durcheinander
+      s.gesagt++;
+    }
+  };
+  s.uhr = setInterval(() => {
+    if (s.laeuft) return;
+    s.laeuft = true; ziehen().finally(() => { s.laeuft = false; });
+  }, 250);
+  const warten = async () => { clearInterval(s.uhr); while (s.laeuft) await new Promise(f => setTimeout(f, 30)); };
+  s.schliessen = async r => {
+    await warten(); await ziehen();
+    if (!s.gesagt) return false;                        // nichts mitgesprochen -> wie bisher die ganze Antwort
+    await P().voice_weiter((r.strom && r.strom.rest) || "", false, true, spoken).catch(() => {});
+    return true;
+  };
+  s.abbrechen = async () => { await warten(); if (s.gesagt) P().voice_weiter("", false, true, false).catch(() => {}); };
+  return s;
+}
 function speak(text, force = false) {
   const spoken = fromVoice; fromVoice = false;
   if (gespraechAn && spoken) {                       // Gesprächsmodus: immer Watsons eigene Stimme, danach hört er wieder zu
@@ -1878,7 +1904,11 @@ async function send(look = false, anhangAlt = "") {
             {ja: "Trotzdem senden", nein: "Nicht senden", art: "warnung"});
           if (!bild_ok) { status("🛡️ Bildschirmfoto nicht gesendet."); meineBlase.remove(); $("#input").value = text; setBusy(false); return; }
         }
-        const r = await call("chat", {chat_id: chatId, text: volltext, model: cfg.model, look, bild_ok});
+        // Satz für Satz: Walter spricht schon, während das Gehirn noch schreibt (nur Walters eigene Stimme)
+        const strom = (cfg.tts_engine !== "windows" && (cfg.voice || fromVoice)) ? stromStarten(fromVoice) : null;
+        let r;
+        try { r = await call("chat", {chat_id: chatId, text: volltext, model: cfg.model, look, bild_ok, strom_id: strom && strom.id}); }
+        catch (e) { if (strom) strom.abbrechen(); throw e; }
         chatId = r.chat_id;
         if (r.user_id && meineBlase.isConnected) meineBlase.dataset.id = r.user_id;
         toolNote(r.tools);
@@ -1886,7 +1916,13 @@ async function send(look = false, anhangAlt = "") {
         lernLeiste(bubble, r, text);
         if (r.lehrer) lehrerKarte(r.lehrer);
         if (r.rezept_vorschlag) rezeptKarte(r.rezept_vorschlag);
-        speak(r.text);
+        if (strom && await strom.schliessen(r)) {          // schon mitgesprochen -> nur noch den Rest
+          if (gespraechAn && strom.spoken) {
+            gGesprochen = true;
+            $("#gWatson").innerHTML = "<b>" + esc(botName()) + ":</b> " + esc(r.text.replace(/[*#`_>|]/g, "").slice(0, 400));
+          }
+          fromVoice = false;
+        } else speak(r.text);
         // Windows-Benachrichtigung wenn Watson antwortet (nur wenn Fenster nicht im Vordergrund)
         if (!document.hasFocus()) P().benachrichtigung(botName() + " antwortet", r.text.replace(/\n+/g," ").slice(0,120));
       } catch (e) { if (e.data && e.data.chat_id) chatId = e.data.chat_id; throw e; }

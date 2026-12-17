@@ -686,15 +686,53 @@ async function gFrage(text, gen) {
   $("#gDu").innerHTML = "<b>Du:</b> " + esc(text); $("#gAntw").textContent = "";
   blase(text, "", "user"); gPhase("denkt");
   const uhr = setInterval(fragenHolen, 1500);              // Erlaubnis-Fragen auch im Gesprächsmodus zeigen
+  const strom = gStrom(gen);                               // Satz für Satz: spricht schon, während Walter noch denkt
   let r;
-  try { r = await api("/api/chat", {text, chat_id: chatId}); } finally { clearInterval(uhr); }
+  try { r = await api("/api/chat", {text, chat_id: chatId, strom_id: strom.id}); }
+  finally { clearInterval(uhr); strom.stopp(); }
   if (gen !== GS.gen || !GS.an) return;
   if (r.error && !r.text) { $("#gAntw").textContent = r.error; blase(r.error, "Hinweis"); gPhase("hoert"); return; }
   if (r.chat_id) { chatId = r.chat_id; try { localStorage.setItem("watsonChat", chatId); } catch (e) {} }
   const b = blase(r.text, name); lernLeiste(b, r); if (r.lehrer) lehrerKarte(r.lehrer);
   $("#gAntw").innerHTML = "<b>" + esc(name) + ":</b> " + esc(r.text.replace(/[*#`_>|]/g, "").slice(0, 400));
-  await gSprechen(r.text, gen);
+  if (!(await strom.schliessen(r))) await gSprechen(r.text, gen);
   if (gen === GS.gen && GS.an) { GS.ruheBis = performance.now() + 400; gPhase("hoert"); }
+}
+function gStrom(gen) {                                     // nur die Sätze DIESER Handy-Frage, der Reihe nach
+  const s = {id: Date.now() + "-" + Math.random().toString(36).slice(2, 8), ab: 0, gesagt: 0, kette: Promise.resolve(), laeuft: false};
+  const holen = t => api("/api/sprich", {text: t}).then(b => b.arrayBuffer()).then(ab => GS.ctx.decodeAudioData(ab)).catch(() => null);
+  const dazu = t => {
+    const audio = holen(t);                                // Ton schon holen, abgespielt wird der Reihe nach
+    s.gesagt++;
+    s.kette = s.kette.then(async () => {
+      const puffer = await audio;
+      if (gen !== GS.gen || !GS.an || !puffer) return;
+      gPhase("spricht");
+      await new Promise(fertig => {
+        const q = GS.ctx.createBufferSource(); q.buffer = puffer; q.connect(GS.ctx.destination);
+        q.onended = fertig; GS.quelle = q; q.start();
+      });
+      GS.quelle = null;
+    });
+  };
+  const ziehen = async () => {
+    try {
+      const r = await api("/api/saetze?id=" + encodeURIComponent(s.id) + "&ab=" + s.ab);
+      for (const t of r.saetze || []) { s.ab++; if (gen === GS.gen && GS.an) dazu(t); }
+    } catch (e) {}
+  };
+  s.uhr = setInterval(() => { if (!s.laeuft) { s.laeuft = true; ziehen().finally(() => { s.laeuft = false; }); } }, 300);
+  s.stopp = () => clearInterval(s.uhr);
+  s.schliessen = async r => {
+    while (s.laeuft) await new Promise(f => setTimeout(f, 30));
+    await ziehen();
+    if (!s.gesagt) return false;                           // nichts mitgesprochen -> wie bisher
+    const rest = (r.strom && r.strom.rest) || "";
+    for (const t of gStuecke(rest)) dazu(t);
+    await s.kette;
+    return true;
+  };
+  return s;
 }
 function gStuecke(text) {                                  // Antwort in Stücke (~200 Zeichen), damit Watson schneller anfängt
   const saetze = text.replace(/```[\s\S]*?```/g, " ").split(/(?<=[.!?:;])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 1);

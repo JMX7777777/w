@@ -38,6 +38,7 @@ import werkzeug_auswahl
 import suche
 import youtube
 import chatgpt_plan
+import satzstrom
 import nacht_neuigkeit
 import claude_code
 import werkzeug_wahl
@@ -365,7 +366,7 @@ def zeit_merken(was, sekunden):
         liste.append(f"{was} {sekunden:.1f}s")
 
 
-def brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort=None):
+def brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort=None, satz_cb=None):
     """Watsons Tür nach draußen. Seit 03.12.2026 mit Datenschutz-Wächter: vor dem Senden werden persönliche Daten
     durch Platzhalter ersetzt, in der Antwort (Text und Werkzeug-Aufträge) wieder eingesetzt. Kann der Wächter nicht
     prüfen, wird NICHT gesendet (nie still ungeschützt).
@@ -386,19 +387,20 @@ def brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort
         raise RuntimeError("🛡️ Der Datenschutz-Wächter konnte die Nachricht nicht prüfen – sie wurde NICHT gesendet "
                            f"({type(e).__name__}). Versuch es gleich noch einmal.")
     t0 = time.time()
-    msg, used = _brain_message_roh(model, geschuetzt, api_key, tools, timeout, erstes_wort)
+    extra = {"satz_cb": satz_cb} if satz_cb else {}      # Satz für Satz sprechen (nur wenn eine Oberfläche zuhört)
+    msg, used = _brain_message_roh(model, geschuetzt, api_key, tools, timeout, erstes_wort, **extra)
     zeit_merken(f"Gehirn {str(used).split('/')[-1]}", time.time() - t0)
     return waechter.zuruecksetzen_nachricht(msg), used
 
 
-def _brain_message_roh(model, messages, api_key, tools=None, timeout=180, erstes_wort=None):
+def _brain_message_roh(model, messages, api_key, tools=None, timeout=180, erstes_wort=None, satz_cb=None):
     """Schickt das Gespräch ans Gehirn und gibt seine ganze Antwort zurück (Text oder Werkzeug-Wünsche).
     erstes_wort = Sekunden: Antwort Stück für Stück holen; kommt in dieser Zeit kein erstes Lebenszeichen
     (Text, Denk-Text oder Werkzeug-Wunsch), gilt das Gehirn als hängend -> Timeout (22.11.2026)."""
     if chatgpt_plan.ist_chatgpt(model):          # ChatGPT-Plan des Besitzers (Responses API, eigener Anschluss)
         return chatgpt_plan.nachricht(model, messages, tools, timeout)
     if claude_code.ist_claude(model):            # Claude Code des Besitzers (`claude -p`, eigenes Claude-Abo)
-        return claude_code.nachricht(model, messages, tools, timeout)
+        return claude_code.nachricht(model, messages, tools, timeout, satz_cb=satz_cb)
     if load_config().get("nur_gratis", True) and not is_free_model(model):
         # Gratis-Sperre: kein Geld ausgeben -> bezahlte Gehirne werden nie gefragt
         raise RuntimeError(f"Gratis-Modus: {model} kostet Geld und wird übersprungen.")
@@ -1529,9 +1531,15 @@ class Api:
                 # Kostenlose Gehirne sind manchmal minutenlang überlastet. Seit 22.11.2026: Antwort Stück für Stück –
                 # kein erstes Lebenszeichen nach 25 s -> sofort das nächste Gehirn (vorher wartete Watson 60–90 s).
                 werkzeug_auswahl.kuerzen(msgs)        # alte, schon verarbeitete Werkzeug-Ergebnisse kürzen
+                satz_cb = None
+                if claude_code.ist_claude(model) and satzstrom.laeuft():
+                    # Satz für Satz: jeder Satz erst durch die Tat-Prüfung, Platzhalter zurück, dann gesprochen
+                    satz_cb = satzstrom.rueckruf(
+                        lambda s, t=list(taten): not tatpruefung.pruefen(s, t)["falsch"],
+                        lambda s: waechter.zuruecksetzen(s, waechter.aktuelle_sitzung()))
                 msg, used = brain_message(model, msgs, api_key, tools, timeout=150,
                                           erstes_wort=None if chatgpt_plan.ist_chatgpt(model) or claude_code.ist_claude(model)
-                                          else ERSTES_WORT)
+                                          else ERSTES_WORT, satz_cb=satz_cb)
             except Exception as e:
                 err = str(e)
                 if err.startswith(("ChatGPT-Plan:", "Claude Code:")) and candidates:
@@ -1797,6 +1805,25 @@ class Api:
         return "\n\n".join(parts)
 
     def chat(self, payload):
+        """Normale Unterhaltung. Mit strom_id (Laptop oder Handy, das zuhört) werden fertige Sätze schon gesprochen,
+        während das Gehirn noch schreibt; die Antwort sagt dann, was noch fehlt (strom.rest)."""
+        kennung = payload.get("strom_id")
+        satzstrom.beginnen(kennung)
+        try:
+            r = self._chat(payload)
+        finally:
+            satzstrom.beenden()
+        if kennung and isinstance(r, dict) and r.get("text"):
+            gesagt = satzstrom.alle(kennung)
+            if gesagt:
+                r["strom"] = {"anzahl": len(gesagt), "rest": satzstrom.rest(r["text"], gesagt)}
+        return r
+
+    def saetze_holen(self, kennung, ab=0):
+        """Für die Oberfläche: neue fertige Sätze der eigenen Frage (nur diese Kennung)."""
+        return satzstrom.holen(str(kennung or ""), int(ab or 0))
+
+    def _chat(self, payload):
         """Normale Unterhaltung: speichert alles im Gedächtnis und holt passendes Wissen dazu."""
         cfg = load_config()
         if not cfg["api_key"] and not chatgpt_plan.aktiv(cfg) and not claude_code.aktiv(cfg):
@@ -2743,6 +2770,21 @@ class Api:
                 OHREN.start_followup()
                 OHREN.antwort_fertig()           # Gesprächsmodus: danach wieder zuhören
         MUND.say(text, load_config().get("piper_voice", "thorsten"), on_done=done)
+        return {"ok": True}
+
+    def voice_weiter(self, text, anfang=False, ende=False, from_voice=False):
+        """Satz für Satz sprechen, während das Gehirn noch schreibt. Am Handy -> Laptop bleibt still."""
+        if not MUND:
+            return {"error": "Stimme nicht verfügbar"}
+        if handy.handy_modus() and not (OHREN and OHREN.gespraech_an):
+            return {"ok": True, "still": True}
+        done = None
+        if ende and from_voice and OHREN:
+            def done():
+                OHREN.start_followup()
+                OHREN.antwort_fertig()           # Gesprächsmodus: danach wieder zuhören
+        MUND.weiter(text or "", load_config().get("piper_voice", "thorsten"), anfang=bool(anfang), ende=bool(ende),
+                    on_done=done)
         return {"ok": True}
 
     # ---------- Gesprächsmodus (dauerhaft zuhören, wie bei Claude) ----------

@@ -182,3 +182,52 @@ def test_kontingent_nach_zuruecksetzen_wieder_frei(cfg):
     claude_code.nachricht("claude-code/sonnet", [{"role": "user", "content": "Hi"}],
                           starten=lauf_strom(0.99, zuruecksetzen_in=-60))
     assert claude_code.fast_leer() is False
+
+
+class _FakeProzess:
+    """Wie subprocess.Popen bei `claude -p … --include-partial-messages`: Text kommt in Stücken."""
+    def __init__(self, args, stuecke, ergebnis, merken):
+        merken.update(args=args, eingabe="")
+        self.merken = merken
+        zeilen = [{"type": "system", "subtype": "init"}]
+        zeilen += [{"type": "stream_event", "event": {"type": "content_block_delta",
+                    "delta": {"type": "text_delta", "text": s}}} for s in stuecke]
+        zeilen += [{"type": "result", "subtype": "success", "is_error": False, "result": ergebnis}]
+        self.stdout = iter(json.dumps(z) + "\n" for z in zeilen)
+        self.returncode = 0
+        prozess = self
+
+        class _Ein:
+            def write(self, t): prozess.merken["eingabe"] += t
+            def close(self): pass
+        self.stdin = _Ein()
+    def wait(self, timeout=None): return 0
+    def kill(self): pass
+
+
+def test_satz_fuer_satz_waehrend_claude_schreibt(cfg):
+    m, gehoert = {}, []
+    stuecke = ["Hallo Jim. Heute ", "ist ein schöner Tag! ", "Bis bald."]
+    msg, _ = claude_code.nachricht(
+        "claude-code/sonnet", [{"role": "user", "content": "Hi"}], satz_cb=gehoert.append,
+        oeffnen=lambda args, **kw: _FakeProzess(args, stuecke, "".join(stuecke), m))
+    assert gehoert == ["Hallo Jim.", "Heute ist ein schöner Tag!"]     # der letzte Satz kommt mit der fertigen Antwort
+    assert msg["content"] == "Hallo Jim. Heute ist ein schöner Tag! Bis bald."
+    assert "--include-partial-messages" in m["args"] and "Hi" in m["eingabe"]
+
+
+def test_ohne_satz_rueckruf_wie_bisher(cfg):
+    m = {}
+    msg, _ = claude_code.nachricht("claude-code/sonnet", [{"role": "user", "content": "Hi"}],
+                                   starten=lauf_strom(0.1, merken=m))
+    assert "--include-partial-messages" not in m["args"] and msg["content"] == "Hallo Jim!"
+
+
+def test_werkzeug_im_strom_wird_nicht_gesprochen(cfg):
+    m, gehoert = {}, []
+    stuecke = ["Ich schaue nach. ", '<werkzeug>{"name": "uhrzeit", "arguments": {}}</werkzeug>']
+    msg, _ = claude_code.nachricht(
+        "claude-code/sonnet", [{"role": "user", "content": "Hi"}], satz_cb=gehoert.append,
+        oeffnen=lambda args, **kw: _FakeProzess(args, stuecke, "".join(stuecke), m))
+    assert gehoert == ["Ich schaue nach."]
+    assert msg["tool_calls"][0]["function"]["name"] == "uhrzeit"

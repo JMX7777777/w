@@ -488,6 +488,41 @@ class Mund:
             self.q.put((gen, None))
         threading.Thread(target=prepare, daemon=True).start()
 
+    def weiter(self, text, voice="thorsten", anfang=False, ende=False, on_done=None):
+        """Satz für Satz, während das Gehirn noch schreibt (17.12.2026): Text an das laufende Sprechen anhängen.
+        anfang=True unterbricht Altes und beginnt neu; ende=True meldet danach „fertig“ (on_done).
+        Wurde inzwischen unterbrochen (stop/say), wird nichts mehr gesprochen – fertig aber trotzdem gemeldet."""
+        if anfang:
+            self.stop()
+            self._weiter_gen = self.generation
+        gen = self.generation
+        if getattr(self, "_weiter_gen", None) != gen:
+            if ende and on_done:
+                threading.Thread(target=on_done, daemon=True).start()
+            return
+        if not hasattr(self, "_vq"):
+            self._vq = queue.Queue()
+            threading.Thread(target=self._weiter_worker, daemon=True).start()
+        self.speaking.set()
+        self._vq.put((gen, self._stuecke(text, voice) if (text or "").strip() else [], voice, ende, on_done))
+
+    def _weiter_worker(self):
+        while True:
+            gen, stuecke, voice, ende, on_done = self._vq.get()
+            for st in stuecke:
+                if gen != self.generation:
+                    break
+                try:
+                    self.q.put((gen, self._synth(st[:400], voice)))
+                except Exception:
+                    pass
+            if ende:
+                if gen == self.generation:
+                    self.on_done = on_done
+                    self.q.put((gen, None))
+                elif on_done:
+                    threading.Thread(target=on_done, daemon=True).start()
+
     def _worker(self):
         while True:
             gen, item = self.q.get()

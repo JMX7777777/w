@@ -509,6 +509,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._video_datei()
         if pfad == "/api/fragen":
             return self._antwort(200, {"fragen": H["offene_fragen"]()})
+        if pfad == "/api/saetze":                      # Satz für Satz: nur die Sätze der eigenen Handy-Frage
+            from urllib.parse import parse_qs, urlparse
+            q = parse_qs(urlparse(self.path).query)
+            try:
+                ab = int(q.get("ab", ["0"])[0])
+            except ValueError:
+                ab = 0
+            return self._antwort(200, H["api"].saetze_holen("handy-" + q.get("id", [""])[0][:80], ab))
         if pfad == "/api/meldungen":
             from urllib.parse import parse_qs, urlparse
             try:
@@ -1130,9 +1138,11 @@ class Handler(BaseHTTPRequestHandler):
                 text = str(d.get("text", "")).strip()[:8000]
                 if not text:
                     return self._antwort(400, {"error": "Leere Nachricht"})
-                r = api.chat({"text": text, "chat_id": d.get("chat_id"), "von_handy": True})
+                kennung = str(d.get("strom_id") or "")[:80]
+                r = api.chat({"text": text, "chat_id": d.get("chat_id"), "von_handy": True,
+                              "strom_id": ("handy-" + kennung) if kennung else None})
                 return self._antwort(200, {k: r.get(k) for k in ("text", "model", "chat_id", "tools", "lern_id",
-                                                                 "lehrer", "error", "user_id")})
+                                                                 "lehrer", "error", "user_id", "strom")})
             if pfad == "/api/antwort":
                 return self._antwort(200, api.frage_antwort(str(d.get("id", "")), bool(d.get("ok"))))
             if pfad == "/api/bewerten":

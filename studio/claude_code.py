@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -208,8 +209,56 @@ def _fehler_einordnen(text):
     raise ClaudeFehler("fehler", (text or "unbekannter Fehler")[:200])
 
 
-def nachricht(model, messages, tools=None, timeout=180, starten=subprocess.run):
-    """Wie brain_message: -> ({"content": text, "tool_calls": [...]}, benutztes_modell)."""
+def _mitlesen(args, prompt, timeout, satz_cb, oeffnen, **kw):
+    """Wie subprocess.run, aber jede Zeile sofort lesen: fertige Sätze gehen gleich an satz_cb (Satz für Satz
+    sprechen, während Claude noch schreibt). Gibt ein CompletedProcess mit allen Zeilen zurück."""
+    import satzstrom
+    p = oeffnen(args + ["--include-partial-messages"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **kw)
+    zu_lange = []
+
+    def abbrechen():
+        zu_lange.append(1)
+        try:
+            p.kill()
+        except Exception:
+            pass
+    uhr = threading.Timer(timeout, abbrechen)
+    uhr.daemon = True
+    uhr.start()
+    zeilen, saetzer = [], satzstrom.Saetzer()
+    try:
+        try:
+            p.stdin.write(prompt)
+            p.stdin.close()
+        except OSError:
+            pass
+        for zeile in p.stdout:
+            zeilen.append(zeile)
+            try:
+                e = json.loads(zeile)
+                d = (e.get("event") or {}) if e.get("type") == "stream_event" else {}
+                stueck = (d.get("delta") or {}).get("text") if d.get("type") == "content_block_delta" else None
+            except (ValueError, AttributeError):
+                continue
+            if stueck:
+                for satz in saetzer.futter(stueck):
+                    try:
+                        satz_cb(satz)
+                    except Exception:
+                        pass
+        p.wait()
+    finally:
+        uhr.cancel()
+    if zu_lange:
+        raise subprocess.TimeoutExpired(args, timeout)
+    return subprocess.CompletedProcess(args, p.returncode, "".join(zeilen), "")
+
+
+def nachricht(model, messages, tools=None, timeout=180, starten=subprocess.run, satz_cb=None,
+              oeffnen=subprocess.Popen):
+    """Wie brain_message: -> ({"content": text, "tool_calls": [...]}, benutztes_modell).
+    satz_cb: bekommt jeden fertigen Satz, sobald Claude ihn geschrieben hat (nie Werkzeug-Blöcke)."""
     exe = finden()
     if not exe:
         raise ClaudeFehler("fehlt", "nicht gefunden. Installiere Claude Code und melde dich mit deinem Claude-Abo an.")
@@ -228,9 +277,13 @@ def nachricht(model, messages, tools=None, timeout=180, starten=subprocess.run):
                 "--output-format", "stream-json", "--verbose"]   # stream-json meldet auch die Auslastung des Abos
         env = {k: v for k, v in os.environ.items() if k not in ENTFERNEN}
         try:
-            r = starten(args, input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                        timeout=timeout, cwd=str(ordner), env=env,
-                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if satz_cb:
+                r = _mitlesen(args, prompt, timeout, satz_cb, oeffnen, cwd=str(ordner), env=env,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            else:
+                r = starten(args, input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                            timeout=timeout, cwd=str(ordner), env=env,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except subprocess.TimeoutExpired:
             raise ClaudeFehler("timeout", f"Timeout – keine Antwort nach {timeout} s.")
         except OSError as e:
