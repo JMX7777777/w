@@ -590,6 +590,8 @@ def skills_nachts(seit):
     except Exception:
         themen = []
     bericht["gesucht"] = rezepte.suchen(H["frage"], H["stark"], _json_aus, _internet, themen)
+    import nacht_neuigkeit
+    nacht_neuigkeit.merken(bericht)      # erzählt Walter bei der ersten Frage danach
     return bericht
 
 

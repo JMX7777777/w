@@ -43,3 +43,14 @@ def test_skills_nachts_ruft_zusammenfuehren_und_suchen(monkeypatch):
     r = wachstum.skills_nachts(0)
     assert aufrufe == ["zus", ("such", ("Woche planen",))]
     assert r["aufgeraeumt"]["geprueft"] == 1 and "gesucht" in r
+
+
+def test_skills_nachts_merkt_neuigkeit_fuer_den_morgen(monkeypatch, tmp_path):
+    import nacht_neuigkeit
+    monkeypatch.setattr(nacht_neuigkeit, "DATEI", tmp_path / "n.json")
+    monkeypatch.setattr(wachstum, "H", {"frage": None, "stark": ["g"], "mem": FakeMem([])})
+    monkeypatch.setattr(rezepte, "zusammenfuehren", lambda f, g, j: {"geprueft": 0, "zusammengefuehrt": []})
+    monkeypatch.setattr(rezepte, "suchen", lambda f, g, j, i, t: {"neu": "Woche planen", "thema": "x", "grund": "gelernt"})
+    monkeypatch.setattr(wachstum, "skill_themen", lambda seit: ["Woche planen"])
+    wachstum.skills_nachts(0)
+    assert "„Woche planen“" in nacht_neuigkeit.abholen()
