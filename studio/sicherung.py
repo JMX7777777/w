@@ -134,7 +134,7 @@ def pruefen(zip_path: Path):
             out["ok"] = False
             out["fehler"].append(f"beschädigt: {bad}")
         names = z.namelist()
-        for muss in ("CLAUDE.md", "studio/watson_studio.py", "studio/app.html", "studio/watson.db"):
+        for muss in ("studio/watson.db",):          # Programm-Code kommt mit W-Setup.exe, nicht aus der Sicherung
             if muss not in names:
                 out["ok"] = False
                 out["fehler"].append(f"fehlt: {muss}")
