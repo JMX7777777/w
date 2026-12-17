@@ -338,7 +338,8 @@ class Handler(BaseHTTPRequestHandler):
         for teil in (self.headers.get("Cookie") or "").split(";"):
             k, _, v = teil.strip().partition("=")
             if k == "watson_sitzung" and v and SITZUNGEN.get(_h(v), 0) > time.time():
-                _benutzt()                           # Nutzer ist gerade auf dem Handy -> Laptop still
+                if self.command == "POST":           # echte Handlung am Handy -> Laptop still
+                    _benutzt()                       # (Nachfragen einer offenen Seite im Hintergrund zählen nicht)
                 return True
         return False
 
@@ -1170,14 +1171,14 @@ class Handler(BaseHTTPRequestHandler):
         return self._antwort(404, {"error": "Nicht gefunden"})
 
 
-LETZTE_NUTZUNG = [0.0]            # wann das Handy zuletzt benutzt wurde
-HANDY_MODUS_MINUTEN = 15
+LETZTE_NUTZUNG = [0.0]            # wann das Handy zuletzt benutzt wurde (0 = Nutzer ist am Laptop)
 
 
 def handy_modus():
-    """True, solange der Nutzer gerade über das Handy mit Watson spricht (letzte Nutzung < 15 Min.).
-    Dann bleibt der Laptop still: kein Ton, kein Fenster, keine Fragen auf dem Laptop-Bildschirm."""
-    return bool(_server) and time.time() - LETZTE_NUTZUNG[0] < HANDY_MODUS_MINUTEN * 60
+    """True, seit der Nutzer zuletzt etwas am Handy getan hat – bis er wieder wirklich am Laptop ist
+    (klickt, tippt, spricht). Kein Ablauf nach Zeit: der Laptop steht nachts neben dem schlafenden Kind.
+    Solange bleibt der Laptop still: kein Ton, kein Fenster, keine Fragen auf dem Laptop-Bildschirm."""
+    return bool(_server) and LETZTE_NUTZUNG[0] > 0
 
 
 ZULETZT_DATEI = pfade.DATEN / "handy_zuletzt.txt"   # damit Watson auch nach einem Neustart weiß: Nutzer ist am Handy
