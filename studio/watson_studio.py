@@ -318,6 +318,8 @@ def sprache_anwenden(cfg=None):
     code = ((cfg.get("charakter") or {}).get("sprache") or "de").lower()
     if OHREN:
         OHREN.sprache = code if code in sprachen.SPRACHEN else "de"
+        # Laptop: Windows-Spracherkennung (genauer und schneller als Whisper hier), Whisper als Ersatz
+        OHREN.windows_erkennung = cfg.get("spracherkennung_laptop", "windows") == "windows"
 
 
 # laptop.md ist seit 22.11.2026 KEIN Kern mehr: ging bei jeder Frage mit (~700 Tokens), auch bei „Wie geht es dir?“.

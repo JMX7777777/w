@@ -99,6 +99,14 @@ STOP_RE = re.compile(r"^\s*(stopp?|halt|ruhe|sei still|aufhören)\W*$", re.IGNOR
 # Gesprächsmodus beenden per Sprache
 GESPRAECH_ENDE_RE = re.compile(r"^\W*(gespräch beenden|beende das gespräch|sprachmodus (beenden|aus)|gesprächsmodus (beenden|aus)"
                                r"|tschüss,? watson|auf wiedersehen,? watson|ende,? watson)\W*$", re.IGNORECASE)
+def weckwort_ende(text, name):
+    """„Tschüss Walter“ usw. mit dem eingestellten Namen beendet das Gespräch (Watson steht schon im festen Muster)."""
+    name = (name or "").strip()
+    if not name:
+        return False
+    return bool(re.match(r"^\W*(tschüss|auf wiedersehen|ende),?\s+" + re.escape(name) + r"\W*$", text or "", re.I))
+
+
 # Whisper „erfindet“ bei Rauschen gern Sätze aus Fernseh-Untertiteln – die nie als Frage behandeln
 HALLU_KURZ = {"vielen dank", "danke", "danke schön", "dankeschön", "tschüss", "bis zum nächsten mal",
               "vielen dank für ihre aufmerksamkeit", "bis bald", "musik", "applaus"}
@@ -583,6 +591,17 @@ class Ohren:
         self.on_gespraech_befehl = None       # Funktion(text): erkannte Frage an Watson geben
         self.on_pegel = None                  # Funktion(0..1): Lautstärke fürs Leuchten der Kugel
         self._phase = None
+        # Windows-Spracherkennung (18.12.2026) statt Whisper für Gesprächsmodus und Mikrofon-Knopf
+        self.windows_erkennung = False        # watson_studio setzt das aus den Einstellungen
+        self._win_kaputt = False              # nach einem Fehler: bis zum Neustart Whisper
+
+    def _win_an(self):
+        import windows_hoeren
+        return bool(self.windows_erkennung) and not self._win_kaputt and windows_hoeren.verfuegbar(self.sprache)
+
+    def _win_fehler(self, e):
+        self._win_kaputt = True
+        return str(e)
 
     def _state(self, s):
         if self.on_state:
@@ -675,6 +694,15 @@ class Ohren:
         with self.lock:
             self._state("🎙 Ich höre zu …")
             _beep(660)
+            if self._win_an():
+                import windows_hoeren
+                try:
+                    text = windows_hoeren.erkennen(stop_flag=lambda: self.diktat_fertig, live=live,
+                                                   erstes_warten=wait_seconds, sprache=self.sprache, behalten=True)
+                    self._state("Bereit")
+                    return text
+                except windows_hoeren.Fehler as e:
+                    self._state(self._win_fehler(e))
             lauf = {"audio": None, "ende": False}
 
             def _live_schleife():
@@ -832,6 +860,7 @@ class Ohren:
             return {"an": True}
         self.mund.stop()
         self.gespraech_an, self.gespraech_stumm, self._phase = True, False, None
+        self._win_kaputt = False              # neues Gespräch: Windows-Erkennung noch einmal versuchen
         self.wartet.clear()
         threading.Thread(target=self._gespraech_loop, daemon=True).start()
         return {"an": True}
@@ -861,7 +890,8 @@ class Ohren:
 
     def _gespraech_loop(self):
         try:
-            self._whisper()
+            if not self._win_an():
+                self._whisper()
         except Exception as e:
             self._g("fehler", f"Spracherkennung fehlt: {e}")
             self.gespraech_an = False
@@ -879,6 +909,31 @@ class Ohren:
                 time.sleep(0.2)
                 continue
             if not self.lock.acquire(timeout=1):
+                continue
+            if self._win_an():
+                import windows_hoeren
+                try:
+                    self._g("hoert")
+                    text = windows_hoeren.erkennen(
+                        stop_flag=lambda: (not self.gespraech_an or self.gespraech_stumm
+                                           or self.wartet.is_set() or self.mund.speaking.is_set()),
+                        sprache=self.sprache)
+                except windows_hoeren.Fehler as e:
+                    self._g("fehler", self._win_fehler(e))
+                    try:
+                        self._whisper()
+                    except Exception:
+                        pass
+                    time.sleep(2)
+                    continue
+                finally:
+                    self.lock.release()
+                if not self.gespraech_an:
+                    break
+                if not text:
+                    continue
+                if self._gespraech_text(text):
+                    break
                 continue
             try:
                 with sd.RawInputStream(samplerate=RATE, blocksize=FRAME, channels=1, dtype="int16") as s:
@@ -905,19 +960,25 @@ class Ohren:
             if not text:
                 self._g("hoert")
                 continue
-            if GESPRAECH_ENDE_RE.match(text):
-                self.gespraech_stop()
+            if self._gespraech_text(text):
                 break
-            if STOP_RE.match(text):
-                self.mund.stop()
-                continue
-            self.wartet_seit = time.time()
-            self.wartet.set()
-            self._g("denkt", text)
-            if self.on_gespraech_befehl:
-                try:
-                    self.on_gespraech_befehl(text)
-                except Exception:
-                    self.wartet.clear()
-            else:
+
+    def _gespraech_text(self, text):
+        """Erkannten Satz im Gesprächsmodus verarbeiten. True = Gespräch ist zu Ende."""
+        if GESPRAECH_ENDE_RE.match(text) or weckwort_ende(text, self.name_holen()):
+            self.gespraech_stop()
+            return True
+        if STOP_RE.match(text):
+            self.mund.stop()
+            return False
+        self.wartet_seit = time.time()
+        self.wartet.set()
+        self._g("denkt", text)
+        if self.on_gespraech_befehl:
+            try:
+                self.on_gespraech_befehl(text)
+            except Exception:
                 self.wartet.clear()
+        else:
+            self.wartet.clear()
+        return False
