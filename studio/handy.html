@@ -100,8 +100,14 @@ header button{width:40px;height:40px;padding:0;display:grid;place-items:center;b
 /* ---------- Eingabe-Dock ---------- */
 footer{display:flex;align-items:flex-end;gap:8px;margin:0 10px calc(10px + env(safe-area-inset-bottom));padding:8px;border-radius:26px;background:var(--glass);border:1px solid var(--line2);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%)}
 footer textarea{resize:none;max-height:140px;border:0;background:transparent;box-shadow:none!important;padding:10px 4px;-webkit-backdrop-filter:none;backdrop-filter:none}
-#diktat.an{background:#e5484d;color:#fff;animation:dpuls 1.2s ease-in-out infinite}
-@keyframes dpuls{50%{box-shadow:0 0 0 6px rgba(229,72,77,.25)}}
+#dkLeiste{display:none;align-items:center;gap:8px;width:100%}
+footer.diktiert{flex-wrap:wrap}
+footer.diktiert textarea{flex:1 0 100%}
+footer.diktiert > :not(textarea):not(#dkLeiste){display:none}
+footer.diktiert #dkLeiste{display:flex}
+#dkLinie{flex:1;min-width:0;height:32px;display:flex;align-items:center;justify-content:flex-end;gap:3px;overflow:hidden}
+#dkLinie span{width:3px;min-height:3px;border-radius:2px;background:currentColor;opacity:.85;flex-shrink:0}
+.dkQuadrat{width:14px;height:14px;border-radius:3px;background:currentColor}
 footer button{width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
 #senden{background:var(--grad);border:0;color:#fff;box-shadow:0 6px 20px rgba(109,139,255,.45)}
 .plusWrap{position:relative}
@@ -238,6 +244,10 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
     <textarea id="eingabe" rows="1" placeholder="Schreib Watson etwas …"></textarea>
     <button id="diktat" title="Einsprechen: tippen, sprechen, nochmal tippen – dann selbst absenden"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button id="gBtn" title="Gesprächsmodus: einfach reden"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h1M7 8v8M11 5v14M15 9v6M19 7v10M22 12h-1"/></svg></button>
+    <div id="dkLeiste"><button id="dkX" title="Abbrechen"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div id="dkLinie"></div>
+      <button id="dkStopp" title="Aufhören zuzuhören"><span class="dkQuadrat"></span></button>
+      <button class="primary" id="dkSenden" title="Senden"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
     <button class="primary" id="senden" title="Senden"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></footer>
 </div>
 <div id="menuSeite">
@@ -832,17 +842,24 @@ async function gSprechen(text, gen) {
   }
 }
 $("#gBtn").onclick = gAuf;
-// DIKTAT-START – einsprechen wie in der Claude-App: tippen, sprechen, nochmal tippen, Text prüfen, selbst senden
-const DK = {an: false, erk: null, basis: "", fertig: ""};
+// DIKTAT-START – einsprechen wie in der Claude-App: tippen, sprechen; X verwirft, ■ hört auf, ↑ schickt ab
+const DK = {an: false, erk: null, basis: "", fertig: "", vorher: "", zuletzt: 0, uhr: 0};
 function diktatText(vorlaeufig) {
   $("#eingabe").value = [DK.basis, (DK.fertig + " " + (vorlaeufig || "")).trim()].filter(Boolean).join(" ");
   groesse();
+}
+function diktatLinie() {                                 // Sprachlinie: hohe Striche, solange du sprichst, sonst Punkte
+  const l = $("#dkLinie"); if (!l || !l.appendChild) return;
+  const s = document.createElement("span"), aktiv = Date.now() - DK.zuletzt < 350;
+  s.style.height = (aktiv ? 8 + Math.round(Math.random() * 22) : 3) + "px";
+  l.appendChild(s); while (l.children.length > 60) l.removeChild(l.firstChild);
 }
 function diktatHoeren() {
   const e = new ErkKlasse(); DK.erk = e;
   e.lang = "de-DE"; e.continuous = true; e.interimResults = true; e.maxAlternatives = 1;
   e.onresult = ev => {
     if (DK.erk !== e) return;
+    DK.zuletzt = Date.now();
     let vorlaeufig = "";
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       if (ev.results[i].isFinal) DK.fertig = (DK.fertig + " " + ev.results[i][0].transcript).trim();
@@ -857,7 +874,7 @@ function diktatHoeren() {
       ? "🎤 Das Handy erlaubt der Seite das Mikrofon nicht. Bitte in den Browser-Einstellungen das Mikrofon erlauben."
       : "🎤 Einsprechen geht gerade nicht (" + ev.error + "). Du kannst auch das Mikrofon deiner Tastatur benutzen.", "Hinweis");
   };
-  e.onend = () => {                                  // Handys hören nach einer Pause auf -> weiter, bis du tippst
+  e.onend = () => {                                      // Handys hören nach einer Pause auf -> weiter, bis du aufhörst
     if (DK.erk !== e) return;
     diktatText("");
     if (DK.an) { DK.basis = $("#eingabe").value.trim(); DK.fertig = ""; diktatHoeren(); }
@@ -865,19 +882,36 @@ function diktatHoeren() {
   e.start();
 }
 function diktatAus() {
-  DK.an = false; $("#diktat").classList.remove("an");
+  DK.an = false; $("footer").classList.remove("diktiert");
+  clearInterval(DK.uhr);
   const e = DK.erk;
   if (e) { try { e.stop(); } catch (x) {} }
 }
 function diktatUmschalten() {
   if (DK.an) { diktatAus(); return; }
   if (!ErkKlasse) { blase("🎤 Dieser Browser kann nicht zuhören. Benutze das Mikrofon deiner Tastatur.", "Hinweis"); return; }
-  DK.an = true; DK.basis = $("#eingabe").value.trim(); DK.fertig = "";
-  $("#diktat").classList.add("an");
+  DK.an = true; DK.vorher = DK.basis = $("#eingabe").value.trim(); DK.fertig = "";
+  const l = $("#dkLinie"); if (l) l.innerHTML = "";
+  $("footer").classList.add("diktiert");
+  DK.uhr = setInterval(diktatLinie, 90);
   diktatHoeren();
+}
+function diktatStopp() { if (DK.an) diktatAus(); }
+function diktatAbbrechen() {
+  const e = DK.erk; DK.erk = null;
+  diktatAus();
+  if (e) { try { e.abort(); } catch (x) {} }
+  $("#eingabe").value = DK.vorher; groesse();
+}
+function diktatSenden() {
+  const e = DK.erk; DK.erk = null;                       // Zwischentext gilt schon – nicht auf das Handy warten
+  diktatAus();
+  if (e) { try { e.abort(); } catch (x) {} }
+  senden();
 }
 // DIKTAT-ENDE
 $("#diktat").onclick = diktatUmschalten;
+$("#dkX").onclick = diktatAbbrechen; $("#dkStopp").onclick = diktatStopp; $("#dkSenden").onclick = diktatSenden;
 $("#gZu").onclick = gZu;
 $("#gKugel").onclick = () => {                             // unterbrechen: Watson hört auf und hört wieder zu
   if (!GS.an) return;
