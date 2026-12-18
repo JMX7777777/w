@@ -68,3 +68,12 @@ def test_auftrag_werkzeug_sagt_was_das_team_kann():
     import auftraege
     text = auftraege.TOOL["function"]["description"]
     assert "keine Werkzeug-Namen" in text and "YouTube" in text
+
+
+def test_rechercheur_darf_selbst_weiter_suchen():
+    plan = {"aufgaben": [{"helfer": "Rechercheur", "aufgabe": "A"}], "punkte": ["a"]}
+    _, _, aufrufe = _lauf(plan)
+    rech = [a for r, a, _ in aufrufe if r == "Rechercheur"][0]
+    assert "KEINE Werkzeuge" not in rech and "selbst weiter suchen" in rech
+    tex = [a for r, a, _ in aufrufe if r == "Texter"][0]
+    assert "KEINE Werkzeuge" in tex

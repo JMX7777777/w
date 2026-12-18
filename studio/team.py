@@ -39,6 +39,10 @@ OHNE_WERKZEUGE = (" In dieser Rolle hast du KEINE Werkzeuge und kannst nichts me
                   "watson__internet_suchen oder watson__youtube_lesen, dann sind die gefundenen Quellen genau das "
                   "Ergebnis davon. Sag deshalb nie, dir fehlten Werkzeuge, und verweigere die Arbeit nicht – arbeite "
                   "mit den Quellen und sag ehrlich, was darin fehlt.")
+# Seit 18.12.2026 darf der Rechercheur selbst weiter suchen und lesen (nur lesen, nichts verändern).
+MIT_LESEN = (" Du hast schon Quellen bekommen. Reichen sie nicht, darfst du selbst weiter suchen mit "
+             "watson__internet_suchen (andere Stichwörter, deutsch und englisch) und YouTube-Videos mit "
+             "watson__youtube_lesen lesen – so oft es für eine gute Antwort nötig ist. Andere Werkzeuge hast du nicht.")
 # Fund 17.12.2026: Walter schrieb „suche 10–15 Mal mit watson__internet_suchen“ in den Auftrag; das Team nahm es
 # wörtlich, erklärte „mir fehlen die Werkzeuge“ und lieferte nichts – obwohl 12 Quellen gelesen waren.
 WERKZEUG_MUELL_RE = re.compile(r"\{\{\s*\w+\(|\b(search_web|web_search|browse|fetch_url|tool_call)\s*\(|<tool_call>|"
@@ -88,7 +92,8 @@ def lauf(auftrag, frage, melde=lambda ev: None, gestoppt=lambda: False, recherch
 
     def f(rolle, prompt, werkzeuge=False):
         anfragen[0] += 1
-        text, modell = frage(rolle, ROLLEN[rolle] + OHNE_WERKZEUGE, prompt, werkzeuge)
+        text, modell = frage(rolle, ROLLEN[rolle] + (MIT_LESEN if rolle == "Rechercheur" else OHNE_WERKZEUGE),
+                             prompt, werkzeuge)
         modelle[rolle] = modell
         return (text or "").strip()
 

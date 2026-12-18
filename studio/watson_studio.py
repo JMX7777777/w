@@ -966,6 +966,15 @@ def look_at_screen(question, api_key, cfg):
     raise RuntimeError("Ich konnte den Bildschirm gerade nicht ansehen. " + last)
 
 
+# Hintergrund-Team (18.12.2026, Wunsch Jim „er muss alles erledigen können“): darf selbst suchen und lesen,
+# aber nichts verändern (kein Klicken, Senden, Löschen) – das sieht im Hintergrund niemand.
+LESE_WERKZEUGE = frozenset({suche.NAME, youtube.NAME})
+
+
+def _lese_erlaubt(name, erlaubt):
+    return name in erlaubt or name.endswith("__fetch")
+
+
 class Api:
     """Alles, was die Oberfläche (app.html) bei Python anfragen kann."""
 
@@ -1460,8 +1469,10 @@ class Api:
     def _gestoppt(self, seit):
         return getattr(self, "_stop", False) or STOPP_ZEIT[0] > seit
 
-    def _ask_tools(self, model, messages, api_key, use_tools=True, screen=True):
-        """Gespräch mit Werkzeugen: Das Gehirn darf Werkzeuge benutzen, bis es fertig antworten kann."""
+    def _ask_tools(self, model, messages, api_key, use_tools=True, screen=True, nur_werkzeuge=None):
+        """Gespräch mit Werkzeugen: Das Gehirn darf Werkzeuge benutzen, bis es fertig antworten kann.
+        nur_werkzeuge: Menge erlaubter Werkzeug-Namen (z. B. LESE_WERKZEUGE fürs Hintergrund-Team);
+        Namen, die auf „__fetch“ enden (Seite lesen), sind dann zusätzlich erlaubt."""
         start_zeit = time.time()
         if model == dirigent.ID:          # z. B. im Team-Modus: die Rangliste entscheidet
             model = RANK_ID
@@ -1477,14 +1488,19 @@ class Api:
         # Werkzeuge nach Bedarf (21.11.2026): große Gruppen nur, wenn sie zur Frage passen – spart viele Tokens.
         # Fehlt etwas, holt das Gehirn die Gruppe selbst (watson__werkzeuge_holen).
         weg = {}
-        if tools:
+        if tools and nur_werkzeuge is not None:
+            tools = [t for t in tools if _lese_erlaubt(t["function"]["name"], nur_werkzeuge)]
+            sysw = []
+        elif tools:
             texte = [m["content"] for m in messages if m.get("role") == "user" and isinstance(m.get("content"), str)][-3:]
             tools, weg = werkzeug_auswahl.auswaehlen(tools, texte, systemw.NAMES)
             sysw = [t for t in sysw if t in tools]
         extra = (HANDS_HINT + (PLAN_HINT if plan else "")) if hands else ""
         if sysw and use_tools:
             extra += systemw.HINWEIS
-        if use_tools:
+        if use_tools and nur_werkzeuge is not None:
+            extra += suche.HINWEIS + youtube.HINWEIS
+        elif use_tools:
             extra += selbst.HINWEIS + meinungsbuch.HINWEIS + suche.HINWEIS + erfinder.HINWEIS + (auftraege.HINWEIS if screen else "")
             if any(youtube.ist_youtube(m.get("content") if isinstance(m.get("content"), str) else "") for m in messages[-3:]):
                 extra += youtube.HINWEIS          # nur wenn ein YouTube-Link im Gespräch ist (spart Tokens)
@@ -1620,6 +1636,12 @@ class Api:
                     continue
                 if not isinstance(args, dict):
                     args = {}
+                if nur_werkzeuge is not None and not _lese_erlaubt(name, nur_werkzeuge):
+                    log.append(f"⛔ {name} im Hintergrund nicht erlaubt")
+                    msgs.append({"role": "tool", "tool_call_id": c.get("id", name),
+                                 "content": "FEHLER: Dieses Werkzeug ist hier nicht erlaubt. Im Hintergrund darfst du nur "
+                                            "suchen und lesen (watson__internet_suchen, watson__youtube_lesen)."})
+                    continue
                 if name == werkzeug_auswahl.NAME:
                     # Werkzeugkasten aufmachen – keine Handlung, darum ohne Nachfrage
                     result = werkzeug_auswahl.holen(args, tools, weg)
@@ -2333,9 +2355,12 @@ class Api:
             system = grund + "\n\nDeine Rolle in Watsons Team: " + anweisung + "\n\n" + wissen
             # Keine Werkzeuge im Team: Der Rechercheur bekommt die Internet-Quellen fertig mitgeliefert
             # (sonst startete ein Gehirn z. B. einen n8n-Ablauf statt zu suchen – gefunden 15.11.2026)
+            # Der Rechercheur darf zusätzlich selbst suchen und lesen (nur LESE_WERKZEUGE), die anderen nicht.
+            lesen = rolle == "Rechercheur"
             text, used, _ = self._ask_tools(modell, [{"role": "system", "content": system},
                                                      {"role": "user", "content": prompt}],
-                                            cfg["api_key"], use_tools=False, screen=False)
+                                            cfg["api_key"], use_tools=lesen, screen=False,
+                                            nur_werkzeuge=LESE_WERKZEUGE if lesen else None)
             return text, used
 
         def recherche(text):
