@@ -95,3 +95,33 @@ def test_kein_fehlalarm_normale_texte(text):
 
 def test_passwort_nur_aus_buchstaben_nach_doppelpunkt():
     assert gefunden("Mein Passwort: Sonnenschein", "Sonnenschein")
+
+
+@pytest.mark.parametrize("text, wert", [
+    # Namen im E-Mail-Kopf
+    ("-----Ursprüngliche Nachricht-----\nVon: Petra Kranz <p.kranz@x.de>\nAn: Ole Brinkmann\nBetreff: Termin",
+     "Ole Brinkmann"),
+    ("Von: Petra Kranz <p.kranz@x.de>\nAn: Ole Brinkmann", "Petra Kranz"),
+    ("From: Tom Weller\nTo: Ana Silva\nSubject: hi", "Ana Silva"),
+    # Tabelle mit Spalten Name / Vorname
+    ("Name;Vorname;Telefon\nSchlüter;Marianne;0511 123456\nBerger;Kai;0511 654321", "Schlüter"),
+    ("Name;Vorname;Telefon\nSchlüter;Marianne;0511 123456\nBerger;Kai;0511 654321", "Kai"),
+    ("Nachname,Vorname,Ort\nOltmanns,Hilke,Emden", "Oltmanns"),
+    # Nachname, Vorname nach Bezeichnung
+    ("Eigentümer: Tiedemann, Roswitha, wohnhaft Ulmenweg 2", "Tiedemann"),
+    ("Mieterin: Kaya, Elif", "Kaya"),
+    # Hausnummer vor der Straße
+    ("Leck vor Haus Nr. 21 in der Lindenstraße.", "21"),
+    ("Leck vor Haus Nr. 21 in der Lindenstraße.", "Lindenstraße"),
+])
+def test_namen_und_anschriften_in_sonderformen(text, wert):
+    assert gefunden(text, wert)
+
+
+@pytest.mark.parametrize("text", [
+    "Betreff: Neue Regeln\nAn: alle Mitarbeiter",
+    "Name;Preis;Menge\nSchraube;0,10;100",
+    "Ergebnis: Gut, Danke",
+])
+def test_sonderformen_ohne_fehlalarm(text):
+    assert not [f for f in wr.finde_regeln(text) if f.art in ("PERSON", "ADRESSE")]

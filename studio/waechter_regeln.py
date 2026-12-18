@@ -85,6 +85,45 @@ ADRESSE_BINDE = re.compile(rf"\b(?:{_WORT}-)+(?:Straße|Strasse|Str\.|Weg|Allee|
                            rf"Promenade|Park|Steig|Pfad|Hof|Chaussee)\s\d{{1,3}}(?:\s?[a-zA-Z])?(?![\d{_B}])")
 
 
+# Sonderformen aus Mascoros Messung (18.12.2026): E-Mail-Kopf, Tabelle, „Nachname, Vorname“, „Haus Nr. 14 in der …“
+_NW = r"[A-ZÄÖÜ][a-zäöüß'-]+"
+MAIL_KOPF = re.compile(rf"(?m)^(?:Von|An|Cc|Kopie|From|To)[ \t]*:[ \t]*({_NW}(?:[ \t]+{_NW}){{1,2}})[ \t]*(?:<|$)")
+NACHNAME_VORNAME = re.compile(rf"\b(?:Eigentümer(?:in)?|Inhaber(?:in)?|Mieter(?:in)?|Vermieter(?:in)?|Kunde|Kundin|"
+                              rf"Patient(?:in)?|Ansprechpartner(?:in)?|Antragsteller(?:in)?|Name)[ \t]*:[ \t]*"
+                              rf"({_NW}),[ \t]*({_NW})")
+HAUS_NR = re.compile(r"\bHaus(?:nummer|[ \t]?Nr\.?)[ \t]*(\d{1,4}[ \t]?[a-z]?)[ \t]+(?:in[ \t]+der|im|am)[ \t]+"
+                     r"([A-ZÄÖÜ][\wäöüß-]*(?:straße|strasse|str\.|weg|gasse|allee|platz|ring|damm))")
+_NAMENS_SPALTEN = {"name", "nachname", "vorname", "familienname"}
+_ZELLE_NAME = re.compile(rf"{_NW}(?:[ -]{_NW})?")
+
+
+def _tabellen_namen(text):
+    """Tabellen mit Kopfzeile „Name;Vorname;…“: die Zellen dieser Spalten sind Namen."""
+    zeilen, pos = [], 0
+    for z in text.splitlines(keepends=True):
+        zeilen.append((pos, z.rstrip("\r\n")))
+        pos += len(z)
+    for i, (_, kopf) in enumerate(zeilen):
+        trenner = next((t for t in (";", "\t", ",") if t in kopf), None)
+        if not trenner:
+            continue
+        spalten = [k.strip().lower() for k in kopf.split(trenner)]
+        if not ({"vorname", "nachname", "familienname"} & set(spalten)):
+            continue
+        nummern = [n for n, k in enumerate(spalten) if k in _NAMENS_SPALTEN]
+        for start, zeile in zeilen[i + 1:]:
+            zellen = zeile.split(trenner)
+            if len(zellen) != len(spalten):
+                break
+            ab = 0
+            for n, zelle in enumerate(zellen):
+                wert = zelle.strip()
+                if n in nummern and _ZELLE_NAME.fullmatch(wert):
+                    a = start + ab + zelle.find(wert)
+                    yield Fund(a, a + len(wert), "PERSON", wert)
+                ab += len(zelle) + len(trenner)
+
+
 def _luhn(ziffern):
     s, doppelt = 0, False
     for c in reversed(ziffern):
@@ -200,6 +239,15 @@ def _alle(text):
         yield Fund(m.start(), m.end(), "KENNZEICHEN", m.group())
     for m in IP.finditer(text):
         yield Fund(m.start(), m.end(), "IP", m.group())
+    for m in MAIL_KOPF.finditer(text):
+        yield Fund(m.start(1), m.end(1), "PERSON", m.group(1))
+    for m in NACHNAME_VORNAME.finditer(text):
+        for g in (1, 2):
+            yield Fund(m.start(g), m.end(g), "PERSON", m.group(g))
+    for m in HAUS_NR.finditer(text):
+        for g in (1, 2):
+            yield Fund(m.start(g), m.end(g), "ADRESSE", m.group(g))
+    yield from _tabellen_namen(text)
 
 
 def ohne_ueberlappung(funde):
