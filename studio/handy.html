@@ -603,7 +603,67 @@ $("#senden").onclick = senden;
 // Das Handy erkennt selbst, wann du sprichst und wann du fertig bist (Lautstärke), schickt nur diese Aufnahme
 // an deinen Laptop (Whisper erkennt den Text), Watson antwortet und spricht Satz für Satz – dann hört er wieder zu.
 const GS = {an: false, p: "", stumm: false, gen: 0, ctx: null, stream: null, src: null, proc: null, quelle: null, lock: null,
-            boden: 0.008, laut: 0, spricht: false, teile: [], vor: [], stille: 0, dauer: 0, ruheBis: 0};
+            boden: 0.008, laut: 0, spricht: false, teile: [], vor: [], stille: 0, dauer: 0, ruheBis: 0,
+            modus: "", erk: null, erkGen: 0};
+// Seit 18.12.2026 (Wunsch JMX): Das Handy erkennt die Sprache selbst (eingebaute Spracherkennung, bei Android von
+// Google – so gut wie die Handy-Tastatur und fast sofort). Whisper auf dem Laptop war auf diesem Laptop zu ungenau
+// (etwa jedes 4. Wort falsch) und zu langsam. Klappt die Handy-Erkennung nicht, springt Whisper automatisch ein.
+const ErkKlasse = window.SpeechRecognition || window.webkitSpeechRecognition;
+function gEndeSatz(t) {
+  const n = String(name || "").toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp("^\\W*(gespräch beenden|beende das gespräch|(sprach|gesprächs)modus (beenden|aus)|tschüss,? " + n +
+                    "|auf wiedersehen,? " + n + "|ende,? " + n + ")\\W*$", "i").test(String(t).trim());
+}
+function gErkStopp() {
+  GS.erkGen++;
+  const e = GS.erk; GS.erk = null;
+  if (e) { try { e.onresult = e.onerror = e.onend = null; e.abort(); } catch (x) {} }
+}
+function gErkStart() {                                     // einmal zuhören, bis du eine Pause machst
+  gErkStopp();
+  if (!GS.an || GS.modus !== "handy" || GS.stumm || GS.p !== "hoert") return;
+  const gen = GS.gen, eg = GS.erkGen, e = new ErkKlasse();
+  e.lang = "de-DE"; e.continuous = false; e.interimResults = true; e.maxAlternatives = 1;
+  let endgueltig = "";
+  e.onresult = ev => {
+    let vorlaeufig = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      if (ev.results[i].isFinal) endgueltig += ev.results[i][0].transcript; else vorlaeufig += ev.results[i][0].transcript;
+    }
+    const jetzt = (endgueltig + " " + vorlaeufig).trim();
+    if (jetzt) $("#gDu").innerHTML = "<b>Du:</b> " + esc(jetzt);
+  };
+  e.onerror = ev => {
+    if (eg !== GS.erkGen) return;
+    if (["not-allowed", "service-not-allowed", "network", "audio-capture", "language-not-supported"].includes(ev.error)) {
+      gErkStopp();
+      blase("Die Spracherkennung des Handys geht gerade nicht (" + ev.error + ") – ich höre jetzt über den Laptop zu.", "Hinweis");
+      gWhisperModus();
+    }
+  };
+  e.onend = () => {
+    if (eg !== GS.erkGen || gen !== GS.gen || !GS.an) return;
+    GS.erk = null;
+    const text = endgueltig.trim();
+    if (!text) { setTimeout(() => { if (gen === GS.gen && GS.p === "hoert") gErkStart(); }, 150); return; }
+    if (gEndeSatz(text)) { gZu(); blase("Gespräch beendet.", "Hinweis"); return; }
+    gFrage(text, gen);
+  };
+  GS.erk = e;
+  try { e.start(); } catch (x) { GS.erk = null; gWhisperModus(); }
+}
+async function gWhisperModus() {                           // Ersatz: wie bisher aufnehmen, Whisper auf dem Laptop
+  if (!GS.an || GS.modus === "laptop") return;
+  GS.modus = "laptop";
+  try {
+    GS.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
+  } catch (e) { blase("Kein Zugriff aufs Mikrofon: " + e.message, "Hinweis"); gZu(); return; }
+  GS.src = GS.ctx.createMediaStreamSource(GS.stream);
+  GS.proc = GS.ctx.createScriptProcessor(2048, 1, 1);
+  GS.proc.onaudioprocess = gFrame;
+  GS.src.connect(GS.proc); GS.proc.connect(GS.ctx.destination);
+  if (GS.p === "hoert") gPhase("hoert");
+}
 const G_TEXT = {hoert: "Ich höre zu …", versteht: "Einen Moment, ich verstehe …", denkt: "Ich denke nach …", stumm: "Mikrofon ist stumm"};
 function gPhase(p, text) {
   if (p === "hoert" && GS.stumm) p = "stumm";
@@ -611,32 +671,41 @@ function gPhase(p, text) {
   $("#gStatus").textContent = p === "spricht" ? name + " spricht …" : p === "fehler" ? (text || "Fehler") : (G_TEXT[p] || "");
   if (p !== "hoert") $("#gKugel").style.transform = "";
   if (p === "hoert") { GS.spricht = false; GS.teile = []; GS.vor = []; GS.stille = 0; GS.dauer = 0; GS.laut = 0; }
+  if (GS.modus === "handy") { if (p === "hoert") gErkStart(); else gErkStopp(); }
 }
 async function gWachHalten() { try { if ("wakeLock" in navigator && GS.an && !GS.lock) { GS.lock = await navigator.wakeLock.request("screen"); GS.lock.addEventListener("release", () => GS.lock = null); } } catch (e) {} }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") gWachHalten(); });
 async function gAuf() {
   if (GS.an) return;
   if (beschaeftigt) { blase("Watson antwortet gerade noch – einen Moment, dann geht der Gesprächsmodus.", "Hinweis"); return; }
-  try {
-    GS.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
-  } catch (e) { blase("Kein Zugriff aufs Mikrofon: " + e.message + ". Bitte im Browser das Mikrofon für Watson erlauben.", "Hinweis"); return; }
+  GS.modus = ErkKlasse ? "handy" : "";
+  if (!ErkKlasse) {
+    try {
+      GS.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
+    } catch (e) { blase("Kein Zugriff aufs Mikrofon: " + e.message + ". Bitte im Browser das Mikrofon für Watson erlauben.", "Hinweis"); return; }
+  }
   GS.ctx = new (window.AudioContext || window.webkitAudioContext)();
   await GS.ctx.resume();                                  // jetzt (beim Tippen) freischalten, damit Watson später sprechen darf
-  GS.src = GS.ctx.createMediaStreamSource(GS.stream);
-  GS.proc = GS.ctx.createScriptProcessor(2048, 1, 1);
-  GS.proc.onaudioprocess = gFrame;
-  GS.src.connect(GS.proc); GS.proc.connect(GS.ctx.destination);
+  if (!ErkKlasse) {
+    GS.modus = "laptop";
+    GS.src = GS.ctx.createMediaStreamSource(GS.stream);
+    GS.proc = GS.ctx.createScriptProcessor(2048, 1, 1);
+    GS.proc.onaudioprocess = gFrame;
+    GS.src.connect(GS.proc); GS.proc.connect(GS.ctx.destination);
+  }
   GS.an = true; GS.stumm = false; GS.gen++; beschaeftigt = true;
   $("#gStumm").classList.remove("an"); $("#gDu").textContent = ""; $("#gAntw").textContent = "";
   $("#gSeite").classList.add("offen"); gWachHalten(); gPhase("hoert");
 }
 function gZu() {
   if (!GS.an) return;
-  GS.an = false; GS.gen++;
+  GS.an = false; GS.gen++; gErkStopp();
   if (GS.p === "denkt") api("/api/stopp", {}).catch(() => {});
   try { GS.quelle && GS.quelle.stop(); } catch (e) {}
   try { GS.proc.disconnect(); GS.src.disconnect(); } catch (e) {}
+  GS.proc = GS.src = null;
   try { GS.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+  GS.stream = null;
   try { GS.ctx.close(); } catch (e) {}
   try { GS.lock && GS.lock.release(); } catch (e) {}
   GS.lock = null; beschaeftigt = false; $("#senden").disabled = false;
