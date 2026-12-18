@@ -121,7 +121,10 @@ TOOL = {"type": "function", "function": {
                    "fertig bist, meldest du dich VON SELBST im Gespräch mit dem Ergebnis. Benutze das, wenn eine Aufgabe "
                    "zu groß für eine schnelle Antwort ist, wenn du sagen würdest „ich mache als Nächstes …“ oder wenn "
                    "der Nutzer „Los“ sagt zu einer Arbeit, die du vorgeschlagen hast. Schreib den Auftrag vollständig "
-                   "und klar (was genau suchen, lesen, prüfen, gegenüberstellen).",
+                   "und klar (was genau suchen, lesen, prüfen, gegenüberstellen). Das Team sucht dafür selbst mehrmals im "
+                   "Internet und liest die besten Seiten; schreib keine Werkzeug-Namen und keine Such-Anzahlen hinein. "
+                   "YouTube-Videos kann das Team nicht ansehen – lies sie vorher selbst mit watson__youtube_lesen und "
+                   "schreib das Wichtigste in den Auftrag.",
     "parameters": {"type": "object", "properties": {
         "auftrag": {"type": "string", "description": "Der vollständige Auftrag mit allen Punkten"},
         "titel": {"type": "string", "description": "Kurzer Titel (wenige Wörter)"}},

@@ -19,8 +19,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROLLEN = {
     "Chef": "Du bist der Chef des Teams. Du verstehst den Auftrag genau und verteilst ihn in wenige, klare Aufgaben.",
-    "Rechercheur": "Du bist der Rechercheur. Du sammelst Fakten, Möglichkeiten und Beispiele. Benutze Werkzeuge "
-                   "(z. B. Internet), wenn es hilft. Sag bei jeder Angabe ehrlich, ob du sie geprüft hast oder schätzt.",
+    "Rechercheur": "Du bist der Rechercheur. Du sammelst Fakten, Möglichkeiten und Beispiele aus den "
+                   "mitgelieferten Internet-Quellen und deinem Wissen. Sag bei jeder Angabe ehrlich, ob du sie geprüft hast oder schätzt.",
     "Rechner": "Du bist der Rechner. Du rechnest sorgfältig Schritt für Schritt und zeigst den Rechenweg. "
                "Schreib dazu, welche Zahlen Annahmen sind.",
     "Texter": "Du bist der Texter. Du schreibst aus den Ergebnissen des Teams eine klare, freundliche Antwort in "
@@ -30,10 +30,17 @@ ROLLEN = {
 }
 HELFER = ("Rechercheur", "Rechner")
 MAX_AUFGABEN = 3
+MAX_SUCHEN = 3          # Suchbegriffe pro Rechercheur-Aufgabe (je bis zu 3 Seiten)
 # Gratis-Gehirne tun manchmal so, als hätten sie Werkzeuge, und schreiben „{{search_web(…)}}“ statt einer Antwort
 # (gefunden 16.11.2026 beim ersten Hintergrund-Auftrag). Darum: ausdrücklich verbieten, erkennen, einmal neu.
 OHNE_WERKZEUGE = (" In dieser Rolle hast du KEINE Werkzeuge und kannst nichts mehr suchen oder aufrufen – schreib nie "
-                  "Werkzeug-Aufrufe wie {{…}}, search_web(…) oder <tool_call>, sondern arbeite nur mit dem, was dir vorliegt.")
+                  "Werkzeug-Aufrufe wie {{…}}, search_web(…) oder <tool_call>, sondern arbeite nur mit dem, was dir vorliegt. "
+                  "Die Internet-Suche hat das Team schon für dich erledigt: Verlangt der Auftrag Werkzeuge wie "
+                  "watson__internet_suchen oder watson__youtube_lesen, dann sind die gefundenen Quellen genau das "
+                  "Ergebnis davon. Sag deshalb nie, dir fehlten Werkzeuge, und verweigere die Arbeit nicht – arbeite "
+                  "mit den Quellen und sag ehrlich, was darin fehlt.")
+# Fund 17.12.2026: Walter schrieb „suche 10–15 Mal mit watson__internet_suchen“ in den Auftrag; das Team nahm es
+# wörtlich, erklärte „mir fehlen die Werkzeuge“ und lieferte nichts – obwohl 12 Quellen gelesen waren.
 WERKZEUG_MUELL_RE = re.compile(r"\{\{\s*\w+\(|\b(search_web|web_search|browse|fetch_url|tool_call)\s*\(|<tool_call>|"
                                r"\"(name|function)\"\s*:\s*\"\w+\"\s*,\s*\"(arguments|parameters)\"", re.I)
 
@@ -95,13 +102,18 @@ def lauf(auftrag, frage, melde=lambda ev: None, gestoppt=lambda: False, recherch
                  f"Auftrag des Nutzers:\n{auftrag}\n\n"
                  f"Verteile den Auftrag an deine Helfer. Helfer: Rechercheur (Fakten, Möglichkeiten, Internet) und "
                  f"Rechner (nur wenn wirklich etwas zu rechnen ist: Kosten, Zinsen, Mengen, Zeiten).\n"
-                 f"Höchstens {max_aufgaben} Aufgaben, jede in einem Satz. Dazu 2 bis 5 Punkte, die die fertige "
-                 f"Antwort unbedingt beantworten muss.\n"
-                 'Antworte NUR mit JSON: {"aufgaben":[{"helfer":"Rechercheur","aufgabe":"…"}],"punkte":["…"]}')
+                 f"Höchstens {max_aufgaben} Aufgaben, jede in einem Satz. Gib jeder Rechercheur-Aufgabe bis zu "
+                 f"{MAX_SUCHEN} kurze, verschiedene Suchbegriffe für eine Internet-Suche mit (gern deutsch und "
+                 f"englisch gemischt). Dazu 2 bis 5 Punkte, die die fertige Antwort unbedingt beantworten muss.\n"
+                 'Antworte NUR mit JSON: {"aufgaben":[{"helfer":"Rechercheur","aufgabe":"…","suchen":["…","…"]}],'
+                 '"punkte":["…"]}')
     plan = _json(plan_roh) or {}
     for a in (plan.get("aufgaben") or [])[:max_aufgaben]:
         if isinstance(a, dict) and a.get("helfer") in HELFER and str(a.get("aufgabe", "")).strip():
-            brett["aufgaben"].append({"helfer": a["helfer"], "aufgabe": str(a["aufgabe"]).strip()})
+            suchen = [str(x).strip() for x in (a.get("suchen") or []) if str(x).strip()] \
+                if isinstance(a.get("suchen"), list) else []
+            brett["aufgaben"].append({"helfer": a["helfer"], "aufgabe": str(a["aufgabe"]).strip(),
+                                      "suchen": suchen[:MAX_SUCHEN]})
     brett["punkte"] = [str(p).strip() for p in (plan.get("punkte") or []) if str(p).strip()][:5]
     if not brett["aufgaben"]:            # Plan unlesbar -> sicherer Ersatz statt Abbruch
         brett["aufgaben"] = [{"helfer": "Rechercheur", "aufgabe": auftrag}]
@@ -121,10 +133,18 @@ def lauf(auftrag, frage, melde=lambda ev: None, gestoppt=lambda: False, recherch
             quellen_text = ""
             if a["helfer"] == "Rechercheur" and recherche:
                 melde({"helfer": a["helfer"], "nr": i, "status": "arbeitet", "info": "sucht im Internet …"})
-                try:
-                    quellen = recherche(a["aufgabe"]) or []
-                except Exception:
-                    quellen = []
+                quellen, gesehen = [], set()
+                for begriff in a.get("suchen") or [a["aufgabe"]]:
+                    if gestoppt():
+                        break
+                    try:
+                        gefunden = recherche(begriff) or []
+                    except Exception:
+                        gefunden = []
+                    for q in gefunden:
+                        if q[2] not in gesehen:
+                            gesehen.add(q[2])
+                            quellen.append(q)
                 a["quellen"] = [q[2] for q in quellen]
                 if quellen:
                     quellen_text = ("\n\nGEFUNDENE QUELLEN AUS DEM INTERNET (prüfe sie kritisch, nenne die Adresse, "
