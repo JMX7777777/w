@@ -40,6 +40,8 @@ import youtube
 import chatgpt_plan
 import satzstrom
 import nacht_neuigkeit
+import mitdenken
+import ziele
 import claude_code
 import werkzeug_wahl
 import erfinder
@@ -1927,6 +1929,8 @@ class Api:
                            "\n".join(f"--- {u.split('/')[-1]} ---\n{t[:per]}" for u, t in answers))
         system += selbstauskunft(cfg, brain)
         system += nacht_neuigkeit.systemhinweis(nacht_neuigkeit.abholen())   # einmal: was Walter nachts gelernt hat
+        system += mitdenken.systemhinweis(mitdenken.abholen(time.strftime("%Y-%m-%d")))   # einmal: nachfragen
+        system += ziele.systemhinweis()                                        # Walters eigene Ziele
         try:
             answer, used, tools = self._ask_tools(brain,
                                                   [{"role": "system", "content": system}] + history,

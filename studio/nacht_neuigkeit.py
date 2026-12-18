@@ -29,6 +29,25 @@ def merken(bericht):
         pass
 
 
+def dazu(text):
+    """Hängt einen weiteren Satz an die Neuigkeit der Nacht an (z. B. Fortschritt bei Walters eigenen Zielen)."""
+    text = (text or "").strip()
+    if not text:
+        return
+    alt = ""
+    try:
+        d = json.loads(DATEI.read_text(encoding="utf-8"))
+        if time.time() - float(d.get("zeit", 0)) <= HALTBAR:
+            alt = str(d.get("text", "")).strip()
+    except Exception:
+        pass
+    try:
+        DATEI.write_text(json.dumps({"zeit": time.time(), "text": (alt + " " + text).strip()}, ensure_ascii=False),
+                         encoding="utf-8")
+    except Exception:
+        pass
+
+
 def abholen():
     """Gibt die Neuigkeit einmal zurück und vergisst sie dann. Sonst ''."""
     try:

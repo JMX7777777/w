@@ -495,6 +495,8 @@ def abendrunde(grund="nachts"):
                               ("fehler", aus_fehlern_lernen),
                               ("widersprueche", widersprueche_pruefen),
                               ("skills", lambda: skills_nachts(seit)),
+                              ("mitdenken", lambda: mitdenken_nachts(seit)),
+                              ("ziele", lambda: ziele_nachts(seit)),
                               ("meinungen", meinungen_nachdenken),
                               ("werkzeuge", werkzeug_wunsch_nachts),
                               ("gehirne", neue_gehirne),
@@ -592,6 +594,36 @@ def skills_nachts(seit):
     bericht["gesucht"] = rezepte.suchen(H["frage"], H["stark"], _json_aus, _internet, themen)
     import nacht_neuigkeit
     nacht_neuigkeit.merken(bericht)      # erzählt Walter bei der ersten Frage danach
+    return bericht
+
+
+def _nutzer_nachrichten(seit, anzahl=40):
+    try:
+        zeilen = H["mem"]._x("SELECT content FROM messages WHERE role = 'user' AND ts > ? ORDER BY id DESC LIMIT ?",
+                             (seit, anzahl)).fetchall()
+    except Exception:
+        zeilen = []
+    return [str(z[0])[:300] for z in reversed(zeilen) if z and str(z[0]).strip()]
+
+
+def mitdenken_nachts(seit):
+    """Mitdenken: Dinge aus dem Leben des Nutzers mit Datum merken, um später nachzufragen (mitdenken.py)."""
+    import mitdenken
+    from datetime import date
+    return {"neu": mitdenken.sammeln(H["frage"], H["stark"], _json_aus, _nutzer_nachrichten(seit),
+                                     date.today().isoformat())}
+
+
+def ziele_nachts(seit):
+    """Eigene Ziele: ein Stück weiterarbeiten und den Fortschritt morgens erzählen (ziele.py)."""
+    import ziele, nacht_neuigkeit
+    fragen = [f[:200] for f in _nutzer_nachrichten(seit, 20) if len(f.split()) >= 3]
+    kontext = ("Fragen deines Nutzers heute:\n" + "\n".join(f"- {f}" for f in fragen) if fragen else "")
+    eigene = [f"{i['thema']}" for i in interessen()][:5]
+    if eigene:
+        kontext += "\n\nDeine eigenen Interessen: " + ", ".join(eigene)
+    bericht = ziele.nachts(H["frage"], H["stark"], _json_aus, _internet, kontext.strip())
+    nacht_neuigkeit.dazu(ziele.neuigkeit(bericht))
     return bericht
 
 

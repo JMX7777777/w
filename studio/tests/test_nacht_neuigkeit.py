@@ -53,3 +53,19 @@ def test_systemhinweis_sagt_kurz_und_einmal():
     h = nn.systemhinweis("Heute Nacht habe ich gelernt: „X“.")
     assert "„X“" in h and "einem Satz" in h
     assert nn.systemhinweis("") == ""
+
+
+def test_dazu_haengt_an_eine_frische_neuigkeit_an(monkeypatch, tmp_path):
+    _datei(monkeypatch, tmp_path)
+    nn.merken({"aufgeraeumt": {"zusammengefuehrt": []}, "gesucht": {"neu": "Skill A"}})
+    nn.dazu("Ich habe mir ein neues Ziel gesetzt.")
+    text = nn.abholen()
+    assert "Skill A" in text and "neues Ziel" in text
+
+
+def test_dazu_ohne_alte_neuigkeit_und_leer(monkeypatch, tmp_path):
+    _datei(monkeypatch, tmp_path)
+    nn.dazu("")
+    assert nn.abholen() == ""
+    nn.dazu("Nur das Ziel.")
+    assert nn.abholen() == "Nur das Ziel."
