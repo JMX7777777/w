@@ -132,3 +132,34 @@ def test_neues_gespraech_versucht_windows_wieder(ohren, monkeypatch):
     ohren.gespraech_start()
     ohren.gespraech_stop()
     assert ohren._win_kaputt is False
+
+
+def test_erkennen_laeuft_im_eigenen_faden(monkeypatch):
+    faeden = []
+
+    async def einmal(stop_flag, live, erstes_warten, tag):
+        faeden.append(threading.current_thread().name)
+        return "Hallo", False
+    monkeypatch.setattr(windows_hoeren, "_einmal", einmal)
+    assert windows_hoeren.erkennen() == "Hallo"
+    assert windows_hoeren.erkennen() == "Hallo"
+    assert faeden == ["windows-hoeren", "windows-hoeren"]
+    assert threading.current_thread().name != "windows-hoeren"
+
+
+def test_fehler_im_faden_wird_gemeldet(monkeypatch):
+    async def einmal(stop_flag, live, erstes_warten, tag):
+        e = OSError(22, "privacy"); e.winerror = windows_hoeren.DATENSCHUTZ_HRESULT
+        raise e
+    monkeypatch.setattr(windows_hoeren, "_einmal", einmal)
+    with pytest.raises(windows_hoeren.Fehler) as f:
+        windows_hoeren.erkennen()
+    assert f.value.art == "datenschutz"
+
+
+def test_stapel_waechter_schreibt_faeden_auf(tmp_path):
+    import watson_studio as ws
+    (tmp_path / "bitte").write_text("x")
+    ws.stapel_waechter(tmp_path / "bitte", tmp_path / "stapel.txt", einmal=True)
+    assert "stapel_waechter" in (tmp_path / "stapel.txt").read_text(encoding="utf-8")
+    assert not (tmp_path / "bitte").exists()

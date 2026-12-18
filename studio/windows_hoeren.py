@@ -105,13 +105,37 @@ async def _einmal(stop_flag, live, erstes_warten, tag):
     return (ergebnis.text or "").strip(), False
 
 
+_arbeiter = {"loop": None}
+
+
+def _schleife():
+    """Eigener Faden für Windows: WinRT (COM) und asyncio bleiben dort und berühren den Gesprächs-Faden nicht,
+    der danach die Oberfläche aufruft (Fund 18.12.2026: Walter reagierte nach der Erkennung nicht mehr)."""
+    with _sperre:
+        if _arbeiter["loop"] is None:
+            loop = asyncio.new_event_loop()
+            fertig = threading.Event()
+
+            def laufen():
+                asyncio.set_event_loop(loop)
+                fertig.set()
+                loop.run_forever()
+            threading.Thread(target=laufen, name="windows-hoeren", daemon=True).start()
+            fertig.wait(5)
+            _arbeiter["loop"] = loop
+        return _arbeiter["loop"]
+
+
 def erkennen(stop_flag=lambda: False, live=None, erstes_warten=None, sprache="de", behalten=False):
     """Hört einmal zu, bis eine Pause kommt, und gibt den Text zurück ('' = nichts gesagt).
     stop_flag() True -> abbrechen; behalten=True gibt dann das bisher Verstandene zurück (Mikrofon-Knopf).
     Wirft Fehler(art, text), wenn Windows nicht erkennen kann (z. B. Online-Spracherkennung aus)."""
+    loop = _schleife()
     with _sperre:
         try:
-            text, abgebrochen = asyncio.run(_einmal(stop_flag, live, erstes_warten, sprach_tag(sprache)))
+            zukunft = asyncio.run_coroutine_threadsafe(
+                _einmal(stop_flag, live, erstes_warten, sprach_tag(sprache)), loop)
+            text, abgebrochen = zukunft.result(timeout=max(90, (erstes_warten or 0) + 60))
         except Exception as e:
             _zustand.update(erkenner=None, tag=None)
             art = fehler_art(e)

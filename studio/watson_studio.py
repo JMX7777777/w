@@ -979,6 +979,27 @@ def _lese_erlaubt(name, erlaubt):
     return name in erlaubt or name.endswith("__fetch")
 
 
+def stapel_waechter(datei=None, ziel=None, takt=2.0, einmal=False):
+    """Werkstatt-Hilfe (18.12.2026): Liegt „stapel_bitte.txt“ im Datenordner, schreibt Walter auf, woran jeder
+    seiner Fäden gerade arbeitet (stapel.txt) – so findet man Hänger, ohne Walter neu zu starten."""
+    import faulthandler
+    datei = datei or (pfade.DATEN / "stapel_bitte.txt")
+    ziel = ziel or (pfade.DATEN / "stapel.txt")
+    while True:
+        try:
+            if datei.exists():
+                datei.unlink()
+                with open(ziel, "w", encoding="utf-8") as f:
+                    f.write(time.strftime("%d.%m.%Y %H:%M:%S") + "\n")
+                    f.flush()
+                    faulthandler.dump_traceback(file=f, all_threads=True)
+        except Exception:
+            pass
+        if einmal:
+            return
+        time.sleep(takt)
+
+
 class Api:
     """Alles, was die Oberfläche (app.html) bei Python anfragen kann."""
 
@@ -3393,6 +3414,7 @@ if __name__ == "__main__":
     import threading
     threading.Thread(target=HUB.reload, daemon=True).start()   # Werkzeuge im Hintergrund verbinden
     threading.Thread(target=wachstum.nachtwaechter, daemon=True).start()   # Abendrunde einmal pro Nacht
+    threading.Thread(target=stapel_waechter, daemon=True).start()          # Hilfe bei Hängern (Werkstatt)
     handy_starten()                                                          # Handy-Seite (nur 127.0.0.1 + Tunnel)
     if load_config().get("use_n8n", True) and n8n_hub.installed():
         threading.Thread(target=n8n_hub.start, daemon=True).start()   # n8n (Abläufe) im Hintergrund starten
