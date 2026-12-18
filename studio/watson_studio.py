@@ -370,6 +370,16 @@ def zeit_merken(was, sekunden):
         liste.append(f"{was} {sekunden:.1f}s")
 
 
+RAT_FRIST = 10          # Sekunden: so lange wartet Walter höchstens auf den Gehirn-Rat (18.12.2026)
+
+
+def rat_anzahl_fuer(cfg, payload):
+    """Wie viele Gehirne zusätzlich mitdenken. Im Gespräch (Sprechen am Handy/Laptop) keins – dort zählt Tempo."""
+    if payload.get("strom_id"):
+        return 0
+    return int(payload.get("rat_anzahl", cfg.get("rat_anzahl", 0)) or 0)
+
+
 def brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort=None, satz_cb=None):
     """Watsons Tür nach draußen. Seit 03.12.2026 mit Datenschutz-Wächter: vor dem Senden werden persönliche Daten
     durch Platzhalter ersetzt, in der Antwort (Text und Werkzeug-Aufträge) wieder eingesetzt. Kann der Wächter nicht
@@ -1219,7 +1229,7 @@ class Api:
 
     def _council(self, cfg, messages, n):
         """Fragt n weitere Gehirne GLEICHZEITIG (ohne Werkzeuge) und sammelt ihre Antworten."""
-        from concurrent.futures import ThreadPoolExecutor, as_completed
+        from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FuturesTimeout
         pool = [m for m, _ in self._council_pool(cfg, n)]
         if not pool:
             return [], 0
@@ -1236,12 +1246,17 @@ class Api:
             except Exception:
                 pass
         answers = []
-        with ThreadPoolExecutor(max_workers=min(32, len(pool))) as ex:
-            futs = [ex.submit(one, m) for m in pool]
-            for f in as_completed(futs):
+        ex = ThreadPoolExecutor(max_workers=min(32, len(pool)))
+        futs = [ex.submit(one, m) for m in pool]
+        try:
+            for f in as_completed(futs, timeout=RAT_FRIST):
                 used, text = f.result()
                 if text:
                     answers.append((used, text))
+        except FuturesTimeout:
+            pass                                    # zu langsame Gehirne nicht abwarten (sie laufen im Hintergrund aus)
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
         return answers, len(pool)
 
     def credit(self):
@@ -1939,7 +1954,7 @@ class Api:
             seen.append("🎼 Dirigent: " + grund)
             if claude_code.ist_claude(brain) and claude_code.fast_leer_hinweis():
                 seen.append(claude_code.fast_leer_hinweis())
-        n = int(payload.get("rat_anzahl", cfg.get("rat_anzahl", 0)) or 0)
+        n = rat_anzahl_fuer(cfg, payload)
         if n > 0 and not getattr(self, "_stop", False):
             answers, asked = self._council(cfg, [{"role": "system", "content": system}] + history, n)
             seen.append(f"🧠 Gehirn-Rat: {len(answers)} von {asked} weiteren Gehirnen haben geantwortet")
