@@ -1031,7 +1031,15 @@ $("#stZurueck").onclick = () => { if (!ST.rec && ST.nr > 1) stZeige(ST.nr - 1); 
 $("#stimmeBtn").onclick = stimmeOeffnen;
 
 // ================= Menü =================
-const hx = (aktion, daten) => api("/api/handy/" + aktion, daten || {});
+// 19.12.2026 (Wunsch Jim): Braucht eine Aktion den Fingerabdruck (Skill hinzufügen, Werkzeug-Wunsch, Reparatur),
+// fragt das Handy ihn sofort hier ab und macht danach von selbst weiter – kein Umweg über Menü → Sicherheit.
+const hx = async (aktion, daten) => {
+  const r = await api("/api/handy/" + aktion, daten || {});
+  if (!r || !r.bestaetigen) return r;
+  try { await fingerBestaetigen(); }
+  catch (e) { return {error: "Fingerabdruck nicht bestätigt – nichts geändert. " + (e && e.message && e.name !== "NotAllowedError" ? e.message : "Tippe noch einmal, um es erneut zu versuchen.")}; }
+  return api("/api/handy/" + aktion, daten || {});
+};   // HX-ENDE
 const STIMMEN = [["pocket:juergen", "Jürgen (Pocket TTS) – männlich, sehr natürlich"], ["pocket:anna", "Anna (Pocket TTS) – weiblich, sehr natürlich"],
                  ["kokoro:martin", "Martin (Kokoro) – natürlich und schnell"], ["ov:eigene", "Meine eigene Stimme (langsam)"],
                  ["thorsten", "Thorsten – männlich, ruhig"], ["kerstin", "Kerstin – weiblich"]];
@@ -1088,7 +1096,7 @@ async function menuZeige(t) {
             b.disabled = true; b.textContent = "Wird hinzugefügt …";
             const r = await hx("werkzeug_einstecken", {id: x.id});
             if (r.error) { b.disabled = false; b.textContent = "Hinzufügen"; msg.innerHTML = `<span style="color:var(--err)">${esc(r.error)}</span>`; return; }
-            k.innerHTML = '<span class="marke gut">✓ hinzugefügt</span>';
+            k.innerHTML = '<span class="marke gut">✓ hinzugefügt</span>'; drinLaden();
             msg.textContent = "Watson kann den Skill jetzt benutzen." + ((r.schluessel || []).length ? " Den Zugangscode trägst du am Laptop unter Einstellungen → Schlüsseltresor ein." : "");
           };
         } else { k.innerHTML = '<span class="marke">nicht automatisch</span>'; if (x.grund) msg.textContent = x.grund; }
@@ -1115,12 +1123,14 @@ async function menuZeige(t) {
           const x = await hx("werkzeug_antwort", {id, ja});
           box.querySelector(".msg3").innerHTML = x.error ? `<span style="color:var(--err)">${esc(x.error)}</span>` : (ja ? "✓ eingesteckt" : "✓ abgelehnt");
           if (x.error) box.querySelectorAll("button").forEach(y => y.disabled = false);
+          else if (ja) drinLaden();
         });
       };
       wz();
       $("#skBtn").onclick = () => suchen(false);
       $("#skSuch").onkeydown = e => { if (e.key === "Enter") suchen(false); };
-      hx("werkzeuge").then(w => { $("#skDrin").innerHTML = (w.server || []).map(x => `<div><div class="kopf"><b>${esc(x.name)}</b><span class="marke ${x.ok ? "gut" : "schlecht"}">${x.ok ? x.werkzeuge + " Werkzeuge" : "nicht verbunden"}</span></div>${!x.ok && x.fehler ? `<div class="small muted">${esc(x.fehler).slice(0, 160)}</div>` : ""}</div>`).join("") || '<div class="muted small">Noch keine.</div>'; });
+      const drinLaden = () => hx("werkzeuge").then(w => { $("#skDrin").innerHTML = (w.server || []).map(x => `<div><div class="kopf"><b>${esc(x.name)}</b><span class="marke ${x.ok ? "gut" : "schlecht"}">${x.ok ? x.werkzeuge + " Werkzeuge" : "nicht verbunden"}</span></div>${!x.ok && x.fehler ? `<div class="small muted">${esc(x.fehler).slice(0, 160)}</div>` : ""}</div>`).join("") || '<div class="muted small">Noch keine.</div>'; });
+      drinLaden();
     } else if (t === "sicherheit") {
       await sicherheitZeigen(m);
     } else if (t === "ablaeufe") {
