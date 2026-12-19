@@ -509,6 +509,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._video_datei()
         if pfad == "/api/fragen":
             return self._antwort(200, {"fragen": H["offene_fragen"]()})
+        if pfad == "/api/lebenszeichen":               # was Walter gerade wirklich tut (lebenszeichen.py)
+            z = H["api"].lebenszeichen()
+            z["fragen"] = len(H["offene_fragen"]())
+            return self._antwort(200, z)
         if pfad == "/api/saetze":                      # Satz für Satz: nur die Sätze der eigenen Handy-Frage
             from urllib.parse import parse_qs, urlparse
             q = parse_qs(urlparse(self.path).query)
@@ -590,6 +594,9 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 r["interessen"] = []
             return r
+        if aktion == "auftrag_abbrechen":
+            api.auftrag_abbrechen(str(d.get("id", ""))[:20])
+            return {"ok": True}
         if aktion == "werkzeuge":
             st = api.mcp_status()
             return {"anzahl": st.get("count", 0), "server": [{"name": x["name"], "ok": x["ok"], "fehler": x.get("error"),

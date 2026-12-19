@@ -104,6 +104,22 @@ header button{width:40px;height:40px;padding:0;display:grid;place-items:center;b
 .denkZeit{color:var(--muted);font-size:13px}
 .denkt:before{content:"";width:34px;height:10px;background:radial-gradient(circle,var(--accent) 45%,transparent 50%) 0 50%/11px 10px repeat-x;animation:tipp 1s infinite steps(3)}
 @keyframes tipp{0%{opacity:.4}50%{opacity:1}100%{opacity:.4}}
+/* Lebenszeichen: was Walter gerade wirklich tut (lebenszeichen.py) */
+header b small.arbeitet:before{background:var(--accent2);box-shadow:0 0 10px var(--accent2);animation:denkPuls 1.2s ease-in-out infinite}
+header b small.weg:before{background:var(--muted);box-shadow:none}
+.denkListe{font-size:13px;color:var(--muted);margin:6px 6px -4px;display:flex;flex-direction:column;gap:3px}
+.denkListe div:before{content:"✓ ";color:var(--ok)}
+#laeuft{display:none;margin:0 10px 8px;padding:12px 14px;border-radius:20px;background:var(--glass);border:1px solid var(--line2);font-size:13.5px;-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);animation:rein .3s ease}
+#laeuft.an{display:block}
+#laeuft .lKopf{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
+#laeuft .lKopf button{padding:5px 11px;font-size:12.5px;flex:none}
+#laeuft .lSchritt{color:var(--muted);margin-top:4px}
+#laeuft .lSchritt.jetzt{color:var(--text)}
+#laeuft .lSchritt.jetzt:before{content:"● ";color:var(--accent2);animation:tipp 1.2s infinite}
+#laeuft .lSchritt.ok:before{content:"✓ ";color:var(--ok)}
+#laeuft .lBalken{height:6px;border-radius:3px;background:var(--glass2);margin:10px 0 5px;overflow:hidden}
+#laeuft .lBalken i{display:block;height:100%;width:0;background:var(--grad);border-radius:3px;transition:width .6s ease}
+#laeuft .lZeit{color:var(--muted);font-size:12px}
 /* ---------- Eingabe-Dock ---------- */
 footer{display:flex;align-items:flex-end;gap:8px;margin:0 10px calc(10px + env(safe-area-inset-bottom));padding:8px;border-radius:26px;background:var(--glass);border:1px solid var(--line2);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%)}
 footer textarea{resize:none;max-height:140px;border:0;background:transparent;box-shadow:none!important;padding:10px 4px;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -241,12 +257,13 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
   <div class="muted small" style="max-width:320px">Diese Seite läuft auf deinem eigenen Computer und ist nur über deinen privaten, verschlüsselten Tunnel erreichbar.</div>
 </div>
 <div id="app" style="display:none">
-  <header><img src="/logo.png" alt=""><b><span id="kopfName">Watson</span><small>verbunden mit deinem Laptop</small></b>
+  <header><img src="/logo.png" alt=""><b><span id="kopfName">Watson</span><small id="kopfZustand">verbunden mit deinem Laptop</small></b>
     <button id="stimmeBtn" title="Stimme aufnehmen"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></button>
     <button id="menuBtn" title="Menü"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
     <button class="ghost small" id="neuBtn" title="Neues Gespräch" style="display:none">＋ Neu</button>
     <button class="ghost small" id="abBtn" title="Abmelden" style="display:none">Abmelden</button></header>
   <div id="chat"></div>
+  <div id="laeuft"></div>
   <div class="anhang" id="anhang"></div>
   <footer><div class="plusWrap"><button id="plusBtn" title="Hinzufügen"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <div class="plusMenu" id="plusMenu">
@@ -374,7 +391,62 @@ async function api(pfad, daten) {
   return r.json();
 }
 function zeigeLogin() { $("#app").style.display = "none"; $("#login").style.display = "flex"; setTimeout(() => $("#pin").focus(), 100); }
-function zeigeApp() { $("#login").style.display = "none"; $("#app").style.display = "flex"; meldungenStarten(); }
+function zeigeApp() { $("#login").style.display = "none"; $("#app").style.display = "flex"; meldungenStarten(); lebenTakt(200); }
+// ---------- Lebenszeichen: Ist Walter wach, was tut er gerade, wie weit ist ein Hintergrund-Auftrag? ----------
+let denkAnzeige = null, lebenUhr = null, lebenFehler = 0, lebenLetzt = null, lebenStoppId = null;
+const dauerText = s => s < 60 ? s + " s" : Math.round(s / 60) + " Min";
+function lebenTakt(ms) {
+  clearTimeout(lebenUhr);
+  const schnell = beschaeftigt || (lebenLetzt && lebenLetzt.auftraege.length);
+  lebenUhr = setTimeout(async () => { await lebenHolen(); lebenTakt(); }, ms ?? (schnell ? 2500 : 12000));
+}
+async function lebenHolen() {
+  if (document.hidden || $("#app").style.display === "none") return;
+  try {
+    const r = await fetch("/api/lebenszeichen", {credentials: "same-origin", cache: "no-store"});
+    if (r.status === 401) return;
+    if (!r.ok) throw new Error(r.status);
+    lebenFehler = 0; lebenZeigen(await r.json());
+  } catch (e) { if (++lebenFehler >= 2) lebenZeigen(null); }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && $("#app").style.display !== "none") lebenTakt(100); });
+function lebenFortschritt(a) {          // Schritte: Plan, jede Aufgabe, Texter, Prüfer
+  if (!a.aufgaben) return a.typisch ? Math.min(.9, a.seit / a.typisch) : .05;
+  const t = a.schritte.map(x => x.text);
+  const pruefer = t.some(x => x.startsWith("Prüfer ist fertig")), texter = pruefer || t.some(x => x.startsWith("Texter ist fertig"));
+  const gesamt = a.aufgaben + 3, fertig = 1 + a.erledigt + (texter ? 1 : 0) + (pruefer ? 1 : 0);
+  return Math.min(.97, Math.max(.04, fertig / gesamt));
+}
+function lebenZeigen(z) {
+  lebenLetzt = z;
+  const k = $("#kopfZustand"), arbeitet = !!z && (!!z.chat || z.auftraege.length > 0);
+  k.classList.toggle("weg", !z); k.classList.toggle("arbeitet", arbeitet);
+  k.textContent = !z ? "Laptop nicht erreichbar" : z.fragen ? "wartet auf dich" :
+    z.auftraege.length ? "arbeitet im Hintergrund" : z.chat ? "arbeitet gerade" : "verbunden mit deinem Laptop";
+  if (denkAnzeige && z && z.chat && z.chat.schritte.length) {        // Gespräch: echte Schritte mit Haken
+    const s = z.chat.schritte;
+    denkAnzeige.wort.textContent = s[s.length - 1].text + " …";
+    denkAnzeige.liste.innerHTML = s.slice(-5, -1).map(x => `<div>${esc(x.text)}</div>`).join("");
+  }
+  const c = $("#laeuft");
+  if (!z || !z.auftraege.length) { c.classList.remove("an"); c.innerHTML = ""; return; }
+  const a = z.auftraege[0], letzte = a.schritte.slice(-3);
+  const zeit = "läuft seit " + dauerText(a.seit) + (a.typisch ? (a.seit > a.typisch * 1.3
+    ? " · dauert länger als sonst (meist ca. " + dauerText(a.typisch) + ")" : " · meist fertig nach ca. " + dauerText(a.typisch)) : "") +
+    (z.wartend ? " · " + z.wartend + " weiterer wartet" : "");
+  c.innerHTML = `<div class="lKopf"><span>🔬 ${esc(a.titel)}</span><button id="lStopp">${lebenStoppId === a.id ? "Wirklich stoppen?" : "■ Stopp"}</button></div>` +
+    (letzte.length ? letzte.map((x, i) => `<div class="lSchritt ${i === letzte.length - 1 && x.status === "arbeitet" ? "jetzt" : "ok"}">${esc(x.text)}</div>`).join("")
+                   : '<div class="lSchritt jetzt">Das Team fängt an …</div>') +
+    `<div class="lBalken"><i></i></div><div class="lZeit">${esc(zeit)}</div>`;
+  c.classList.add("an");
+  requestAnimationFrame(() => { const i = c.querySelector(".lBalken i"); if (i) i.style.width = Math.round(lebenFortschritt(a) * 100) + "%"; });
+  $("#lStopp").onclick = async () => {
+    if (lebenStoppId !== a.id) { lebenStoppId = a.id; $("#lStopp").textContent = "Wirklich stoppen?"; setTimeout(() => { if (lebenStoppId === a.id) lebenStoppId = null; }, 4000); return; }
+    lebenStoppId = null; $("#lStopp").textContent = "wird gestoppt …";
+    try { await hx("auftrag_abbrechen", {id: a.id}); } catch (e) {}
+    lebenTakt(500);
+  };
+}
 // Watson meldet sich von selbst (z. B. wenn ein Hintergrund-Auftrag fertig ist): alle 20 s im Briefkasten nachsehen
 let meldSeit = null, meldUhr = null;
 function meldungenStarten() {
@@ -599,18 +671,20 @@ async function senden(anhangAlt = "") {
   const denkt = document.createElement("div"); denkt.className = "denkt";
   denkt.innerHTML = '<span class="denkPunkte"><i></i><i></i><i></i><i></i></span><span class="denkWort"></span><span class="denkZeit"></span>';
   $("#chat").appendChild(denkt); $("#chat").scrollTop = 1e9;
-  const DW = ["Denke nach", "Überlege", "Sortiere Gedanken", "Wäge ab", "Schlage nach", "Prüfe", "Formuliere", "Sammle", "Grüble"];
-  let dwi = Math.floor(Math.random() * DW.length); const dStart = Date.now();
+  // Echte Schritte statt Zufallswörter: lebenHolen() schreibt hinein, was Walter wirklich tut
+  const denkListe = document.createElement("div"); denkListe.className = "denkListe"; denkt.before(denkListe);
+  denkAnzeige = {wort: denkt.querySelector(".denkWort"), liste: denkListe};
+  const dStart = Date.now(); denkAnzeige.wort.textContent = "Schickt es an " + name + " …";
   const dTick = () => { const sek = Math.round((Date.now() - dStart) / 1000);
-    if (sek % 3 === 0) dwi = (dwi + 1) % DW.length;
-    denkt.querySelector(".denkWort").textContent = DW[dwi] + " …"; denkt.querySelector(".denkZeit").textContent = sek >= 2 ? "· " + sek + " s" : ""; };
+    denkt.querySelector(".denkZeit").textContent = sek >= 2 ? "· " + sek + " s" : ""; };
+  lebenTakt(300);
   dTick(); const dUhr = setInterval(dTick, 1000);
   const stopp = document.createElement("button"); stopp.className = "small"; stopp.textContent = "■ Stopp"; stopp.style.marginLeft = "8px";
   stopp.onclick = () => api("/api/stopp", {}); denkt.appendChild(stopp);
   frageUhr = setInterval(fragenHolen, 1500);
   try {
     const r = await api("/api/chat", {text: volltext, chat_id: chatId});
-    clearInterval(dUhr); denkt.remove();
+    clearInterval(dUhr); denkt.remove(); denkListe.remove(); denkAnzeige = null;
     if (r.error && !r.text) blase(r.error, "Hinweis");
     else {
       if (r.chat_id) { chatId = r.chat_id; try { localStorage.setItem("watsonChat", chatId); } catch (e) {} }
@@ -618,8 +692,8 @@ async function senden(anhangAlt = "") {
       const b = blase(r.text, name); lernLeiste(b, r);   // Blick hinter die Kulissen steckt im ℹ️-Knopf
       if (r.lehrer) lehrerKarte(r.lehrer);
     }
-  } catch (e) { clearInterval(dUhr); denkt.remove(); blase("Keine Verbindung zu Watson: " + e.message, "Hinweis"); }
-  clearInterval(frageUhr); beschaeftigt = false; $("#senden").disabled = false;
+  } catch (e) { clearInterval(dUhr); denkt.remove(); denkListe.remove(); denkAnzeige = null; blase("Keine Verbindung zu Watson: " + e.message, "Hinweis"); }
+  clearInterval(frageUhr); beschaeftigt = false; $("#senden").disabled = false; lebenTakt(300);
 }
 function groesse() { const t = $("#eingabe"); t.style.height = "auto"; t.style.height = Math.min(140, t.scrollHeight) + "px";
   $("footer").classList.toggle("hatText", !!t.value.trim()); }   // Pfeil nur, wenn etwas zum Senden da ist

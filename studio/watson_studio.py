@@ -31,6 +31,7 @@ import rezepte
 import sprachen
 import selbst
 import tatpruefung
+import lebenszeichen
 import herzschlag
 import meinungsbuch
 import widerspruch
@@ -1357,6 +1358,7 @@ class Api:
 
     def _frage(self, titel, text, art="frage", schritte=None, knopf_ja="Erlauben", knopf_nein="Nicht erlauben"):
         """Zeigt eine Ja/Nein-Frage im Watson-Fenster und wartet auf die Antwort (bis 15 Min., dann Nein)."""
+        lebenszeichen.chat_schritt("Wartet auf deine Erlaubnis")
         handy_da = handy.aktiv()            # ist der Nutzer gerade auf dem Handy angemeldet?
         if WINDOW is None and not handy_da:
             return False
@@ -1589,6 +1591,7 @@ class Api:
                 # Kostenlose Gehirne sind manchmal minutenlang überlastet. Seit 22.11.2026: Antwort Stück für Stück –
                 # kein erstes Lebenszeichen nach 25 s -> sofort das nächste Gehirn (vorher wartete Watson 60–90 s).
                 werkzeug_auswahl.kuerzen(msgs)        # alte, schon verarbeitete Werkzeug-Ergebnisse kürzen
+                lebenszeichen.chat_schritt("Denkt nach" if not taten else "Denkt über das Ergebnis nach")
                 satz_cb = None
                 if claude_code.ist_claude(model) and satzstrom.laeuft():
                     # Satz für Satz: jeder Satz erst durch die Tat-Prüfung, Platzhalter zurück, dann gesprochen
@@ -1702,6 +1705,7 @@ class Api:
                                  "content": f"FEHLER: ungültige Angaben für das Werkzeug ({str(e)[:120]}). Bitte korrigieren."})
                     continue
                 if erlaubt:
+                    lebenszeichen.chat_schritt(lebenszeichen.werkzeug_text(name, args))
                     try:
                         if name == FLOW_SAVE_TOOL["function"]["name"]:
                             c2 = load_config()
@@ -1873,10 +1877,12 @@ class Api:
         während das Gehirn noch schreibt; die Antwort sagt dann, was noch fehlt (strom.rest)."""
         kennung = payload.get("strom_id")
         satzstrom.beginnen(kennung)
+        lebenszeichen.chat_beginn()          # echte Schritte fürs Handy („Sucht im Internet …“)
         try:
             r = self._chat(payload)
         finally:
             satzstrom.beenden()
+            lebenszeichen.chat_ende()
         if kennung and isinstance(r, dict) and r.get("text"):
             gesagt = satzstrom.alle(kennung)
             if gesagt:
@@ -2420,10 +2426,14 @@ class Api:
     # ---------- Aufträge im Hintergrund (auftraege.py) ----------
     def _hintergrund_ausfuehren(self, a):
         """Arbeit für einen Hintergrund-Auftrag: das Team mit bis zu 5 Teilaufgaben."""
-        return self._team_lauf(a["auftrag"], a.get("chat_id"), max_aufgaben=5)
+        abgebrochen = lambda: any(x["id"] == a["id"] and x["status"] == "abgebrochen" for x in auftraege.alle())
+        return self._team_lauf(a["auftrag"], a.get("chat_id"), max_aufgaben=5,
+                               melde=lambda ev: lebenszeichen.auftrag_schritt(a["id"], ev),   # Fortschritt fürs Handy
+                               gestoppt=abgebrochen)
 
     def _hintergrund_fertig(self, a):
         """Watson meldet sich von selbst: Ergebnis ins Gespräch + Meldung auf dem Bildschirm."""
+        lebenszeichen.auftrag_vergessen(a["id"])
         r = a.get("ergebnis") or {}
         if a["status"] == "fertig" and r:
             teile = [f"📬 **Fertig: „{a['titel']}“** – im Hintergrund erledigt ({r.get('sekunden', '?')} s).", "", r["text"]]
@@ -2605,6 +2615,10 @@ class Api:
 
     def auftrag_abbrechen(self, aid):
         return auftraege.abbrechen(aid)
+
+    def lebenszeichen(self):
+        """Was Walter gerade wirklich tut (Gespräch + Hintergrund-Aufträge) – fürs Handy."""
+        return lebenszeichen.zustand(auftraege.alle())
 
     def team_passt(self, text):
         """Soll Watson diese Frage selbst ans Team geben? Nur Recherche-Aufgaben, nur mit Dirigent, abschaltbar."""

@@ -96,13 +96,15 @@ def _arbeiter():
             _wecker.clear()
             continue
         a = offen[0]
-        _aendern(a["id"], status="läuft", gestartet=time.time())
+        start = time.time()
+        _aendern(a["id"], status="läuft", gestartet=start)
+        a["gestartet"] = start                   # vorher fehlte das hier -> „0 Sekunden“ bei jedem Auftrag
         try:
             ergebnis = H["ausfuehren"](a)
             if any(x["id"] == a["id"] and x["status"] == "abgebrochen" for x in _laden()):
                 continue
             _aendern(a["id"], status="fertig", fertig=time.time(),
-                     sekunden=round(time.time() - a.get("gestartet", time.time())))
+                     sekunden=round(time.time() - start))
             a.update(status="fertig", ergebnis=ergebnis)
         except Exception as e:
             _aendern(a["id"], status="fehler", fertig=time.time(), fehler=str(e)[:300])

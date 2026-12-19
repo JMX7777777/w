@@ -52,7 +52,15 @@ ARTEN = {
     "schalten": (r"eingeschaltet|ausgeschaltet|angeschaltet|abgeschaltet|umgeschaltet|gedimmt|turned (on|off)|switched",
                  ("schalt", "licht", "light", "switch", "turn_", "home", "hass", "geraet", "gerät")),
     "programm_geaendert": (None, ()),     # siehe SELBST unten – kann Watson nie selbst
+    "auftrag": (None, ("auftrag_hintergrund",)),   # siehe ANKUENDIGUNG unten
 }
+
+# „Ich starte jetzt einen Hintergrund-Auftrag“ / „Das Team arbeitet im Hintergrund“ – Gegenwart, darum eigene Regel.
+# Gefunden 19.12.2026: Ein Gratis-Gehirn kündigte eine Deep Research an, startete sie aber nie; Jim wartete Stunden.
+ANKUENDIGUNG = re.compile(r"\b(starte|beginne|übergebe|uebergebe|gebe|schicke)\b[^.!?\n]{0,80}"
+                          r"\b(hintergrund|auftrag|recherche|research|team)"
+                          r"|\b(team|ich)\b[^.!?\n]{0,25}\b(arbeite|arbeitet|recherchiere|recherchiert)\b"
+                          r"[^.!?\n]{0,25}\bim hintergrund", re.I)
 
 # Behauptungen, das eigene Programm geändert zu haben (das geht nur über die Werkstatt)
 SELBST = re.compile(r"(mein(en|em)? (eigenes? )?(programm|code)|[\w-]+\.(py|json|js|html)\b)[^.!?\n]{0,60}"
@@ -86,7 +94,12 @@ def behauptungen(text):
     """Findet Sätze, in denen Watson sagt, er habe etwas getan. -> [(satz, art)]"""
     out = []
     for s in _saetze(text):
-        if s.endswith("?") or len(s) > 400 or not ICH.search(s) or NICHT.search(s) or GEDAECHTNIS.search(s):
+        if s.endswith("?") or len(s) > 400 or NICHT.search(s) or GEDAECHTNIS.search(s):
+            continue
+        if ANKUENDIGUNG.search(s) and re.search(r"\b(ich|wir|team)\b", s, re.I):   # nicht: „Starte mit …“ im Bericht
+            out.append((s, "auftrag"))
+            continue
+        if not ICH.search(s):
             continue
         if SELBST.search(s):
             out.append((s, "programm_geaendert"))
@@ -169,9 +182,15 @@ def hinweis(befund, sprache="de"):
     """Ehrlicher Hinweis unter der Antwort, wenn eine Behauptung auch nach dem Nachhaken nicht stimmt."""
     if not befund["falsch"]:
         return ""
+    if not str(sprache).lower().startswith("de") and all(f["art"] == "auftrag" for f in befund["falsch"]):
+        return ("\n\n⚠ **Action check:** I announced it, but **no background task was started** – nothing is "
+                "running. Say “Start the task” and I will really do it.")
     if not str(sprache).lower().startswith("de"):
         zeilen = "\n".join(f"- “{f['satz'][:160]}”" for f in befund["falsch"][:3])
         return ("\n\n⚠ **Action check:** I wrote this, but it is not in my log – I did NOT actually do it:\n" + zeilen)
+    if all(f["art"] == "auftrag" for f in befund["falsch"]):
+        return ("\n\n⚠ **Tat-Prüfung:** Ich habe das angekündigt, aber es wurde **kein Hintergrund-Auftrag "
+                "gestartet** – es läuft also nichts. Sag „Starte den Auftrag“, dann mache ich es wirklich.")
     zeilen = "\n".join(f"- „{f['satz'][:160]}“" for f in befund["falsch"][:3])
     return ("\n\n⚠ **Tat-Prüfung:** Das habe ich geschrieben, aber es steht nicht in meinem Protokoll – "
             "ich habe es also NICHT wirklich getan:\n" + zeilen)
