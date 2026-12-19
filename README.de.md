@@ -1,5 +1,7 @@
-# W – dein persönlicher Assistent für Windows
-
+# W – dein persönlicher Assistent für Windows
+
+
+
 *W hieß bis Version 1.7 „Watson“. Deiner Assistentin gibst du beim Einrichten einen eigenen Namen (Vorschlag: Wendy) – das ganze Programm benutzt dann diesen Namen, auch das Aufwach-Wort „Hey Wendy“.*
 
 *[English version: README.md](README.md)*
@@ -23,18 +25,18 @@ Er hört zu, spricht, merkt sich Dinge für dich, kann deinen Bildschirm lesen u
 
 ## Was W kann
 
-- **Reden**: tippen oder sprechen. Der Gesprächsmodus ist wie ein Telefonat – W hört dauerhaft zu, antwortet mit Stimme und hört wieder zu. Mit dem Mikrofon-Knopf erscheinen deine Worte schon beim Sprechen im Eingabefeld.
+- **Reden**: tippen oder sprechen. Der Gesprächsmodus ist wie ein Telefonat – W hört dauerhaft zu, antwortet mit Stimme und hört wieder zu. Mit dem Mikrofon-Knopf erscheinen deine Worte schon beim Sprechen im Eingabefeld. Am Laptop kann W die eingebaute Windows-Spracherkennung nutzen (schnell und genau), Whisper springt ein, wenn sie nicht klappt.
 - **Viele Sprachen**: W hört, antwortet und spricht in 36 Sprachen. Menüs gibt es auf Englisch und Deutsch.
 - **Eigener Charakter**: Name, Anrede und Grundlage – *christlich (die Bibel als Maßstab)*, *ohne Religion (die Gesetze deines Landes als Maßstab)* oder selbst beschrieben.
 - **Achtet das Gesetz**: Jeder W achtet die Gesetze des Landes, in dem du wohnst. Er sagt ehrlich, dass er nicht jedes Gesetz kennt, und verweist bei heiklen Dingen auf offizielle Stellen oder Fachleute.
 - **Dein ChatGPT-Plan (freiwillig, neu)**: Hast du ChatGPT Plus oder Pro, kann W damit denken – „Mit ChatGPT anmelden“ drücken, im Browser erlauben, fertig. Das nutzt OpenAIs offizielles „Sign in with ChatGPT“ für Open-Source-Programme; kein API-Schlüssel, W sieht deine ChatGPT-Gespräche nicht. Ist dein Kontingent aufgebraucht, nimmt W von selbst die Gratis-Gehirne. *Mit nachgemachtem Server getestet, mit echtem ChatGPT-Konto noch nicht – Rückmeldungen willkommen.*
 - **Kostenlose KI-Gehirne**: Standardmäßig nutzt W kostenlose Modelle über [OpenRouter](https://openrouter.ai). Ein „Dirigent“ wählt pro Frage das passende Gehirn. Bezahlte Modelle nur, wenn du sie einschaltest.
 - **Gedächtnis**: Gespräche, Merkzettel, Wissensbuch und gelernte Fertigkeiten – alles lokal gespeichert. Ein kleines Modell auf dem PC sucht nach *Bedeutung* („Bin ich verheiratet?“ findet „Der Nutzer hat eine Frau“), und das Gedächtnis arbeitet in Stufen: ein kleiner Kern ist immer dabei, das große Archiv nur in passenden Ausschnitten – so bleibt W schnell.
-- **Team für Recherche-Aufgaben**: Bei Plänen, Vergleichen, Käufen, Kosten oder Rechtsfragen arbeitet W mit einem Team an einem gemeinsamen Arbeitsbrett – ein Chef plant, Rechercheur (mit echten Internet-Quellen, ohne Wikipedia) und Rechner arbeiten gleichzeitig, ein Texter antwortet und ein Prüfer kontrolliert. Warnungen (z. B. „Kosten nur geschätzt“) stehen immer sichtbar da. Dauert etwa 2–4 Minuten, abschaltbar.
+- **Team für Recherche-Aufgaben**: Bei Plänen, Vergleichen, Käufen, Kosten oder Rechtsfragen arbeitet W mit einem Team an einem gemeinsamen Arbeitsbrett – ein Chef plant, Rechercheur (mit echten Internet-Quellen, ohne Wikipedia) und Rechner arbeiten gleichzeitig, ein Texter antwortet und ein Prüfer kontrolliert. Reichen die Quellen nicht, sucht der Rechercheur selbst weiter und liest Seiten und YouTube-Videos – nur lesen, nichts verändern. Warnungen (z. B. „Kosten nur geschätzt“) stehen immer sichtbar da. Dauert etwa 2–4 Minuten, abschaltbar.
 - **Schnelle Entscheidungen auf dem PC**: Kleine Ja/Nein-Entscheidungen (Team oder nicht? Gibt es etwas Neues zu merken?) trifft W lokal in Millisekunden statt ein KI-Gehirn zu fragen – das spart Gratis-Anfragen.
 - **Augen und Hände**: Bildschirm als Text lesen, Programme öffnen, klicken und tippen – mit vier Vertrauens-Stufen und festen Grenzen (nie Passwörter, Bank oder Bezahlen; Senden, Löschen und Kaufen werden immer bestätigt).
 - **Werkzeuge**: Werkzeuge über das Model Context Protocol (MCP) einstecken, optional Abläufe mit n8n.
-- **Handy**: Chat, Stimme und Erlaubnis-Fragen auf dem Handy über Tailscale, geschützt mit Passwort und Fingerabdruck (Passkeys) – auf Wunsch mit Zwei-Schritt-Anmeldung (Authenticator-App oder E-Mail-Code, dazu Ersatz-Codes).
+- **Handy**: Chat, Stimme und Erlaubnis-Fragen auf dem Handy über Tailscale, geschützt mit Passwort und Fingerabdruck (Passkeys) – auf Wunsch mit Zwei-Schritt-Anmeldung (Authenticator-App oder E-Mail-Code, dazu Ersatz-Codes). Die Eingabe funktioniert wie in bekannten Chat-Apps: Einsprechen-Knopf (Text erscheint im Feld, du schickst selbst ab), bei leerem Feld der Knopf für den Gesprächsmodus, beim Tippen der Senden-Pfeil. Im Gesprächsmodus erkennt das Handy die Sprache selbst (bei Android über Google, fast sofort), sonst springt Whisper auf dem Laptop ein. Unter Menü → Einstellungen → Darstellung wählst du *Wie Handy*, *Hell* oder *Dunkel* (wird nur auf diesem Handy gemerkt).
 - **Video-Studio**: Clips schneiden und zusammenfügen, Untertitel automatisch (vorher verbesserbar), Musik, Logo und Text, das richtige Format für 14 Kanäle – auf „Veröffentlichen“ drückt immer ein Mensch. Auch am Handy. Dazu eine Übersicht über KI-Video-Plattformen (kostenlos und bezahlt) für alle, die nicht wissen, was es gibt.
 - **Lernt wie ein Mensch**: W bildet sich aus dem, was er erfahren und geprüft hat, eine eigene Meinung und ändert sie offen, wenn neue Belege kommen. Quellen werden kritisch geprüft – eine Mehrheit ist kein Beweis, Wikipedia wird nicht als Quelle benutzt. Immer gemessen an dem Maßstab, den du gewählt hast.
 - **Wächst mit der Zeit**: nächtliche Abendrunde und Selbststudium, Selbst-Prüfung, neue kostenlose Modelle testen und vorsichtige Selbst-Reparatur (nur mit deinem OK).
@@ -45,7 +47,9 @@ Er hört zu, spricht, merkt sich Dinge für dich, kann deinen Bildschirm lesen u
 - **Fehlerbuch**: W schreibt seine Fehler auf (Tat-Prüfung, 👎, deine Korrekturen) und macht nachts aus dem Muster dahinter eine Lehre. Bei ähnlichen Fragen erinnert er sich an frühere Fehler.
 - **Widerspruchs-Prüfung (neu)**: Nachts sucht W in Wissensbuch, Merkzettel und Meinungsbuch nach Einträgen, die sich widersprechen, doppelt oder veraltet sind. Er ändert nichts, er markiert nur. Funde im Wissen und Merkzettel erscheinen im Tagebuch mit „Geklärt“ / „Kein Widerspruch“ – *du* entscheidest; seine eigenen Meinungen bedenkt er selbst neu. In Antworten sagt er ehrlich, wenn ein Eintrag umstritten ist.
 - **Spart Tokens (neu)**: W schickt nur die Werkzeug-Beschreibungen mit, die zur Frage passen (z. B. den n8n-Baukasten nur, wenn es um Abläufe geht), und lädt bei Bedarf selbst weitere Werkzeug-Gruppen nach. Alte Werkzeug-Ergebnisse und lange alte Nachrichten werden gekürzt. Gemessen: eine typische Anfrage von etwa 34.000 auf etwa 11.700 Tokens – schnellere Antworten, seltener an Gratis-Grenzen.
-- **Versteht YouTube-Videos (neu)**: Schick W einen YouTube-Link, und er liest den gesprochenen Text (Untertitel) mit Titel und Kanal – kostenlos, ohne Konto. Er sagt ehrlich, dass er nur das Gesagte kennt, nicht die Bilder.
+- **Versteht YouTube-Videos**: Schick W einen YouTube-Link, und er liest den gesprochenen Text (Untertitel) mit Titel und Kanal – kostenlos, ohne Konto. **Neu: auch lange Videos komplett** – sie kommen in Teilen, und W liest alle, bevor er antwortet (ein dreistündiger Podcast sind etwa 5 Teile). Er sagt ehrlich, dass er nur das Gesagte kennt, nicht die Bilder.
+- **Denkt mit und hat eigene Ziele (neu)**: Erzählst du von einem Termin oder Vorhaben, merkt W es sich und fragt am Tag selbst oder danach einmal nach, wie es war. Nachts arbeitet er an eigenen Lernzielen, die über mehrere Tage gehen, und erzählt dir bei der ersten Frage nach der Nacht, was er gelernt hat.
+- **Spricht schon, während er schreibt (neu)**: Mit deinem Claude Code als Gehirn spricht W Satz für Satz, statt auf die ganze Antwort zu warten. Jeder Satz geht vorher durch die Tat-Prüfung.
 - **Skill-Gehirn (neu)**: W bewahrt seine Fertigkeiten (Schritt-für-Schritt-Anleitungen) als Notizen in deinem Obsidian-Ordner auf (`06_Skills`) – dort kannst du sie lesen, ändern oder selbst schreiben. Deine Assistentin entscheidet selbst, was sie lernt, führt nachts ähnliche Fertigkeiten zu einer mit dem Besten von beiden zusammen und lernt höchstens eine neue pro Nacht aus dem Internet, in eigenen Worten. Jede Fertigkeit wird automatisch geprüft: nichts, was Daten verschickt, etwas herunterlädt, Befehle ausführt, Passwörter anfasst oder die Schutzregeln umgehen will. Gelöscht wird nichts – alte Fertigkeiten kommen nach `06_Skills/_Archiv`.
 - **Dein Claude Code (freiwillig, neu)**: Ist Claude Code auf deinem PC installiert und mit deinem eigenen Claude-Abo angemeldet, kann W damit denken (Gehirne → „Dein Claude Code“). W startet `claude -p` ohne die eigenen Werkzeuge von Claude Code – Claude Code kann also nichts an deinem PC tun, Werkzeuge laufen nur über W, und der Datenschutz-Wächter arbeitet wie immer. Ein API-Schlüssel in der Umgebung wird entfernt, damit nie aus Versehen über die bezahlte API abgerechnet wird. Ist dein Kontingent aufgebraucht, springt ein anderes Gehirn ein. Jeder braucht sein eigenes Claude Code und Abo; es gelten die Nutzungsbedingungen von Anthropic.
 - **Oberprüfer für Selbst-Reparaturen (neu)**: Schlägt Ws Wartungs-Team eine Code-Reparatur vor und der Code-Rat aus Gratis-Gehirnen stimmt zu, prüft zuerst ein Oberprüfer mit der *ganzen* Datei und allen Stellen, die sie benutzen – ChatGPT, wenn du deinen ChatGPT-Plan verbunden hast, sonst der Entwickler in der Werkstatt. Erst nach einem Ja wirst du gefragt; ohne dein OK ändert sich nie etwas.
@@ -80,7 +84,7 @@ Voraussetzungen: Windows 10 oder 11 (64 Bit), etwa 3 GB freier Speicher, Mikrofo
 ## Ehrliche Grenzen
 
 - Die kostenlosen KI-Modelle sind manchmal langsam oder überlastet; W nimmt dann automatisch ein anderes.
-- Die Spracherkennung braucht auf einem normalen Laptop-Prozessor ein paar Sekunden.
+- Whisper (der Ersatz für die Spracherkennung) braucht auf einem normalen Laptop-Prozessor ein paar Sekunden und ist ungenauer als die eingebaute Erkennung von Windows oder Handy.
 - W kann sich irren. Prüfe Wichtiges selbst.
 
 ## Lizenz
