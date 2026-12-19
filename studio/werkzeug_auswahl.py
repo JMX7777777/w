@@ -26,6 +26,12 @@ GRUPPEN = {
     "system": ("Windows-Auskunft (Speicher, Programme, Akku, Netzwerk …) und PowerShell-Befehle",
                r"windows|system|powershell|prozess|laufwerk|festplatte|speicherplatz|akku|wlan|netzwerk|"
                r"installiert|treiber|dienst|cpu|\bram\b|arbeitsspeicher|update|langsam|deinstall"),
+    # 19.12.2026: REA (Reverse Engineering, 288 Werkzeuge als Nachschlagewerk) – nur wenn es um so etwas geht
+    "rea": ("REA: in Programme (.exe, .dll), Apps (.apk, Electron, .NET) und Webseiten hineinschauen und erklären, wie "
+            "eine Funktion darin gebaut ist – nur für eigene oder erlaubte Programme, nie Kopierschutz umgehen",
+            r"reverse|\brea\b|decompil|dekompil|disassembl|binär|binary|\.exe\b|\.dll\b|\.apk\b|\.asar\b|electron|"
+            r"wie funktioniert (die|diese|das|dieses)? ?(app|programm|funktion|spiel|software)|hineinschau|"
+            r"quellcode (von|einer|eines)|bytecode|firmware|untersuch.{0,30}(app|programm|exe|datei)"),
 }
 IMMER = {"webseiten"}          # klein (~400 Tokens), oft gebraucht
 

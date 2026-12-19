@@ -1497,7 +1497,9 @@ class Api:
                                "Tipp: Vorher Passwörter, Bankseiten oder Privates schließen.",
                                art="kritisch" if st == 3 else "frage")
 
-        server, tool, entry = HUB.find(fullname)
+        if HUB.ist_katalog_suche(fullname):      # im Nachschlagewerk eines großen Werkzeugkastens blättern: startet nichts
+            return True
+        server, tool, entry = HUB.find(fullname, args)
         if entry and (entry["trusted"] or tool in entry["safe_tools"]):
             return st >= 2 or self._frage("🔧 Watson möchte ein Werkzeug benutzen", f"Werkzeug: {server} → {tool}")
         if st == 4:

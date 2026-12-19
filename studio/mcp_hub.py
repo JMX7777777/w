@@ -22,6 +22,17 @@ def _safe(name):
     return re.sub(r"[^A-Za-z0-9_-]", "_", name)[:30]
 
 
+# Große Server als Nachschlagewerk (19.12.2026): REA hat 288 Werkzeuge (~500.000 Zeichen Beschreibung). Alle
+# mitzuschicken legt jedes Gehirn lahm (viele nehmen höchstens 128 Werkzeuge). Ab KATALOG_AB Werkzeugen bekommt
+# das Gehirn nur „suchen“ und „benutzen“ – und kommt so trotzdem an ALLE heran. mcp.json: "katalog": true/false.
+KATALOG_AB = 40
+SUCHEN, BENUTZEN = "katalog_suchen", "katalog_benutzen"
+
+
+def _woerter(text):
+    return set(re.findall(r"[a-z0-9]{3,}", str(text or "").lower().replace("_", " ")))
+
+
 class McpHub:
     def __init__(self, config_file: Path):
         self.config_file = config_file
@@ -45,7 +56,8 @@ class McpHub:
         stack = AsyncExitStack()
         entry = {"session": None, "tools": [], "error": "", "trusted": bool(spec.get("trusted")),
                  "safe_tools": set(spec.get("safe_tools", [])),
-                 "stack": stack, "disabled": bool(spec.get("disabled"))}
+                 "stack": stack, "disabled": bool(spec.get("disabled")),
+                 "katalog": spec.get("katalog"), "beschreibung": str(spec.get("beschreibung") or "")[:400]}
         if entry["disabled"]:
             entry["error"] = "ausgeschaltet"
             return entry
@@ -131,10 +143,39 @@ class McpHub:
                             "asks": not (e["trusted"] or t.name in e["safe_tools"])} for t in e["tools"]]}
                 for n, e in self.servers.items()]
 
+    def _ist_katalog(self, e):
+        return e["katalog"] if isinstance(e.get("katalog"), bool) else len(e["tools"]) >= KATALOG_AB
+
+    def _katalog_tools(self, n, e):
+        was = e.get("beschreibung") or f"Werkzeuge von „{n}“"
+        return [
+            {"type": "function", "function": {
+                "name": f"{_safe(n)}__{SUCHEN}",
+                "description": (f"{was}. Dieser Werkzeugkasten hat {len(e['tools'])} Werkzeuge – zu viele, um alle zu "
+                                f"zeigen. Such hier zuerst mit englischen Stichworten das passende Werkzeug; du bekommst "
+                                f"Name, Beschreibung und Bauplan der Argumente. Dann benutze es mit {_safe(n)}__{BENUTZEN}. "
+                                "Suchen kostet nichts und startet nichts."),
+                "parameters": {"type": "object", "properties": {
+                    "stichworte": {"type": "string", "description": "Englische Stichworte, z. B. „electron app“, "
+                                                                   "„windows exe imports“, „android apk“, „guidance“"},
+                    "anzahl": {"type": "integer", "description": "Wie viele Treffer (Standard 6, höchstens 15)"}},
+                    "required": ["stichworte"]}}},
+            {"type": "function", "function": {
+                "name": f"{_safe(n)}__{BENUTZEN}",
+                "description": f"Benutzt ein Werkzeug aus „{n}“, das du vorher mit {_safe(n)}__{SUCHEN} gefunden hast. "
+                               "Gib den genauen Namen und die Argumente nach seinem Bauplan an.",
+                "parameters": {"type": "object", "properties": {
+                    "werkzeug": {"type": "string", "description": "Genauer Name aus der Suche"},
+                    "argumente": {"type": "object", "description": "Argumente nach dem Bauplan des Werkzeugs"}},
+                    "required": ["werkzeug"]}}}]
+
     def openai_tools(self):
         """Werkzeuge im Format, das die Gehirne (über OpenRouter) verstehen."""
         out = []
         for n, e in self.servers.items():
+            if self._ist_katalog(e):
+                out.extend(self._katalog_tools(n, e))
+                continue
             for t in e["tools"]:
                 out.append({"type": "function", "function": {
                     "name": f"{_safe(n)}__{_safe(t.name)}"[:64],
@@ -144,16 +185,75 @@ class McpHub:
                 }})
         return out
 
-    def find(self, fullname):
+    def _katalog(self, fullname):
+        """-> (server, entry, "suchen"/"benutzen") wenn fullname ein Nachschlagewerk-Werkzeug ist, sonst None."""
+        for n, e in self.servers.items():
+            if self._ist_katalog(e):
+                if fullname == f"{_safe(n)}__{SUCHEN}":
+                    return n, e, "suchen"
+                if fullname == f"{_safe(n)}__{BENUTZEN}":
+                    return n, e, "benutzen"
+        return None
+
+    def ist_katalog_suche(self, fullname):
+        k = self._katalog(fullname)
+        return bool(k and k[2] == "suchen")
+
+    def find(self, fullname, args=None):
+        k = self._katalog(fullname)
+        if k:          # beim Benutzen zählt (auch für die Erlaubnis) das echte Werkzeug
+            return k[0], (str((args or {}).get("werkzeug") or "") if k[2] == "benutzen" else SUCHEN), k[1]
         for n, e in self.servers.items():
             for t in e["tools"]:
                 if f"{_safe(n)}__{_safe(t.name)}"[:64] == fullname:
                     return n, t.name, e
         return None, None, None
 
+    def _suchen(self, n, e, args):
+        frage = _woerter(args.get("stichworte"))
+        try:
+            anzahl = max(1, min(15, int(args.get("anzahl") or 6)))
+        except (TypeError, ValueError):
+            anzahl = 6
+        wertung = []
+        for t in e["tools"]:
+            name_w, text_w = _woerter(t.name), _woerter(t.description)
+            punkte = 3 * len(frage & name_w) + len(frage & text_w)
+            if punkte:
+                wertung.append((-punkte, t.name, t))
+        wertung.sort(key=lambda x: (x[0], x[1]))
+        if not wertung:
+            return (f"Nichts gefunden für „{args.get('stichworte')}“. Versuch andere englische Stichworte "
+                    "(z. B. inspect, analyze, strings, imports, android, javascript, web, guidance).")
+        teile = []
+        for _, name, t in wertung[:anzahl]:
+            plan = json.dumps(getattr(t, "inputSchema", None) or getattr(t, "input_schema", None) or {}, ensure_ascii=False)
+            teile.append(f"### {name}\n{(t.description or '')[:700]}\nBauplan der Argumente: {plan[:1500]}")
+        return (f"{len(wertung)} passende von {len(e['tools'])} Werkzeugen, die besten {min(anzahl, len(wertung))}:\n\n"
+                + "\n\n".join(teile) + f"\n\nBenutze eins mit {_safe(n)}__{BENUTZEN} (werkzeug = genauer Name).")
+
     # ---------- Benutzen ----------
     def call(self, fullname, arguments):
-        server, tool, entry = self.find(fullname)
+        k = self._katalog(fullname)
+        if k and k[2] == "suchen":
+            return self._suchen(k[0], k[1], arguments or {})
+        if k:
+            name = str((arguments or {}).get("werkzeug") or "")
+            if not any(t.name == name for t in k[1]["tools"]):
+                return (f"FEHLER: Das Werkzeug „{name}“ gibt es in „{k[0]}“ nicht. Such zuerst mit "
+                        f"{_safe(k[0])}__{SUCHEN} und nimm den genauen Namen.")
+            if not k[1]["session"]:
+                return f"Werkzeug {name} ist nicht verfügbar."
+            argumente = (arguments or {}).get("argumente") or {}
+            if isinstance(argumente, str):
+                try:
+                    argumente = json.loads(argumente)
+                except ValueError:
+                    return "FEHLER: „argumente“ muss ein Objekt sein (z. B. {\"path\": \"C:\\\\datei.exe\"})."
+            server, tool, entry = k[0], name, k[1]
+            arguments = argumente
+        else:
+            server, tool, entry = self.find(fullname)
         if not entry or not entry["session"]:
             return f"Werkzeug {fullname} ist nicht verfügbar."
         result = self._run(entry["session"].call_tool(tool, arguments or {}), timeout=120)
