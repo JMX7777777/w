@@ -98,6 +98,8 @@ def kuerzen(msgs, behalten=2, max_zeichen=1500):
     idx = [i for i, m in enumerate(msgs) if m.get("role") == "tool"]
     for i in idx[:-behalten] if behalten else idx:
         c = msgs[i].get("content")
+        if isinstance(c, str) and c.startswith("[YouTube-Text] "):
+            continue        # 19.12.2026: Video-Teile bleiben ganz, sonst vergisst Walter Teil 1, während er Teil 3 liest
         if isinstance(c, str) and len(c) > max_zeichen:
             msgs[i] = dict(msgs[i], content=c[:max_zeichen] + f"\n… (gekürzt, {len(c) - max_zeichen} Zeichen weggelassen, "
                                                                "weil schon verarbeitet)")

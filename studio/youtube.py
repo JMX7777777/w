@@ -1,5 +1,8 @@
 """YouTube-Videos verstehen (22.11.2026): Watson liest den Untertitel-Text eines Videos.
 
+Seit 19.12.2026 (Wunsch Jim „komplett lesen“): Lange Videos werden nicht mehr abgeschnitten, sondern kommen in
+Teilen (Teil 1 von 3 …). Walter holt die weiteren Teile mit teil=2, 3 … und antwortet erst, wenn er alle kennt.
+
 Vorher sagte Watson bei Video-Links: „Ich kann keine Videos ansehen.“ Fast jedes YouTube-Video hat aber Untertitel
 (vom Ersteller oder automatisch erzeugt). Die liest Watson jetzt – kostenlos, ohne Konto, ohne Zusatzpaket.
 Nur lesen -> ohne Nachfrage erlaubt, steht im Protokoll (Tat-Prüfung erkennt „ich habe das Video gelesen“).
@@ -18,17 +21,23 @@ TOOL = {"type": "function", "function": {
     "parameters": {"type": "object", "properties": {
         "adresse": {"type": "string", "description": "YouTube-Link oder Video-Kennung (11 Zeichen)"},
         "sprache": {"type": "string", "description": "Gewünschte Sprache, z. B. de oder en (Standard: de, sonst en, "
-                                                     "sonst die Originalsprache)"}},
+                                                     "sonst die Originalsprache)"},
+        "teil": {"type": "integer", "description": "Welcher Teil bei langen Videos (Standard 1). Die Antwort sagt, "
+                                                   "wie viele Teile es gibt – hol dann teil=2, 3 … bis zum letzten."}},
         "required": ["adresse"]}}}
 NAME = TOOL["function"]["name"]
 
 HINWEIS = ("\n\nYOUTUBE: Schickt der Nutzer einen YouTube-Link, lies das Video mit watson__youtube_lesen (Untertitel), "
-           "statt zu sagen, dass du keine Videos ansehen kannst. Sag dazu ehrlich, dass du nur den gesprochenen Text "
-           "kennst, nicht die Bilder.")
+           "statt zu sagen, dass du keine Videos ansehen kannst. Lange Videos kommen in Teilen: lies immer alle Teile "
+           "(teil=2, 3 …), bevor du zusammenfasst oder antwortest – nie nur den Anfang. Sag dazu ehrlich, dass du nur "
+           "den gesprochenen Text kennst, nicht die Bilder.")
 
 MUSTER = re.compile(r"(?:v=|youtu\.be/|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{11})")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 # Der Android-Zugang von YouTube liefert Untertitel-Adressen, die ohne Anmeldung funktionieren
+TEIL_ZEICHEN = 40000          # so viel Text pro Teil (~10.000 Tokens); 3-Stunden-Podcast = 5 Teile
+KENNZEICHEN = "[YouTube-Text] "   # daran erkennt werkzeug_auswahl.kuerzen Video-Texte und kürzt sie nicht
+_ZWISCHENSPEICHER = {}        # (Kennung, Sprache) -> fertiger Kopf und Text, damit Teil 2, 3 … nicht neu laden
 ANDROID = {"clientName": "ANDROID", "clientVersion": "20.10.38", "androidSdkVersion": 30,
            "userAgent": "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip", "hl": "de"}
 
@@ -79,36 +88,79 @@ def _text_aus_xml(xml):
     return re.sub(r"\s+", " ", " ".join(teile)).strip()
 
 
-def lesen(adresse, sprache="", max_zeichen=24000):
-    vid = kennung(adresse)
-    if not vid:
-        return "Fehler: Das ist kein YouTube-Link, den ich erkenne."
+def _teilen(text, groesse):
+    """Schneidet den Text in Stücke von höchstens `groesse` Zeichen – möglichst am Satzende, sonst am Leerzeichen."""
+    teile = []
+    while len(text) > groesse:
+        stueck = text[:groesse]
+        schnitt = max(stueck.rfind(". "), stueck.rfind("? "), stueck.rfind("! "))
+        if schnitt < groesse // 2:
+            schnitt = stueck.rfind(" ")
+        schnitt = schnitt + 1 if schnitt > 0 else groesse
+        teile.append(text[:schnitt].strip())
+        text = text[schnitt:].lstrip()
+    if text:
+        teile.append(text)
+    return teile
+
+
+def _laden(vid, sprache):
+    """Holt Titel und ganzen Untertitel-Text. Gibt (kopf, text, None) oder (kopf, None, Meldung) zurück."""
     try:
         p = _player(vid)
     except Exception as e:
-        return f"Fehler: YouTube hat nicht geantwortet ({e})."
+        return "", None, f"Fehler: YouTube hat nicht geantwortet ({e})."
     info = p.get("videoDetails") or {}
     titel, kanal = info.get("title", "?"), info.get("author", "?")
     status = (p.get("playabilityStatus") or {}).get("status")
     if status and status != "OK" and not info:
-        return f"Fehler: Video nicht verfügbar ({(p.get('playabilityStatus') or {}).get('reason') or status})."
+        return "", None, f"Fehler: Video nicht verfügbar ({(p.get('playabilityStatus') or {}).get('reason') or status})."
     spuren = ((p.get("captions") or {}).get("playerCaptionsTracklistRenderer") or {}).get("captionTracks") or []
-    kopf = f"Video: {titel}\nKanal: {kanal}\nAdresse: https://www.youtube.com/watch?v={vid}\n"
+    kopf = KENNZEICHEN + f"Video: {titel}\nKanal: {kanal}\nAdresse: https://www.youtube.com/watch?v={vid}\n"
     if not spuren:
         beschr = (info.get("shortDescription") or "").strip()
-        return (kopf + "Dieses Video hat keine Untertitel – den gesprochenen Text kann ich nicht lesen."
-                + (f"\nBeschreibung des Erstellers:\n{beschr[:3000]}" if beschr else ""))
-    spur = _spur_waehlen(spuren, (sprache or "").lower()[:2])
+        return kopf, None, (kopf + "Dieses Video hat keine Untertitel – den gesprochenen Text kann ich nicht lesen."
+                            + (f"\nBeschreibung des Erstellers:\n{beschr[:3000]}" if beschr else ""))
+    spur = _spur_waehlen(spuren, sprache)
     try:
         text = _text_aus_xml(_holen(re.sub(r"&fmt=[^&]*", "", spur["baseUrl"])))
     except Exception as e:
-        return kopf + f"Fehler beim Lesen der Untertitel ({e})."
+        return kopf, None, kopf + f"Fehler beim Lesen der Untertitel ({e})."
     if not text:
-        return kopf + "Die Untertitel waren leer."
+        return kopf, None, kopf + "Die Untertitel waren leer."
     art = "automatisch erzeugt" if spur.get("kind") == "asr" else "vom Ersteller"
-    gekuerzt = ""
-    if len(text) > max_zeichen:
-        gekuerzt = f"\n… (gekürzt: {len(text) - max_zeichen} von {len(text)} Zeichen weggelassen)"
-        text = text[:max_zeichen]
-    return (kopf + f"Untertitel: {spur.get('languageCode')} ({art}). Nur der gesprochene Text, keine Bilder.\n\n"
-            + text + gekuerzt)
+    kopf += f"Untertitel: {spur.get('languageCode')} ({art}). Nur der gesprochene Text, keine Bilder."
+    return kopf, text, None
+
+
+def lesen(adresse, sprache="", teil=1, max_zeichen=TEIL_ZEICHEN):
+    vid = kennung(adresse)
+    if not vid:
+        return "Fehler: Das ist kein YouTube-Link, den ich erkenne."
+    sprache = (sprache or "").lower()[:2]
+    try:
+        teil = max(1, int(teil or 1))
+    except (TypeError, ValueError):
+        teil = 1
+    schluessel = (vid, sprache)
+    if teil == 1 or schluessel not in _ZWISCHENSPEICHER:
+        kopf, text, meldung = _laden(vid, sprache)
+        if meldung:
+            return meldung
+        if len(_ZWISCHENSPEICHER) > 20:
+            _ZWISCHENSPEICHER.clear()
+        _ZWISCHENSPEICHER[schluessel] = (kopf, text)
+    kopf, text = _ZWISCHENSPEICHER[schluessel]
+    teile = _teilen(text, max_zeichen)
+    if len(teile) == 1:
+        return kopf + "\n\n" + text
+    if teil > len(teile):
+        return f"Fehler: Dieses Video hat nur {len(teile)} Teile – Teil {teil} gibt es nicht."
+    if teil < len(teile):
+        rest = len(teile) - teil
+        weiter = (f"Es folgen noch {rest} {'Teil' if rest == 1 else 'Teile'}. Hol den nächsten mit watson__youtube_lesen und "
+                  f"teil={teil + 1}, bevor du antwortest – du kennst sonst nur einen Ausschnitt.")
+    else:
+        weiter = "Das war der letzte Teil – du kennst jetzt das ganze Video."
+    return (kopf + f"\nTeil {teil} von {len(teile)} (Video hat insgesamt {len(text)} Zeichen gesprochenen Text)."
+            + "\n\n" + teile[teil - 1] + "\n\n" + weiter)

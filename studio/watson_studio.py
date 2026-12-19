@@ -1728,7 +1728,7 @@ class Api:
                         elif name == erfinder.NAME:
                             result = erfinder.run(args, selbst.wunsch_merken)
                         elif name == youtube.NAME:
-                            result = youtube.lesen(args.get("adresse", ""), args.get("sprache", ""))
+                            result = youtube.lesen(args.get("adresse", ""), args.get("sprache", ""), args.get("teil", 1))
                         elif name == suche.NAME:
                             begriffe = args.get("suchbegriffe", "")
                             if waechter.aktiv(load_config()):

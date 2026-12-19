@@ -109,7 +109,12 @@ footer.diktiert #dkLeiste{display:flex}
 #dkLinie span{width:3px;min-height:3px;border-radius:2px;background:currentColor;opacity:.85;flex-shrink:0}
 .dkQuadrat{width:14px;height:14px;border-radius:3px;background:currentColor}
 footer button{width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
-#senden{background:var(--grad);border:0;color:#fff;box-shadow:0 6px 20px rgba(109,139,255,.45)}
+/* 19.12.2026 wie die Claude-App: Nebenknöpfe ohne Rand, sanft gefüllt */
+footer > button:not(.primary):not(#gBtn),.plusWrap > button,#dkLeiste > button:not(.primary){border:0;background:var(--glass2);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#senden,#gBtn{background:var(--grad);border:0;color:#fff;box-shadow:0 6px 20px rgba(109,139,255,.45)}
+/* wie in der Claude-App (19.12.2026, Wunsch Jim): leeres Feld -> Gesprächsknopf, sobald Text drinsteht -> Pfeil */
+footer:not(.hatText) #senden{display:none}
+footer.hatText #gBtn{display:none}
 .plusWrap{position:relative}
 .plusMenu{position:absolute;bottom:calc(100% + 14px);left:-4px;background:var(--bg2);border:1px solid var(--line2);border-radius:20px;padding:6px;min-width:250px;box-shadow:var(--shadow);display:none;flex-direction:column;z-index:6;animation:rein .2s ease}
 .plusMenu.open{display:flex}
@@ -195,7 +200,8 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
 #gKnoepfe{display:flex;gap:22px;margin-top:8px}
 #gKnoepfe button{width:62px;height:62px;border-radius:50%;padding:0;display:grid;place-items:center}
 #gKnoepfe button.an{background:var(--errSoft);color:var(--err);border-color:var(--err)}
-#gZu{background:var(--err)!important;border-color:transparent!important;color:#fff}
+/* 19.12.2026 wie in der Claude-App: kein rotes X, sondern ein ruhiger „Beenden“-Knopf */
+#gKnoepfe #gZu{width:auto;padding:0 28px;border-radius:31px;background:var(--grad);border-color:transparent;color:#fff;font-size:16px;font-weight:600;box-shadow:0 6px 20px rgba(109,139,255,.45)}
 #gTipp{font-size:13px;color:var(--muted);text-align:center;max-width:420px}
 </style>
 </head>
@@ -278,7 +284,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
   <div id="gAntw"></div>
   <div id="gKnoepfe">
     <button id="gStumm" title="Mikrofon stumm"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></button>
-    <button id="gZu" title="Gespräch beenden"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <button id="gZu" title="Gespräch beenden">Beenden</button>
   </div>
   <div id="gTipp">Sprich einfach – ohne „Hey Watson“. Tippe auf die Kugel, um Watson zu unterbrechen. Lass den Bildschirm an, solange ihr redet.</div>
 </div>
@@ -608,7 +614,8 @@ async function senden(anhangAlt = "") {
   } catch (e) { clearInterval(dUhr); denkt.remove(); blase("Keine Verbindung zu Watson: " + e.message, "Hinweis"); }
   clearInterval(frageUhr); beschaeftigt = false; $("#senden").disabled = false;
 }
-function groesse() { const t = $("#eingabe"); t.style.height = "auto"; t.style.height = Math.min(140, t.scrollHeight) + "px"; }
+function groesse() { const t = $("#eingabe"); t.style.height = "auto"; t.style.height = Math.min(140, t.scrollHeight) + "px";
+  $("footer").classList.toggle("hatText", !!t.value.trim()); }   // Pfeil nur, wenn etwas zum Senden da ist
 $("#eingabe").oninput = groesse;
 $("#eingabe").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !/Android|iPhone|iPad/i.test(navigator.userAgent)) { e.preventDefault(); senden(); } };
 $("#senden").onclick = senden;
@@ -882,7 +889,7 @@ function diktatHoeren() {
   e.start();
 }
 function diktatAus() {
-  DK.an = false; $("footer").classList.remove("diktiert");
+  DK.an = false; $("footer").classList.remove("diktiert"); groesse();
   clearInterval(DK.uhr);
   const e = DK.erk;
   if (e) { try { e.stop(); } catch (x) {} }
