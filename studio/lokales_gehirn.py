@@ -9,7 +9,7 @@ import json
 import urllib.request
 
 PREFIX = "lokal/"
-STANDARD = "qwen3.5:9b"
+STANDARD = "qwen3.5:4b"      # gemessen 20.12.2026: 9 von 10, ~8 s (das 9b: 8 von 10, ~15 s)
 ADRESSE = "http://127.0.0.1:11434"
 
 
