@@ -296,7 +296,8 @@ def nachtpruefung(max_vorschlaege=2):
     code = code_pruefung()
     gruppen = _fehler_gruppen()
     vorschlaege = []
-    for g in gruppen[:max_vorschlaege]:
+    selbst = bool(H.get("selbst_aktiv") and H["selbst_aktiv"]())     # Claude Code da -> Selbst-Verbesserung repariert
+    for g in ([] if selbst else gruppen[:max_vorschlaege]):
         try:
             r = reparatur_vorschlagen(g)
             if r.get("id"):
@@ -305,7 +306,7 @@ def nachtpruefung(max_vorschlaege=2):
         except Exception as e:
             vorschlaege.append({"ergebnis": "Fehler", "grund": str(e)[:200]})
     try:
-        jagd = fehlerjagd(max_bloecke=2)               # Wartungs-Team: Fehler suchen, bevor sie passieren
+        jagd = [] if selbst else fehlerjagd(max_bloecke=2)   # Wartungs-Team: Fehler suchen, bevor sie passieren
     except Exception as e:
         jagd = [{"fehler": str(e)[:200]}]
     try:

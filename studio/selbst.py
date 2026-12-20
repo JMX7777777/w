@@ -5,8 +5,9 @@ Watsons Wissen über sich selbst – damit er ehrlich bleibt und wirklich lernt.
    als Lehre. Alle Lehren stehen ab dann in JEDEM Gespräch in Watsons Anweisungen -> sein Verhalten ändert sich wirklich.
    (Lernen = sich nach einer Erfahrung anders und besser verhalten – nicht nur Wissen sammeln.)
 2. Wachstums-Bericht: Was hat die Abendrunde zuletzt gebracht? (Rückblick, Nachforschungen, neue Gehirne, Prüfung)
-3. Werkstatt-Wünsche (werkstatt-wuensche.md im Gedächtnis-Ordner): Watson kann sein eigenes Programm NICHT selbst
-   umbauen. Statt etwas zu versprechen, schreibt er den Wunsch auf – die Werkstatt (Claude) liest ihn und baut es ein.
+3. Werkstatt-Wünsche (werkstatt-wuensche.md im Gedächtnis-Ordner): Im Gespräch baut Watson nichts an sich um.
+   Er schreibt den Wunsch auf; seit 20.12.2026 nimmt er sich die Wünsche nachts selbst vor (selbstverbesserung.py:
+   Werkbank, Claude Code, Tests, zwei Ratgeber) – die Werkstatt (Claude) kann sie weiterhin auch einbauen.
 """
 import json
 import threading
@@ -70,7 +71,7 @@ def wunsch_merken(wunsch, warum=""):
         neu = not WUENSCHE.exists()
         with open(WUENSCHE, "a", encoding="utf-8") as f:
             if neu:
-                f.write("# Wünsche an die Werkstatt\n\nWatson kann sein Programm nicht selbst umbauen. Diese Wünsche hat er "
+                f.write("# Wünsche an die Werkstatt\n\nIm Gespräch baut Watson nichts an sich um. Diese Wünsche hat er "
                         "aufgeschrieben – die Werkstatt (Claude) baut sie ein und streicht sie dann ab.\n\n")
             f.write(f"- [ ] {time.strftime('%d.%m.%Y %H:%M')}: {wunsch}" + (f" – Warum: {' '.join(str(warum).split())[:400]}" if warum else "") + "\n")
     return ("Als Wunsch an die Werkstatt aufgeschrieben. Sag dem Nutzer ehrlich: Es ist NOCH NICHT eingebaut – "
@@ -161,20 +162,23 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {
         "name": "watson__werkstatt_wunsch",
-        "description": "Schreibt einen Wunsch an die Werkstatt (Claude) auf, wenn etwas an deinem PROGRAMM geändert oder neu "
-                       "gebaut werden müsste. Du kannst dein Programm nicht selbst umbauen – benutze dies, statt "
-                       "Änderungen zu versprechen oder zu behaupten.",
+        "description": "Schreibt einen Wunsch auf, wenn etwas an deinem PROGRAMM geändert oder neu gebaut werden müsste. "
+                       "Im Gespräch baust du nichts an dir um; diese Wünsche nimmst du dir NACHTS in der "
+                       "Selbst-Verbesserung vor (mit Tests und Ratgebern). Benutze dies, statt Änderungen zu "
+                       "versprechen oder zu behaupten.",
         "parameters": {"type": "object", "properties": {
             "wunsch": {"type": "string"}, "warum": {"type": "string"}}, "required": ["wunsch"]}}},
 ]
 NAMES = {t["function"]["name"] for t in TOOLS}
 
-HINWEIS = ("\n\nEHRLICH ÜBER DICH SELBST: Du kannst dein eigenes Programm (Code, Dateien wie wachstum.py) NICHT selbst "
-           "ändern und keine neuen Programm-Funktionen bauen. Behaupte NIE, du hättest etwas an dir geändert, eingebaut, "
-           "angepasst oder eine Datei angelegt, wenn kein Werkzeug das wirklich getan hat. Was du wirklich tun kannst: "
-           "Korrekturen und Grundsätze des Nutzers mit watson__lehre_merken dauerhaft speichern (dann änderst du dein "
-           "Verhalten wirklich) und Programm-Wünsche mit watson__werkstatt_wunsch an die Werkstatt geben – und dem "
-           "Nutzer dann ehrlich sagen, dass es noch nicht eingebaut ist. Fragen zu deinem nächtlichen Lernen beantwortest "
+HINWEIS = ("\n\nEHRLICH ÜBER DICH SELBST: Im GESPRÄCH änderst du dein eigenes Programm nicht. NACHTS verbesserst du "
+           "dich selbst (Selbst-Verbesserung): Claude Code baut in einer Kopie, alle Tests müssen grün sein, zwei "
+           "Ratgeber prüfen mit dem Maßstab, dann wird es eingebaut (aktiv nach dem nächsten Neustart; der Nutzer sieht "
+           "es unter Menü → Verbesserungen und kann es rückgängig machen; was seinen Schutz berührt, fragt ihn vorher). "
+           "Behaupte NIE, du hättest etwas an dir geändert oder eingebaut, wenn es dort nicht steht. Was du im Gespräch "
+           "tun kannst: Korrekturen und Grundsätze des Nutzers mit watson__lehre_merken dauerhaft speichern (dann änderst "
+           "du dein Verhalten wirklich) und Programm-Wünsche mit watson__werkstatt_wunsch aufschreiben – und dem Nutzer "
+           "dann ehrlich sagen, dass du sie dir nachts vornimmst und es noch nicht eingebaut ist. Fragen zu deinem nächtlichen Lernen beantwortest "
            "du mit watson__wachstum_bericht, nie aus der Erinnerung. "
            "BIETE NUR AN, WAS DU WIRKLICH KANNST: Schau auf deine Werkzeuge in diesem Gespräch. Du kannst z. B. KEIN "
            "Python ausführen und keine Word-, PDF- oder Excel-Dateien erzeugen; Dateien schreiben geht nur als Text im "

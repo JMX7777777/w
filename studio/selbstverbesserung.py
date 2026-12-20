@@ -78,6 +78,13 @@ def _setzen(nr, **felder):
         return e
 
 
+def kuerzlich_eingebaut(stunden=48):
+    if not H.get("daten"):
+        return False
+    grenze = time.time() - stunden * 3600
+    return any(e["status"] == "eingebaut" and e.get("zeit", 0) >= grenze for e in _laden()["eintraege"])
+
+
 def liste(tage=7):
     """Neueste zuerst; „nichts geändert“ (Fehlerjagd ohne Fund) wird nicht gezeigt."""
     grenze = time.time() - tage * 86400

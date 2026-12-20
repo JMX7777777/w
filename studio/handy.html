@@ -294,6 +294,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
       <button data-t="wissen"><span class="chip c7"><svg class="i" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>Wissensbuch</button>
       <button data-t="sicherheit"><span class="chip c6"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>Sicherheit</button>
       <button data-t="video"><span class="chip c3"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="2.5"/><path d="m16 10 5-3v10l-5-3z"/></svg></span>Video-Studio</button>
+      <button data-t="verbesserungen"><span class="chip c9"><svg class="i" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span>Verbesserungen</button>
       <button data-t="innen"><span class="chip c7"><svg class="i" viewBox="0 0 24 24"><path d="M12 22V12"/><path d="M12 12C12 7 8 4 3 4c0 5 4 8 9 8z"/><path d="M12 14c0-4 3-7 9-7 0 5-4 7-9 7z"/></svg></span>Wachstum</button>
       <button data-t="stimme"><span class="chip c8"><svg class="i" viewBox="0 0 24 24"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4M22 12h0"/></svg></span>Meine Stimme</button>
     </div>
@@ -1217,6 +1218,30 @@ async function menuZeige(t) {
         let txt = x.error || x.text || ""; try { const j = JSON.parse(txt); txt = j.text ? `${j.text}${j.ref ? "\n— " + j.ref : ""}` : txt; } catch (e) {}
         erg.textContent = txt;
       });
+    } else if (t === "verbesserungen") {
+      // Selbst-Verbesserung: was Walter nachts an sich geändert hat – mit „Rückgängig“ bzw. „Einbauen?“ (Fingerabdruck)
+      const r = await hx("selbst_liste");
+      const ST = {eingebaut: "✅ eingebaut", wartet_auf_jim: "🔐 wartet auf dein Ja", abgelehnt: "✋ nicht eingebaut",
+                  zurueckgenommen: "↩ automatisch zurückgenommen", rueckgaengig: "↩ rückgängig gemacht", fehlgeschlagen: "⚠ konnte nicht arbeiten", laeuft: "⏳ läuft"};
+      m.innerHTML = `<div class="small muted">Jede Nacht repariert und verbessert ${esc(name)} sich selbst: Claude Code baut in einer Kopie, alle Tests müssen grün sein, zwei Ratgeber prüfen mit deinem Maßstab. Neues wirkt nach dem nächsten Neustart.</div>` +
+        '<div class="liste">' + ((r.eintraege || []).map(e => `<div data-sv="${e.nr}"><div class="kopf"><b>${esc(e.titel)}</b><span class="marke">${ST[e.status] || esc(e.status)}</span></div>` +
+          (e.erklaerung ? `<div class="small">${esc(e.erklaerung)}</div>` : "") +
+          (e.gruende && e.gruende.length && e.status === "wartet_auf_jim" ? `<div class="small" style="color:var(--err)">${esc(e.gruende.join("; "))}</div>` : "") +
+          (e.grund && e.status !== "eingebaut" ? `<div class="small muted">${esc(e.grund)}</div>` : "") +
+          `<div class="small muted">Nr. ${e.nr} · ${esc(e.datum || "")}</div>` +
+          (e.status === "eingebaut" ? `<div style="margin-top:6px"><button class="small" data-svr="${e.nr}">↩ Rückgängig</button></div>` : "") +
+          (e.status === "wartet_auf_jim" ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="primary small" data-sve="${e.nr}">Einbauen</button><button class="small" data-svn="${e.nr}">Nein</button></div>` : "") +
+          `<div class="small msg5"></div></div>`).join("") || '<div class="muted small">Noch nichts – die erste Selbst-Verbesserung kommt heute Nacht.</div>') + '</div>';
+      const tun = async (b, aktion, frage) => {
+        if (frage && !confirm(frage)) return;
+        const box = b.closest("[data-sv]"); box.querySelectorAll("button").forEach(x => x.disabled = true);
+        const x = await hx(aktion, {nr: +box.dataset.sv});
+        box.querySelector(".msg5").textContent = x.error ? "⚠ " + x.error : "✓ " + (x.hinweis || "erledigt");
+        if (x.error) box.querySelectorAll("button").forEach(y => y.disabled = false);
+      };
+      m.querySelectorAll("[data-svr]").forEach(b => b.onclick = () => tun(b, "selbst_rueckgaengig", "Diese Verbesserung rückgängig machen? Der alte Stand kommt nach dem nächsten Neustart zurück."));
+      m.querySelectorAll("[data-sve]").forEach(b => b.onclick = () => tun(b, "selbst_erlauben", "Einbauen? Es berührt deinen Schutz – vorher wird gesichert, und klappt der Probestart nicht, kommt automatisch der alte Stand zurück."));
+      m.querySelectorAll("[data-svn]").forEach(b => b.onclick = () => tun(b, "selbst_ablehnen"));
     } else if (t === "termine") {
       const r = await hx("termine", {tage: 7});
       m.innerHTML = '<div class="liste">' + ((r.termine || []).map(x => `<div><b>${esc(x.titel || x.betreff || x.subject || "Termin")}</b><div class="small muted">${esc(x.start || x.beginn || "")}${x.ort ? " · " + esc(x.ort) : ""}</div></div>`).join("") || `<div class="muted">${esc(r.info || r.error || "Keine Termine in den nächsten 7 Tagen.")}</div>`) + "</div>";

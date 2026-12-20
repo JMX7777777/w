@@ -594,6 +594,17 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 r["interessen"] = []
             return r
+        if aktion == "selbst_liste":                    # Selbst-Verbesserung: was Walter nachts geändert hat
+            return api.selbst_liste()
+        if aktion == "selbst_rueckgaengig":
+            sicherheit_log(f"Verbesserung {int(d.get('nr', 0))}: rückgängig (vom Handy)")
+            return api.selbst_rueckgaengig(int(d.get("nr", 0)))
+        if aktion in ("selbst_erlauben", "selbst_ablehnen"):
+            if aktion == "selbst_erlauben" and not self._erhoeht():
+                return {"error": "Diese Verbesserung berührt deinen Schutz – bitte mit Fingerabdruck bestätigen.",
+                        "bestaetigen": True}
+            sicherheit_log(f"Verbesserung {int(d.get('nr', 0))}: {'Ja' if aktion == 'selbst_erlauben' else 'Nein'} (vom Handy)")
+            return (api.selbst_erlauben if aktion == "selbst_erlauben" else api.selbst_ablehnen)(int(d.get("nr", 0)))
         if aktion == "auftrag_abbrechen":
             api.auftrag_abbrechen(str(d.get("id", ""))[:20])
             return {"ok": True}

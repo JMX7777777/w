@@ -50,6 +50,9 @@ import fehlerbuch
 import video_studio
 import wachstum
 import wartung
+import gesundheit
+import programmierer
+import selbstverbesserung
 import handy
 import mcp_suche
 import waechter          # Datenschutz-Wächter: persönliche Daten bleiben auf dem Laptop (03.12.2026)
@@ -827,11 +830,31 @@ def chatgpt_frage(messages):
 
 
 wartung.init(frage=gehirn_frage, stark=dirigent.STARK, fehler_datei=FEHLER_FILE, chatgpt_frage=chatgpt_frage,
-             fehler_melden=fehler_melden)
+             fehler_melden=fehler_melden,
+             selbst_aktiv=lambda: bool(claude_code.finden()))     # dann macht die Selbst-Verbesserung die Reparaturen
+
+
+def _claude_pruefer(messages):
+    """Claude Code als Ratgeber (ohne Werkzeuge, Jims Abo)."""
+    msg, used = claude_code.nachricht(claude_code.PREFIX + "sonnet", messages, timeout=600)
+    return (msg.get("content") or ""), used
+
+
+_claude_pruefer.wer = "Claude Code"
+programmierer.init(claude_pruefer=_claude_pruefer, chatgpt_frage=chatgpt_frage, gratis_frage=gehirn_frage,
+                   chatgpt_bereit=lambda: chatgpt_plan.bereit(load_config()), stark=dirigent.STARK)
+selbstverbesserung.init(
+    programm=pfade.PROGRAMM, daten=pfade.DATEN, bauen=programmierer.bauen, gesundheit=gesundheit.pruefen,
+    probestart=wartung._probestart, melden=lambda d: None,          # gemeldet wird morgens über den Herzschlag
+    ratgeber=programmierer.ratgeber_liste, massstab=lambda: massstab_text(load_config()),
+    fehler_gruppen=wartung._fehler_gruppen, wuensche_datei=pfade.GEDAECHTNIS / "werkstatt-wuensche.md",
+    fehler_datei=FEHLER_FILE,
+    werkstatt=lambda: Path(load_config()["werkstatt_kopie"]) if load_config().get("werkstatt_kopie") else None)
 wachstum.init(massstab=lambda: massstab_text(load_config()) + ("\n\n" + selbst.lehren_text() if selbst.lehren() else ""),
               nutzer=lambda: (load_config().get("charakter") or {}).get("nutzer") or "der Nutzer",
               frage=gehirn_frage, modelle=_gratis_ids, mem=MEM, wartung=wartung, schnell=dirigent.SCHNELL,
               stark=dirigent.STARK, dirigent_modelle=_pruef_kandidaten, fehler_melden=fehler_melden,
+              selbstverbesserung=selbstverbesserung,
               lehren_ohne_frage=lambda: bool(load_config().get("lehren_ohne_frage")),
               # Programmier-Prüfung (erfinder.py): alle kostenlosen Gehirne + der ChatGPT-Plan, wenn verbunden
               programmier_kandidaten=lambda: [m for m in _gratis_ids() if "stealth" not in m] +
@@ -1884,6 +1907,8 @@ class Api:
         finally:
             satzstrom.beenden()
             lebenszeichen.chat_ende()
+        if isinstance(r, dict) and not (r.get("text") or "").strip() and not r.get("error"):
+            fehler_melden("Leere Antwort", text=str(payload.get("text") or "")[:200])   # Selbst-Beobachtung
         if kennung and isinstance(r, dict) and r.get("text"):
             gesagt = satzstrom.alle(kennung)
             if gesagt:
@@ -2191,6 +2216,21 @@ class Api:
 
     def reparatur_ablehnen(self, vid):
         return wartung.ablehnen(vid)
+
+    # ---------- Selbst-Verbesserung (selbstverbesserung.py) ----------
+    def selbst_liste(self):
+        return {"eintraege": selbstverbesserung.liste(14)}
+
+    def selbst_rueckgaengig(self, nr):
+        protokoll("watson__selbstverbesserung", {"nr": nr}, "rückgängig")
+        return selbstverbesserung.rueckgaengig(nr)
+
+    def selbst_erlauben(self, nr):
+        protokoll("watson__selbstverbesserung", {"nr": nr}, "erlaubt")
+        return selbstverbesserung.erlauben(nr)
+
+    def selbst_ablehnen(self, nr):
+        return selbstverbesserung.ablehnen(nr)
 
     # ---------- Watson auf dem Handy ----------
     def handy_status(self):
@@ -3607,6 +3647,11 @@ if __name__ == "__main__":
     _dark = load_config().get("theme") == "dunkel"
     waechter_einrichten(load_config())       # Datenschutz-Wächter: Listen + Namen
     API = Api()
+    try:
+        if selbstverbesserung.aufraeumen_nach_start():     # beim Einbau beendet worden? -> alter Stand zurück
+            fehler_melden("Selbst-Verbesserung", text="Beim letzten Einbau wurde Walter beendet – alter Stand wiederhergestellt.")
+    except Exception as e:
+        fehler_melden("Selbst-Verbesserung/Start", e)
     auftraege.init(ausfuehren=API._hintergrund_ausfuehren, fertig=API._hintergrund_fertig)
     threading.Timer(40, auftraege.arbeiter_starten).start()     # unfertige Hintergrund-Aufträge weitermachen
     herzschlag.init(load_config=load_config, fehler_melden=fehler_melden, kalender=API._herz_kalender,

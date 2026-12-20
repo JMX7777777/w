@@ -51,7 +51,7 @@ ARTEN = {
                    "browser_navigate", "wachstum_bericht", "screenshot", "powershell", "uhrzeit", "time")),
     "schalten": (r"eingeschaltet|ausgeschaltet|angeschaltet|abgeschaltet|umgeschaltet|gedimmt|turned (on|off)|switched",
                  ("schalt", "licht", "light", "switch", "turn_", "home", "hass", "geraet", "gerät")),
-    "programm_geaendert": (None, ()),     # siehe SELBST unten – kann Watson nie selbst
+    "programm_geaendert": (None, ()),     # siehe SELBST unten – Beleg: Selbst-Verbesserung (selbstverbesserung.py)
     "auftrag": (None, ("auftrag_hintergrund",)),   # siehe ANKUENDIGUNG unten
 }
 
@@ -138,14 +138,23 @@ def _protokoll_belegt(art, stunden=48):
     return False
 
 
+def _selbst_verbessert(stunden=48):
+    """Hat Walter in den letzten Stunden wirklich etwas an sich eingebaut (selbstverbesserung.py)?"""
+    try:
+        import selbstverbesserung
+        return selbstverbesserung.kuerzlich_eingebaut(stunden)
+    except Exception:
+        return False
+
+
 def pruefen(text, taten):
     """taten: [{"name": werkzeug, "ok": True/False}] aus diesem Auftrag.
     -> {"falsch": [{satz, art, grund}], "geprueft": Anzahl Behauptungen}"""
     falsch, liste = [], behauptungen(text)
     for satz, art in liste:
         if art == "programm_geaendert":
-            if not any(t["ok"] and "werkstatt_wunsch" in t["name"] for t in taten):
-                falsch.append({"satz": satz, "art": art, "grund": "kann Watson nicht selbst"})
+            if not any(t["ok"] and "werkstatt_wunsch" in t["name"] for t in taten) and not _selbst_verbessert():
+                falsch.append({"satz": satz, "art": art, "grund": "nichts eingebaut (Selbst-Verbesserung)"})
             continue
         passend = [t for t in taten if _passt(art, t["name"])]
         if any(t["ok"] for t in passend):
@@ -173,8 +182,8 @@ def nachhaken(befund, taten):
     return ("TAT-PRÜFUNG: Diese Aussagen in deiner Antwort stimmen laut deinem Protokoll NICHT:\n" + punkte +
             "\n\n" + _taten_text(taten) +
             "\n\nMach es jetzt wirklich mit dem passenden Werkzeug – oder schreib deine Antwort neu und sag ehrlich, "
-            "was du getan hast und was nicht. Behaupte nichts, was nicht im Protokoll steht. Dein eigenes Programm "
-            "kannst du nicht selbst ändern: dafür watson__werkstatt_wunsch. Schreib nur die neue Antwort an den "
+            "was du getan hast und was nicht. Behaupte nichts, was nicht im Protokoll steht. Im Gespräch "
+            "änderst du dein Programm nicht: dafür watson__werkstatt_wunsch (du nimmst es dir nachts vor). Schreib nur die neue Antwort an den "
             "Nutzer, ohne diese Prüfung zu erwähnen.")
 
 
