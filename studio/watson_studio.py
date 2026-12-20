@@ -826,7 +826,8 @@ def chatgpt_frage(messages):
     return (text, used) if text else None
 
 
-wartung.init(frage=gehirn_frage, stark=dirigent.STARK, fehler_datei=FEHLER_FILE, chatgpt_frage=chatgpt_frage)
+wartung.init(frage=gehirn_frage, stark=dirigent.STARK, fehler_datei=FEHLER_FILE, chatgpt_frage=chatgpt_frage,
+             fehler_melden=fehler_melden)
 wachstum.init(massstab=lambda: massstab_text(load_config()) + ("\n\n" + selbst.lehren_text() if selbst.lehren() else ""),
               nutzer=lambda: (load_config().get("charakter") or {}).get("nutzer") or "der Nutzer",
               frage=gehirn_frage, modelle=_gratis_ids, mem=MEM, wartung=wartung, schnell=dirigent.SCHNELL,
