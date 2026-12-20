@@ -41,6 +41,7 @@ import widerspruch
 import werkzeug_auswahl
 import suche
 import youtube
+import lokales_gehirn
 import chatgpt_plan
 import satzstrom
 import nacht_neuigkeit
@@ -365,7 +366,8 @@ def ask_brain(model, messages, api_key):
 def is_free_model(model):
     # ChatGPT-Plan: kostet nichts extra (läuft über das ChatGPT-Abo des Besitzers)
     return str(model).endswith(":free") or model in ("openrouter/free", HERMES_ID, "watson/dirigent") or \
-        chatgpt_plan.ist_chatgpt(model) or claude_code.ist_claude(model)     # Claude Code: über das eigene Claude-Abo
+        chatgpt_plan.ist_chatgpt(model) or claude_code.ist_claude(model) or \
+        lokales_gehirn.ist_lokal(model)          # eigenes Gehirn auf dem Laptop: kostenlos, offline
 
 
 _ZEITEN = threading.local()                       # Zeitmessung pro Antwort (wo geht die Zeit hin?)
@@ -394,6 +396,11 @@ def brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort
     Seit 16.12.2026 je nach Ziel (Wunsch JMX): fremde Gehirne immer geschützt. Dein eigenes Claude Code / dein
     ChatGPT-Plan: der Schild-Schalter entscheidet über das Gespräch – Dokumente und gelesene Daten (Werkzeug-
     Ergebnisse) bleiben immer geschützt. Ist das Claude-Kontingent zu 95 % verbraucht, ist der Wächter wieder ganz an."""
+    if lokales_gehirn.ist_lokal(model):          # nichts verlässt den Laptop -> kein Wächter nötig
+        t0 = time.time()
+        msg, used = lokales_gehirn.nachricht(model, messages, tools, max(timeout, 300))
+        zeit_merken(f"Eigenes Gehirn {str(used).split('/')[-1]}", time.time() - t0)
+        return msg, used
     eigenes = chatgpt_plan.ist_chatgpt(model) or claude_code.ist_claude(model)
     nur_daten = (eigenes and not waechter.aktiv(load_config())
                  and not (claude_code.ist_claude(model) and claude_code.fast_leer()))
@@ -418,6 +425,8 @@ def _brain_message_roh(model, messages, api_key, tools=None, timeout=180, erstes
     """Schickt das Gespräch ans Gehirn und gibt seine ganze Antwort zurück (Text oder Werkzeug-Wünsche).
     erstes_wort = Sekunden: Antwort Stück für Stück holen; kommt in dieser Zeit kein erstes Lebenszeichen
     (Text, Denk-Text oder Werkzeug-Wunsch), gilt das Gehirn als hängend -> Timeout (22.11.2026)."""
+    if lokales_gehirn.ist_lokal(model):          # eigenes Gehirn auf dem Laptop (Ollama)
+        return lokales_gehirn.nachricht(model, messages, tools, max(timeout, 300))
     if chatgpt_plan.ist_chatgpt(model):          # ChatGPT-Plan des Besitzers (Responses API, eigener Anschluss)
         return chatgpt_plan.nachricht(model, messages, tools, timeout)
     if claude_code.ist_claude(model):            # Claude Code des Besitzers (`claude -p`, eigenes Claude-Abo)
@@ -776,11 +785,15 @@ if stimme:
 
 def gehirn_frage(messages, modelle):
     """Für Abendrunde, Prüfung und Wartung: die Gehirne der Reihe nach fragen (überlastete hinten anstellen)."""
-    api_key = load_config().get("api_key")
-    if not api_key:
-        raise RuntimeError("Kein Schlüssel eingetragen.")
+    cfg = load_config()
+    api_key = cfg.get("api_key")
     reihe = sorted([m for m in (modelle or []) if m and m not in (HERMES_ID, RANK_ID, "watson/dirigent")] or
                    ["openrouter/free"], key=lambda m: PAUSE.get(m, 0) > time.time())
+    if not api_key:                               # ohne Schlüssel: nur noch das eigene Gehirn (falls da)
+        reihe = [m for m in reihe if lokales_gehirn.ist_lokal(m)]
+    reihe = lokales_gehirn.mit_notfall(reihe, cfg)
+    if not reihe:
+        raise RuntimeError("Kein Schlüssel eingetragen.")
     letzter = None
     for m in reihe:
         try:
@@ -1342,7 +1355,7 @@ class Api:
         if model == RANK_ID:
             # Rangliste: der Reihe nach fragen; fällt eins aus (überlastet, kein Guthaben …), kommt das nächste
             errors = []
-            for m in rank_list(load_config()):
+            for m in lokales_gehirn.mit_notfall(rank_list(load_config()), load_config()):
                 for attempt in range(2 if m.endswith(":free") or m == "openrouter/free" else 1):
                     try:
                         text, used = ask_brain(m, messages, api_key)
@@ -1607,6 +1620,7 @@ class Api:
                         candidates.append(x)
         # Gehirne, die gerade überlastet waren, ans Ende stellen (nicht weglassen – vielleicht sind sie wieder frei)
         candidates.sort(key=lambda m: PAUSE.get(m, 0) > time.time())
+        candidates = lokales_gehirn.mit_notfall(candidates, cfg_now)   # ganz hinten: das eigene Gehirn (Notfall)
         model = candidates.pop(0)
         msgs, log, retries, nudged = list(messages), [], 0, False
         taten = []          # was in diesem Auftrag wirklich gelaufen ist (für die Tat-Prüfung)
@@ -1630,7 +1644,7 @@ class Api:
                                           else ERSTES_WORT, satz_cb=satz_cb)
             except Exception as e:
                 err = str(e)
-                if err.startswith(("ChatGPT-Plan:", "Claude Code:")) and candidates:
+                if err.startswith(("ChatGPT-Plan:", "Claude Code:", "Eigenes Gehirn:")) and candidates:
                     log.append(("🟠 " if err.startswith("Claude") else "💬 ") + err[:140] + " – ein anderes Gehirn springt ein")
                     model, retries = candidates.pop(0), 0
                     continue
