@@ -1137,13 +1137,27 @@ async function menuZeige(t) {
       m.innerHTML = `<b>Darstellung</b><div class="bar" id="mDesign">${[["handy", "Wie Handy"], ["hell", "Hell"], ["dunkel", "Dunkel"]].map(([v, n]) => `<button data-d="${v}" class="${design === v ? "an" : ""}">${n}</button>`).join("")}</div>
         <b>Stimme</b><select id="mStimme">${STIMMEN.map(([v, n]) => `<option value="${v}" ${c.piper_voice === v ? "selected" : ""}>${n}</option>`).join("")}</select>
         <label class="zeile"><input type="checkbox" id="mVorlesen" style="width:auto" ${c.voice ? "checked" : ""}> Antworten am Laptop laut vorlesen</label>
-        <b>Gehirn</b><select id="mGehirn"><option>${esc(c.model || "")}</option></select><div class="small muted" id="mInfo" style="margin-top:8px"></div>`;
+        <b>Gehirn</b><select id="mGehirn"><option>${esc(c.model || "")}</option></select><div class="small muted" id="mInfo" style="margin-top:8px"></div>
+        <b>Eigenes Gehirn (auf dem Laptop, ohne Internet)</b><div class="small muted" id="mLokal">Lade …</div>
+        <label class="zeile"><input type="checkbox" id="lokal_zuerst" style="width:auto"> Einfache Fragen zuerst selbst beantworten</label>
+        <button class="small" id="mLokalMessen">Jetzt neu messen</button>`;
       m.querySelectorAll("#mDesign button").forEach(b => b.onclick = () => {
         const d = b.dataset.d;
         if (d === "handy") delete document.documentElement.dataset.design; else document.documentElement.dataset.design = d;
         try { d === "handy" ? localStorage.removeItem("watsonDesign") : localStorage.setItem("watsonDesign", d); } catch (e) {}
         m.querySelectorAll("#mDesign button").forEach(x => x.classList.toggle("an", x === b));
       });
+      const lokalZeigen = async () => {
+        const s = await hx("lokal_status"), e = s.ergebnis;
+        $("#lokal_zuerst").checked = !!s.zuerst;
+        if (!s.bereit) { $("#mLokal").textContent = "Nicht bereit – Ollama läuft gerade nicht."; return; }
+        const k = (e && e.kategorien) || {}, p = x => x ? Math.round(x.quote * 100) + " %" : "–";
+        $("#mLokal").innerHTML = (s.misst ? "⏳ Misst gerade …<br>" : "") + (e ? `${esc(e.modell)}: ${e.bestanden} von ${e.aufgaben} Aufgaben richtig (gemessen ${esc(e.zeit)})<br>Gespräch ${p(k.gespraech)} · Werkzeuge ${p(k.werkzeuge)} · Format ${p(k.format)} · ca. ${k.gespraech ? k.gespraech.sekunden : "–"} s pro Antwort<br>` : "Noch nicht gemessen.<br>") +
+          (s.geladen ? "🟢 geladen und bereit" : "⚪ schläft gerade (wird beim nächsten Mal geladen)");
+      };
+      lokalZeigen();
+      $("#lokal_zuerst").onchange = async e => { await hx("lokal_zuerst", {an: e.target.checked}); $("#mInfo").textContent = "✓ gespeichert"; };
+      $("#mLokalMessen").onclick = async () => { const r = await hx("lokal_messen"); $("#mInfo").textContent = r.error || r.hinweis || "✓"; setTimeout(lokalZeigen, 1500); };
       $("#mStimme").onchange = async e => { await hx("einstellungen_setzen", {piper_voice: e.target.value, tts_engine: "piper"}); $("#mInfo").textContent = "✓ Stimme gespeichert"; };
       $("#mVorlesen").onchange = async e => { await hx("einstellungen_setzen", {voice: e.target.checked}); $("#mInfo").textContent = "✓ gespeichert"; };
       hx("gehirne").then(g => {

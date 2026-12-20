@@ -783,6 +783,9 @@ if stimme:
     stimme.FEHLER_MELDEN = fehler_melden     # „Hey Watson“-Fehler sammeln statt still abzubrechen
 
 
+EIGENES_GEHIRN = pfade.DATEN / "eigenes_gehirn.json"     # wie gut das eigene Gehirn die Prüf-Aufgaben schafft
+
+
 def gehirn_frage(messages, modelle):
     """Für Abendrunde, Prüfung und Wartung: die Gehirne der Reihe nach fragen (überlastete hinten anstellen)."""
     cfg = load_config()
@@ -871,6 +874,8 @@ wachstum.init(massstab=lambda: massstab_text(load_config()) + ("\n\n" + selbst.l
               frage=gehirn_frage, modelle=_gratis_ids, mem=MEM, wartung=wartung, schnell=dirigent.SCHNELL,
               stark=dirigent.STARK, dirigent_modelle=_pruef_kandidaten, fehler_melden=fehler_melden,
               selbstverbesserung=selbstverbesserung,
+              eigenes_gehirn=lambda: lokales_gehirn.eichen(EIGENES_GEHIRN, load_config())
+              if lokales_gehirn.bereit(load_config()) else None,
               lehren_ohne_frage=lambda: bool(load_config().get("lehren_ohne_frage")),
               # Programmier-Prüfung (erfinder.py): alle kostenlosen Gehirne + der ChatGPT-Plan, wenn verbunden
               programmier_kandidaten=lambda: [m for m in _gratis_ids() if "stealth" not in m] +
@@ -1553,6 +1558,53 @@ class Api:
     def _gestoppt(self, seit):
         return getattr(self, "_stop", False) or STOPP_ZEIT[0] > seit
 
+    _lokal_misst = False
+
+    def lokal_status(self):
+        """Fürs Handy: eigenes Gehirn – bereit, geladen, zuerst an/aus, letzte Messung."""
+        cfg = load_config()
+        return {"bereit": lokales_gehirn.bereit(cfg), "geladen": lokales_gehirn.geladen(cfg),
+                "zuerst": cfg.get("lokal_zuerst", True) is not False, "misst": Api._lokal_misst,
+                "modell": cfg.get("lokales_modell") or lokales_gehirn.STANDARD,
+                "ergebnis": lokales_gehirn.ergebnis(EIGENES_GEHIRN)}
+
+    def lokal_messen(self):
+        cfg = load_config()
+        if not lokales_gehirn.bereit(cfg):
+            return {"error": "Das eigene Gehirn ist gerade nicht bereit (läuft Ollama?)."}
+        if Api._lokal_misst:
+            return {"ok": True, "hinweis": "Messung läuft schon."}
+
+        def lauf():
+            Api._lokal_misst = True
+            try:
+                lokales_gehirn.eichen(EIGENES_GEHIRN, load_config())
+            finally:
+                Api._lokal_misst = False
+        threading.Thread(target=lauf, daemon=True).start()
+        return {"ok": True, "hinweis": "Messung läuft (etwa 2–3 Minuten)."}
+
+    def _lokal_zuerst(self, messages, cfg):
+        """Eigenes Gehirn mit schlankem Auftrag (Grund-Anweisung + letzte Gesprächszeilen, keine Werkzeuge).
+        -> (text, used, log) oder None (dann fragt Walter wie immer die anderen Gehirne)."""
+        verlauf = [m for m in messages[1:] if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)
+                   and m.get("content")][-7:]
+        schlank = [{"role": "system", "content": build_system(cfg) + "\n\nDu hast für diese Antwort keine Werkzeuge. "
+                    "Wenn die Frage Internet, Dateien oder Werkzeuge braucht, antworte nur mit: WEITERGEBEN"}] + verlauf
+        lebenszeichen.chat_schritt("Eigenes Gehirn denkt nach")
+        try:
+            t0 = time.time()
+            msg, used = lokales_gehirn.nachricht(lokales_gehirn.modell_id(cfg.get("lokales_modell") or
+                                                                          lokales_gehirn.STANDARD), schlank, None, 45)
+            zeit_merken(f"Eigenes Gehirn {str(used).split('/')[-1]}", time.time() - t0)
+        except Exception:
+            return None
+        text = (msg.get("content") or "").strip()
+        if not text or "WEITERGEBEN" in text.upper() or tatpruefung.pruefen(text, [])["falsch"]:
+            return None
+        lokales_gehirn.aufwaermen(cfg)          # Gehirn weiter bereithalten
+        return text, used, ["🏠 Mein eigenes Gehirn hat geantwortet"]
+
     def _ask_tools(self, model, messages, api_key, use_tools=True, screen=True, nur_werkzeuge=None):
         """Gespräch mit Werkzeugen: Das Gehirn darf Werkzeuge benutzen, bis es fertig antworten kann.
         nur_werkzeuge: Menge erlaubter Werkzeug-Namen (z. B. LESE_WERKZEUGE fürs Hintergrund-Team);
@@ -1563,6 +1615,15 @@ class Api:
         if model == HERMES_ID:          # Hermes gibt es nicht mehr (19.11.2026)
             model = RANK_ID
         cfg_now = load_config()
+        # Stufe 2 (20.12.2026): Einfaches zuerst mit dem eigenen Gehirn – nur wenn es die Prüfung gut bestanden hat und
+        # schon geladen ist; nicht im Gespräch (Sprechen) und nicht im Hintergrund-Team. Klappt es nicht -> wie immer.
+        letzte = messages[-1].get("content") if messages and messages[-1].get("role") == "user" else None
+        if (isinstance(letzte, str) and use_tools and screen and not nur_werkzeuge and not satzstrom.laeuft()
+                and lokales_gehirn.einfach(letzte)
+                and lokales_gehirn.zuerst_erlaubt(cfg_now, lokales_gehirn.ergebnis(EIGENES_GEHIRN))):
+            antwort = self._lokal_zuerst(messages, cfg_now)
+            if antwort:
+                return antwort
         hands = haende.TOOLS if (screen and cfg_now.get("use_hands", True)) else []
         flows = [n8n_hub.TOOL, FLOW_SAVE_TOOL] if (cfg_now.get("use_n8n", True) and n8n_hub.installed()) else []
         plan = [PLAN_TOOL] if (hands and vertrauen.stufe(cfg_now) == 2) else []
@@ -3665,6 +3726,11 @@ if __name__ == "__main__":
     waechter_einrichten(load_config())       # Datenschutz-Wächter: Listen + Namen
     API = Api()
     try:
+        if lokales_gehirn.bereit(load_config()) and load_config().get("lokal_zuerst", True) is not False:
+            lokales_gehirn.aufwaermen(load_config())          # eigenes Gehirn schon mal laden (Einfaches zuerst selbst)
+            if not lokales_gehirn.ergebnis(EIGENES_GEHIRN):   # noch nie gemessen -> einmal im Hintergrund messen
+                threading.Thread(target=lambda: lokales_gehirn.eichen(EIGENES_GEHIRN, load_config()),
+                                 daemon=True).start()
         if selbstverbesserung.aufraeumen_nach_start():     # beim Einbau beendet worden? -> alter Stand zurück
             fehler_melden("Selbst-Verbesserung", text="Beim letzten Einbau wurde Walter beendet – alter Stand wiederhergestellt.")
     except Exception as e:

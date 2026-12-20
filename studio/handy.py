@@ -555,6 +555,13 @@ class Handler(BaseHTTPRequestHandler):
                 teil["voice"] = bool(teil["voice"])
             api.save_config(teil)
             return {"ok": True}
+        if aktion == "lokal_status":                    # eigenes Gehirn: wie gut gemessen, geladen, zuerst an/aus
+            return api.lokal_status()
+        if aktion == "lokal_zuerst":
+            api.save_config({"lokal_zuerst": bool(d.get("an"))})
+            return {"ok": True}
+        if aktion == "lokal_messen":
+            return api.lokal_messen()
         if aktion == "gehirne":
             m = api.get_models()
             if isinstance(m, dict):

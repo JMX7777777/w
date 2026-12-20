@@ -81,3 +81,77 @@ def test_walter_kennt_das_eigene_gehirn():
     assert "lokales_gehirn.mit_notfall" in inspect.getsource(ws.Api._ask_tools)
     assert "lokales_gehirn.mit_notfall" in inspect.getsource(ws.gehirn_frage)
     assert "lokales_gehirn.mit_notfall" in inspect.getsource(ws.Api._ask)
+
+
+# ---------- Stufe 2: selbst messen, Einfaches zuerst selbst ----------
+def test_einfach_erkennt_kurze_fragen_ohne_werkzeug():
+    assert lg.einfach("Wie geht es dir?")
+    assert lg.einfach("Was ist 17 mal 23?")
+    assert lg.einfach("Erklär mir kurz, was ein Regenbogen ist.")
+    for t in ["Such im Internet nach Ferienwohnungen", "Wie wird das Wetter morgen?", "https://youtu.be/x fass zusammen",
+              "Öffne meine Datei Rechnung.pdf", "Schreib eine Mail an Anna", "Was sind die neuesten Nachrichten?",
+              "x" * 400, "Starte eine Deep Research über Solaranlagen", "Erinnere mich morgen an den Arzt"]:
+        assert not lg.einfach(t), t
+
+
+def _richtig(model, messages, tools=None, timeout=300):
+    frage = messages[-1]["content"]
+    for a in lg.AUFGABEN:
+        if a["frage"] == frage:
+            return a["muster"], model
+    raise AssertionError(frage)
+
+
+def test_eichen_alles_richtig(tmp_path, monkeypatch):
+    monkeypatch.setattr(lg, "nachricht", _richtig)
+    r = lg.eichen(tmp_path / "eigenes_gehirn.json", {"lokales_modell": "qwen3.5:9b"})
+    assert r["kategorien"]["gespraech"]["quote"] == 1.0 and r["bestanden"] == len(lg.AUFGABEN)
+    assert lg.ergebnis(tmp_path / "eigenes_gehirn.json")["modell"] == "qwen3.5:9b"
+
+
+def test_eichen_falsches_werkzeug_senkt_quote(tmp_path, monkeypatch):
+    def falsch(model, messages, tools=None, timeout=300):
+        if tools:
+            return {"role": "assistant", "content": "Keine Ahnung."}, model
+        return _richtig(model, messages, tools, timeout)
+    monkeypatch.setattr(lg, "nachricht", falsch)
+    r = lg.eichen(tmp_path / "e.json", {})
+    assert r["kategorien"]["werkzeuge"]["quote"] < 1.0 and r["kategorien"]["gespraech"]["quote"] == 1.0
+
+
+def test_eichen_haelt_fehler_aus(tmp_path, monkeypatch):
+    def kaputt(*a, **k):
+        raise RuntimeError("Eigenes Gehirn: antwortet nicht")
+    monkeypatch.setattr(lg, "nachricht", kaputt)
+    r = lg.eichen(tmp_path / "e.json", {})
+    assert r["bestanden"] == 0
+
+
+def test_zuerst_erlaubt(monkeypatch):
+    gut = {"kategorien": {"gespraech": {"quote": 0.9, "sekunden": 9}}}
+    monkeypatch.setattr(lg, "geladen", lambda cfg=None: True)
+    assert lg.zuerst_erlaubt({}, gut) is True
+    assert lg.zuerst_erlaubt({"lokal_zuerst": False}, gut) is False
+    assert lg.zuerst_erlaubt({}, {"kategorien": {"gespraech": {"quote": 0.6, "sekunden": 9}}}) is False
+    assert lg.zuerst_erlaubt({}, {"kategorien": {"gespraech": {"quote": 0.9, "sekunden": 60}}}) is False
+    assert lg.zuerst_erlaubt({}, None) is False
+    monkeypatch.setattr(lg, "geladen", lambda cfg=None: False)
+    assert lg.zuerst_erlaubt({}, gut) is False
+
+
+def test_walter_fragt_einfaches_zuerst_selbst():
+    import inspect
+    import watson_studio as ws
+    quelle = inspect.getsource(ws.Api._ask_tools)
+    assert "lokales_gehirn.zuerst_erlaubt" in quelle and "lokales_gehirn.einfach" in quelle
+    import wachstum
+    assert "eigenes_gehirn" in inspect.getsource(wachstum.abendrunde)
+
+
+def test_handy_zeigt_eigenes_gehirn():
+    import inspect
+    import handy
+    assert "lokal_status" in inspect.getsource(handy) and "lokal_zuerst" in inspect.getsource(handy)
+    from pathlib import Path
+    html = (Path(handy.__file__).parent / "handy.html").read_text(encoding="utf-8")
+    assert "Eigenes Gehirn" in html and "lokal_zuerst" in html

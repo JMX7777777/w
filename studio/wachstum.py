@@ -502,6 +502,7 @@ def abendrunde(grund="nachts"):
                               ("gehirne", neue_gehirne),
                               ("wartung", lambda: H["wartung"].nachtpruefung()),
                               # Selbst-Verbesserung (20.12.2026): Walter repariert/verbessert sich selbst (Werkbank)
+                              ("eigenes_gehirn", lambda: H["eigenes_gehirn"]() if H.get("eigenes_gehirn") else None),
                               ("selbstverbesserung", lambda: H["selbstverbesserung"].nachtlauf()
                                if H.get("selbstverbesserung") else None),
                               ("pruefung", lambda: pruefung(H["dirigent_modelle"]) if _pruefung_faellig() else None)):
