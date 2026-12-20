@@ -15,6 +15,9 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
+import einbau_retter            # ALLERERSTES: Selbst-Verbesserung beim Einbau abgebrochen? -> alter Stand zurück
+einbau_retter.retten_beim_start()   # (nur Standardbibliothek – läuft, bevor Watsons Programmteile geladen werden)
+
 import webview
 
 from gedaechtnis_db import Memory

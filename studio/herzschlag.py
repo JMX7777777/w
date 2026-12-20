@@ -345,14 +345,19 @@ def pruef_selbstverbesserung(d):
     """Was Walter nachts an sich verbessert hat (und was auf Jims Ja wartet) – einmal melden."""
     try:
         import selbstverbesserung
-        neu = [e for e in selbstverbesserung.liste(2) if e["status"] in ("eingebaut", "wartet_auf_jim")]
+        alle = selbstverbesserung.liste(2)
+        neu = [e for e in alle if e["status"] in ("eingebaut", "wartet_auf_jim")
+               or (e["status"] == "fehlgeschlagen" and any(a in e.get("grund", "") for a in selbstverbesserung.ABBRUCH))]
     except Exception:
         return []
     if not neu:
         return []
     ein = [e for e in neu if e["status"] == "eingebaut"]
     warten = [e for e in neu if e["status"] == "wartet_auf_jim"]
+    nicht = [e for e in neu if e["status"] == "fehlgeschlagen"]
     teile = []
+    if nicht:
+        teile.append("⚠ Heute Nacht konnte ich nicht an mir arbeiten: " + nicht[0]["grund"])
     if ein:
         teile.append("🛠 Heute Nacht habe ich mich selbst verbessert:\n" +
                      "\n".join(f"• {e['titel']}: {e.get('erklaerung') or ''}".rstrip(": ") for e in ein) +

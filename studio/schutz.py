@@ -9,9 +9,14 @@ Die Ratgeber melden das zusätzlich (SCHUTZ/AUSSEN), die Regeln hier greifen abe
 import re
 
 GESCHUETZT = {"tresor.py", "vertrauen.py", "pfade.py", "selbstverbesserung.py", "schutz.py", "werkbank.py",
-              "programmierer.py", "gesundheit.py", "tests/conftest.py"}   # Prüfung darf sich nicht selbst aufweichen
-HANDY_SCHUTZ = re.compile(r"passkey|webauthn|\bpin\b|passwort|totp|zwei.?schritt|sitzung|_angemeldet|_heikel", re.I)
-NACH_AUSSEN = re.compile(r"git push|\bgh |rmtree|unlink\(|\.unlink|os\.remove|zahlung|payment|stripe|paypal", re.I)
+              "programmierer.py", "gesundheit.py", "einbau_retter.py", "claude_code.py", "tests/conftest.py"}
+# In JEDER Datei (+ und - Zeilen): Schutz des Nutzers und Walters eigene Prüf-Verdrahtung (darf sich nicht aufweichen)
+SCHUTZ_WORTE = re.compile(r"passkey|webauthn|\bpin\b|passwort|totp|zwei.?schritt|_angemeldet|_heikel|erhoeht|"
+                          r"bestaetigen|waechter|tresor|vertrauen|selbstverbesserung|programmierer|gesundheit|"
+                          r"_probestart|schutz\.|werkbank|einbau_retter|ENTFERNEN|WATSON_DATEN", re.I)
+HANDY_SCHUTZ = re.compile(r"sitzung", re.I)          # zusätzlich nur in handy.py
+NACH_AUSSEN = re.compile(r"git push|[\"']push[\"']|\bgh |rmtree|unlink\(|\.unlink|os\.remove|requests\.(post|put)|"
+                         r"upload|hochlad|zahlung|payment|stripe|paypal", re.I)
 
 
 def _abschnitte(patch):
@@ -33,13 +38,16 @@ def einstufen(aenderungen, patch, urteile):
     gruende = []
     for a in aenderungen:
         name = a["datei"].split("/")[-1]
-        if a["datei"] in GESCHUETZT or name.startswith("waechter"):
+        if a["datei"] in GESCHUETZT or name.startswith("waechter") or name == "conftest.py":
             gruende.append(f"ändert deinen Schutz bzw. Walters Sicherheitsregeln ({a['datei']})")
         if a.get("art") == "geloescht":
             gruende.append(f"löscht eine Programm-Datei ({a['datei']})")
     teile = _abschnitte(patch)
     if any(HANDY_SCHUTZ.search(z) for z in teile.get("handy.py", [])):
         gruende.append("ändert deinen Schutz am Handy (PIN, Passwort, Fingerabdruck oder Anmeldung)")
+    for datei, zeilen in teile.items():
+        if any(SCHUTZ_WORTE.search(z) for z in zeilen):
+            gruende.append(f"berührt deinen Schutz oder Walters Prüfungen ({datei or 'Änderung'})")
     for datei, zeilen in teile.items():
         if any(z.startswith("+") and NACH_AUSSEN.search(z) for z in zeilen):
             gruende.append(f"würde etwas löschen, hochladen oder Geld betreffen ({datei or 'Änderung'})")

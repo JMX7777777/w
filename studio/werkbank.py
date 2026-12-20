@@ -8,19 +8,21 @@ zurueck()      – Sicherung zurückholen (auch neu hinzugekommene Dateien wiede
 """
 import difflib
 import json
+import os
 import shutil
 import time
 from pathlib import Path
 
 ENDUNGEN = {".py", ".html", ".js", ".json", ".md", ".txt", ".css"}
 WEG = {"__pycache__", ".pytest_cache"}
+NIE = {"installiert.txt"}             # sonst zeigen Tests in der Werkbank auf die echten Daten
 NEU_LISTE = "_neu_hinzugekommen.json"
 
 
 def _dateien(ordner):
     """Relative Pfade (mit /) aller Programm-Dateien: oberste Ebene + tests/ (rekursiv)."""
     ordner = Path(ordner)
-    out = [p.name for p in ordner.iterdir() if p.is_file() and p.suffix.lower() in ENDUNGEN]
+    out = [p.name for p in ordner.iterdir() if p.is_file() and p.suffix.lower() in ENDUNGEN and p.name not in NIE]
     t = ordner / "tests"
     if t.is_dir():
         for p in t.rglob("*"):
@@ -41,6 +43,24 @@ def anlegen(quelle, ziel_ober):
         shutil.copy2(Path(quelle) / rel, z)
     w.mkdir(parents=True, exist_ok=True)
     return w
+
+
+def unbekannte(werkbank):
+    """Dateien in der Werkbank, die nicht zum Programm gehören können (z. B. pytest.ini, neue Unterordner) –
+    sie würden die Prüfung beeinflussen, aber nie eingebaut. -> Liste relativer Pfade"""
+    werkbank = Path(werkbank)
+    bekannt = set(_dateien(werkbank))
+    return sorted(p.relative_to(werkbank).as_posix() for p in werkbank.rglob("*")
+                  if p.is_file() and not WEG.intersection(p.relative_to(werkbank).parts)
+                  and p.suffix != ".pyc" and p.relative_to(werkbank).as_posix() not in bekannt)
+
+
+def _atomar(quelle, ziel):
+    """Erst daneben schreiben, dann in einem Schritt ersetzen – nie eine halb geschriebene Datei."""
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ziel.with_name(ziel.name + ".einbau-neu")
+    shutil.copy2(quelle, tmp)
+    os.replace(tmp, ziel)
 
 
 def _lesen(p):
@@ -92,8 +112,7 @@ def uebertragen(werkbank, ziel, dateien, sicherung):
     (sicherung / NEU_LISTE).write_text(json.dumps(neu), encoding="utf-8")
     for rel in dateien:
         if (werkbank / rel).exists():
-            (ziel / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(werkbank / rel, ziel / rel)
+            _atomar(werkbank / rel, ziel / rel)
         elif (ziel / rel).exists():
             (ziel / rel).unlink()
 
@@ -106,8 +125,7 @@ def zurueck(sicherung, ziel, dateien):
         neu = set()
     for rel in dateien:
         if (sicherung / rel).exists():
-            (ziel / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(sicherung / rel, ziel / rel)
+            _atomar(sicherung / rel, ziel / rel)
         elif rel in neu and (ziel / rel).exists():
             (ziel / rel).unlink()
 

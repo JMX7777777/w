@@ -14,6 +14,7 @@ Jede Nacht (nach der Selbst-Wartung, siehe wachstum.abendrunde) höchstens 2 Rep
      Eine Marke (einbau-laeuft.json) sorgt dafür, dass ein Abbruch mittendrin beim nächsten Start repariert wird.
 Walter pusht nie und veröffentlicht nichts. Neue Stände wirken nach dem nächsten Neustart.
 """
+import hashlib
 import json
 import re
 import threading
@@ -27,6 +28,7 @@ import werkbank
 
 H = {}
 _lock = threading.Lock()
+_einbau_sperre = threading.Lock()      # nie zwei Einbauten/Rückgängig gleichzeitig (Nachtlauf, Handy, Doppeltipp)
 MAX_DATEIEN, MAX_ZEILEN, MAX_VERSUCHE = 6, 400, 3
 ABBRUCH = ("Grenze", "nicht angemeldet", "Claude Code fehlt", "konnte nicht starten")
 BEOBACHTUNG_ORTE = ("Gesundheits-Check", "Hängender Auftrag", "Leere Antwort")
@@ -101,7 +103,7 @@ def _beobachtungen(tage=3):
         for z in Path(H["fehler_datei"]).read_text(encoding="utf-8").splitlines():
             e = json.loads(z)
             if e.get("zeit", "")[:10] >= grenze and e.get("ort") in BEOBACHTUNG_ORTE:
-                out[(e["ort"], e.get("fehler", "")[:120])] = e
+                out[e["ort"]] = e          # ein Eintrag pro Ort (sonst umgehen wechselnde Texte die Versuchsgrenze)
     except (OSError, ValueError, KeyError):
         pass
     return list(out.values())
@@ -134,7 +136,7 @@ def _aufgaben(d):
                          "auftrag": f"Dieser Fehler ist {g.get('anzahl', 1)}× aufgetreten:\n{g['fehler']}\n\n"
                                     f"Datei {Path(g['datei']).name}, Zeile {g.get('zeile')}.\nAblauf:\n{g.get('ablauf', '')[-2500:]}"})
     for b in _beobachtungen():
-        aufgaben.append({"art": "reparatur", "schluessel": f"{b['ort']}:{b.get('fehler', '')[:60]}",
+        aufgaben.append({"art": "reparatur", "schluessel": f"beobachtung:{b['ort']}",
                          "titel": f"{b['ort']}: {b.get('fehler', '')[:80]}",
                          "auftrag": f"Watson hat selbst bemerkt ({b['ort']}):\n{b.get('fehler', '')}\n\n"
                                     "Finde die Ursache im Programm und behebe sie."})
@@ -153,6 +155,15 @@ def _aufgaben(d):
                                         "(Absturz, falsches Ergebnis, Datenverlust, Wettlauf zwischen Threads). Wenn du "
                                         "keinen echten Fehler mit konkretem Ablauf findest: ändere NICHTS. Stil zählt nicht."})
     return aufgaben
+
+
+def _hashes(ordner, dateien):
+    """Fingerabdruck je Datei (None = gibt es nicht) – erkennt, ob sich das Programm inzwischen geändert hat."""
+    out = {}
+    for rel in dateien:
+        p = Path(ordner) / rel
+        out[rel] = hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None
+    return out
 
 
 # ---------- Ablauf ----------
@@ -185,13 +196,21 @@ def _bearbeiten(aufgabe):
         auftrag = aufgabe["auftrag"] + "\n\nMASSSTAB (Richtschnur):\n" + H["massstab"]()
         r = H["bauen"](w, auftrag, aufgabe["art"])
         if not r["ok"]:
+            if any(a in r["grund"] for a in ABBRUCH):           # nicht der Fehler der Aufgabe -> kein Versuch verbraucht
+                with _lock:
+                    d = _laden()
+                    d["versuche"][aufgabe["schluessel"]] = max(0, d["versuche"].get(aufgabe["schluessel"], 1) - 1)
+                    _speichern(d)
             return _setzen(nr, status="fehlgeschlagen", grund=r["grund"])
+        fremd = werkbank.unbekannte(w)
+        if fremd:
+            return _setzen(nr, status="abgelehnt", grund="Unbekannte Dateien in der Werkbank: " + ", ".join(fremd[:5]))
         aend = werkbank.aenderungen(programm, w)
         erkl = programmierer.erklaerung(r["text"])
         if not aend:
             return _setzen(nr, status="nichts_geaendert", erklaerung=erkl)
         dateien = [a["datei"] for a in aend]
-        _setzen(nr, dateien=dateien, erklaerung=erkl)
+        _setzen(nr, dateien=dateien, erklaerung=erkl, basis=_hashes(programm, dateien))
         if len(aend) > MAX_DATEIEN or sum(a["zeilen"] for a in aend) > MAX_ZEILEN:
             return _setzen(nr, status="abgelehnt", grund="Änderung zu groß für eine Nacht")
         if aufgabe["art"] == "reparatur" and not any(a["datei"].startswith("tests/") and a["art"] != "geloescht"
@@ -200,6 +219,10 @@ def _bearbeiten(aufgabe):
         nachher = H["gesundheit"](w)
         if not nachher["ok"] or gesundheit.neue_funde(vorher, nachher):
             return _setzen(nr, status="abgelehnt", grund="Tests oder Prüfprogramme in der Werkbank nicht grün")
+        if nachher["tests"]["bestanden"] < vorher["tests"]["bestanden"]:
+            return _setzen(nr, status="abgelehnt", grund="Weniger Tests als vorher – Tests dürfen nicht verschwinden")
+        if nachher.get("js_geprueft") is False and any(x.endswith((".html", ".js")) for x in dateien):
+            return _setzen(nr, status="abgelehnt", grund="JavaScript konnte nicht geprüft werden (node fehlt)")
         patch = werkbank.patch(programm, w)
         (_ordner() / f"{nr}.patch").write_text(patch, encoding="utf-8")
         rat = programmierer.ratgeber_urteil(patch, f"{aufgabe['art']}: {aufgabe['titel']}", H["massstab"](),
@@ -221,36 +244,58 @@ def _bearbeiten(aufgabe):
 
 
 def einbauen(nr, _werkbank_behalten=False):
+    if not _einbau_sperre.acquire(blocking=False):
+        return {"error": "Ein Einbau läuft schon – bitte kurz warten."}
+    try:
+        return _einbauen(nr, _werkbank_behalten)
+    finally:
+        _einbau_sperre.release()
+
+
+def _einbauen(nr, _werkbank_behalten):
     d, e = _eintrag(nr)
     if not e or not e.get("werkbank") or not Path(e["werkbank"]).exists():
         return {"error": "Diese Verbesserung gibt es nicht (mehr)."}
     programm, w = Path(H["programm"]), Path(e["werkbank"])
     dateien = e["dateien"]
+    if e.get("basis") and _hashes(programm, dateien) != e["basis"]:
+        werkbank.wegwerfen(w)
+        _setzen(nr, status="abgelehnt", grund="Veraltet: das Programm hat sich inzwischen geändert.")
+        return {"error": "Das Programm hat sich inzwischen geändert – diese Verbesserung ist veraltet. "
+                         "Walter baut sie bei Bedarf neu."}
     sicherung = _ordner() / "sicherung" / str(nr)
     marke = Path(H["daten"]) / "einbau-laeuft.json"
     marke.write_text(json.dumps({"nr": nr, "dateien": dateien, "sicherung": str(sicherung)}), encoding="utf-8")
     try:
-        werkbank.uebertragen(w, programm, dateien, sicherung)
-        py = [x for x in dateien if x.endswith(".py") and "/" not in x] or ["watson_studio.py"]
         ok, fehler = True, ""
-        for datei in py:
-            ok, fehler = H["probestart"](datei)
-            if not ok:
-                break
-        if ok and not H["gesundheit"](programm)["ok"]:
-            ok, fehler = False, "Tests im echten Programm nicht grün"
+        try:
+            werkbank.uebertragen(w, programm, dateien, sicherung)
+            py = [x for x in dateien if x.endswith(".py") and "/" not in x] or ["watson_studio.py"]
+            for datei in py:
+                ok, fehler = H["probestart"](datei)
+                if not ok:
+                    break
+            if ok and not H["gesundheit"](programm)["ok"]:
+                ok, fehler = False, "Tests im echten Programm nicht grün"
+        except Exception as ex:                        # z. B. Probestart dauert zu lange -> wie „nicht bestanden“
+            ok, fehler = False, f"{type(ex).__name__}: {ex}"
         if not ok:
-            werkbank.zurueck(sicherung, programm, dateien)
+            werkbank.zurueck(sicherung, programm, dateien)   # scheitert das, bleibt die Marke -> Retter beim Start
+            marke.unlink(missing_ok=True)
             _setzen(nr, status="zurueckgenommen", grund="Probestart nicht bestanden – alter Stand zurück: " + fehler[-200:])
             return {"error": "Probestart nicht bestanden – ich habe den alten Stand zurückgeholt."}
-        _setzen(nr, status="eingebaut", sicherung=str(sicherung), eingebaut=time.strftime("%d.%m.%Y %H:%M"))
+        marke.unlink(missing_ok=True)                  # erst wenn alles fertig ist
+        _setzen(nr, status="eingebaut", sicherung=str(sicherung), eingebaut=time.strftime("%d.%m.%Y %H:%M"),
+                eingebaut_hash=_hashes(programm, dateien))
         if e.get("wunsch_zeile"):
             _wunsch_abhaken(e["wunsch_zeile"], nr)
     finally:
-        marke.unlink(missing_ok=True)
         if not _werkbank_behalten:
             werkbank.wegwerfen(w)
-    _setzen(nr, werkstatt=werkstatt_uebernehmen(nr))
+    try:
+        _setzen(nr, werkstatt=werkstatt_uebernehmen(nr))
+    except Exception:
+        _setzen(nr, werkstatt="liegt_bereit")
     return {"ok": True, "hinweis": "Eingebaut. Aktiv nach dem nächsten Neustart von Walter."}
 
 
@@ -303,12 +348,21 @@ def werkstatt_uebernehmen(nr):
             shutil.copy2(programm / rel, studio / rel)
         elif (studio / rel).exists():
             (studio / rel).unlink()
+    pfade = ["studio/" + rel for rel in e["dateien"]]
     if not H["gesundheit"](studio)["ok"]:
-        _git(ws, "checkout", "--", "."); _git(ws, "clean", "-fdq", "--", "studio")
+        for rel in e["dateien"]:               # NUR Walters eigene Dateien zurück – nie andere Arbeit anfassen
+            if (sicherung / rel).exists():
+                _git(ws, "checkout", "--", "studio/" + rel)
+            elif (studio / rel).exists():
+                (studio / rel).unlink()
         return "liegt_bereit"
-    _git(ws, "add", "-A", "--", "studio")
-    r = _git(ws, "commit", "-q", "-m", f"Walter: {e['titel'][:70]}\n\n{e.get('erklaerung', '')}\n\nSelbst-Verbesserung: {nr}")
-    return "uebernommen" if r.returncode == 0 else "liegt_bereit"
+    _git(ws, "add", "-A", "--", *pfade)
+    r = _git(ws, "commit", "-q", "-m", f"Walter: {e['titel'][:70]}\n\n{e.get('erklaerung', '')}\n\nSelbst-Verbesserung: {nr}",
+             "--", *pfade)
+    if r.returncode != 0:
+        return "liegt_bereit"
+    _setzen(nr, werkstatt_commit=_git(ws, "rev-parse", "HEAD").stdout.strip())
+    return "uebernommen"
 
 
 def liegende_patches():
@@ -336,12 +390,37 @@ def ablehnen(nr):
 
 
 def rueckgaengig(nr):
-    d, e = _eintrag(nr)
-    if not e or e["status"] != "eingebaut" or not e.get("sicherung"):
-        return {"error": "Nur eingebaute Verbesserungen lassen sich zurücknehmen."}
-    werkbank.zurueck(e["sicherung"], H["programm"], e["dateien"])
-    _setzen(nr, status="rueckgaengig")
-    return {"ok": True, "hinweis": "Alter Stand ist zurück. Aktiv nach dem nächsten Neustart von Walter."}
+    if not _einbau_sperre.acquire(blocking=False):
+        return {"error": "Gerade läuft ein Einbau – bitte kurz warten."}
+    try:
+        d, e = _eintrag(nr)
+        if not e or e["status"] != "eingebaut" or not e.get("sicherung"):
+            return {"error": "Nur eingebaute Verbesserungen lassen sich zurücknehmen."}
+        if e.get("eingebaut_hash") and _hashes(H["programm"], e["dateien"]) != e["eingebaut_hash"]:
+            return {"error": "Diese Dateien wurden inzwischen weiter geändert – Rückgängig würde das überschreiben. "
+                             "Bitte James (Claude) fragen."}
+        werkbank.zurueck(e["sicherung"], H["programm"], e["dateien"])
+        felder = {"status": "rueckgaengig"}
+        if e.get("werkstatt") == "uebernommen" and e.get("werkstatt_commit"):
+            felder["werkstatt"] = _werkstatt_zuruecknehmen(e)
+        _setzen(nr, **felder)
+        return {"ok": True, "hinweis": "Alter Stand ist zurück. Aktiv nach dem nächsten Neustart von Walter."}
+    finally:
+        _einbau_sperre.release()
+
+
+def _werkstatt_zuruecknehmen(e):
+    """Auch in der Werkstatt-Kopie zurücknehmen (lokaler Revert-Commit), sonst käme es beim nächsten Update wieder."""
+    ws = H.get("werkstatt") and H["werkstatt"]()
+    try:
+        if ws and _git(ws, "status", "--porcelain").stdout.strip() == "" and \
+                _git(ws, "branch", "--show-current").stdout.strip() == "main":
+            if _git(ws, "revert", "--no-edit", e["werkstatt_commit"]).returncode == 0:
+                return "zurueckgenommen"
+            _git(ws, "revert", "--abort")
+    except Exception:
+        pass
+    return "rueckgaengig_offen"        # Werkstatt (Claude) muss es von Hand zurücknehmen
 
 
 def aufraeumen_nach_start():
@@ -373,6 +452,8 @@ def nachtlauf():
             if e["status"] == "fehlgeschlagen" and any(a in e["grund"] for a in ABBRUCH):
                 grund = e["grund"]
                 break
+    if grund and any(a in grund for a in ABBRUCH):
+        H["melden"]({"art": "problem", "titel": "Heute Nacht konnte ich nicht an mir arbeiten", "text": grund})
     eingebaut = [e for e in gemacht if e["status"] == "eingebaut"]
     if eingebaut:
         H["melden"]({"art": "bericht", "titel": "Heute Nacht verbessert",
