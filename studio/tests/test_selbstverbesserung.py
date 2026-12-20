@@ -162,3 +162,52 @@ def test_wunsch_wird_verbesserung_und_abgehakt(umgebung):
     assert e["art"] == "verbesserung" and e["status"] == "eingebaut"
     assert "Uhrzeit" in umgebung["bau_aufrufe"][0][0]
     assert "- [x]" in (umgebung["daten"] / "werkstatt-wuensche.md").read_text(encoding="utf-8")
+
+
+# ---------- Werkstatt-Kopie (Git, nur lokal) ----------
+import subprocess
+
+
+def _git(ordner, *args):
+    return subprocess.run(["git", *args], cwd=ordner, capture_output=True, text=True, check=True).stdout
+
+
+@pytest.fixture
+def werkstatt(umgebung, tmp_path):
+    w = tmp_path / "werkstatt"
+    (w / "studio" / "tests").mkdir(parents=True)
+    (w / "studio" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (w / "studio" / "tests" / "test_a.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
+    _git(w, "init", "-q", "-b", "main")
+    _git(w, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A")
+    _git(w, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "start")
+    sv.H["werkstatt"] = lambda: w
+    sv.H["git_name"] = ["-c", "user.name=Walter", "-c", "user.email=walter@localhost"]
+    return w
+
+
+def test_sauber_wird_committet(umgebung, werkstatt):
+    umgebung["gruppen"] = umgebung["gruppen"][:1]
+    sv.nachtlauf()
+    e = next(x for x in sv.liste() if x["status"] == "eingebaut")
+    assert e["werkstatt"] == "uebernommen"
+    assert (werkstatt / "studio" / "a.py").read_text(encoding="utf-8") == "x = 2\n"
+    assert (werkstatt / "studio" / "tests" / "test_neu.py").exists()
+    assert "Walter:" in _git(werkstatt, "log", "-1", "--format=%s")
+    assert _git(werkstatt, "status", "--porcelain") == ""
+
+
+def test_unsauber_liegt_bereit(umgebung, werkstatt):
+    (werkstatt / "studio" / "b.py").write_text("ungespeichert\n", encoding="utf-8")
+    sv.nachtlauf()
+    e = next(x for x in sv.liste() if x["status"] == "eingebaut")
+    assert e["werkstatt"] == "liegt_bereit"
+    assert (werkstatt / "studio" / "a.py").read_text(encoding="utf-8") == "x = 1\n"
+    assert _git(werkstatt, "log", "--format=%s") .count("\n") == 1          # nichts committet
+    assert sv.liegende_patches()
+
+
+def test_ohne_werkstatt(umgebung):
+    sv.nachtlauf()
+    e = next(x for x in sv.liste() if x["status"] == "eingebaut")
+    assert e["werkstatt"] == "keine_werkstatt"

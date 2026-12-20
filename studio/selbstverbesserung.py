@@ -257,9 +257,57 @@ def _wunsch_abhaken(zeile, nr):
         pass
 
 
+def _gleich(a, b):
+    """Gleicher Inhalt, Zeilenenden egal (Git wandelt LF/CRLF um)."""
+    lesen = lambda p: p.read_bytes().replace(b"\r\n", b"\n") if p.exists() else None
+    return lesen(a) == lesen(b)
+
+
+def _git(ordner, *args):
+    import subprocess
+    return subprocess.run(["git", *(H.get("git_name") or []), *args], cwd=str(ordner), capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", timeout=120,
+                          creationflags=0x08000000 if __import__("sys").platform == "win32" else 0)
+
+
 def werkstatt_uebernehmen(nr):
-    """Wird in Schritt 6 ausgebaut: Änderung auch in die Werkstatt-Kopie (Git, nur lokal)."""
-    return "keine_werkstatt"
+    """Änderung auch in die Werkstatt-Kopie (Git, nur LOKAL committen, nie pushen).
+    Nur wenn die Werkstatt sauber auf main steht und ihre Dateien noch genau dem Stand VOR der Änderung entsprechen –
+    sonst bleibt der Patch liegen und die Werkstatt (Claude) übernimmt ihn von Hand. -> uebernommen|liegt_bereit|keine_werkstatt"""
+    ws = H.get("werkstatt") and H["werkstatt"]()
+    if not ws or not (Path(ws) / ".git").exists():
+        return "keine_werkstatt"
+    d, e = _eintrag(nr)
+    studio, sicherung, programm = Path(ws) / "studio", Path(e["sicherung"]), Path(H["programm"])
+    try:
+        sauber = _git(ws, "status", "--porcelain").stdout.strip() == "" and \
+            _git(ws, "branch", "--show-current").stdout.strip() == "main"
+    except Exception:
+        sauber = False
+    if not sauber:
+        return "liegt_bereit"
+    # Passt die Werkstatt noch zum Stand vor der Änderung? (neue Dateien dürfen dort noch nicht existieren)
+    if not all(_gleich(studio / rel, sicherung / rel) for rel in e["dateien"]):
+        return "liegt_bereit"
+    import shutil
+    for rel in e["dateien"]:
+        if (programm / rel).exists():
+            (studio / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(programm / rel, studio / rel)
+        elif (studio / rel).exists():
+            (studio / rel).unlink()
+    if not H["gesundheit"](studio)["ok"]:
+        _git(ws, "checkout", "--", "."); _git(ws, "clean", "-fdq", "--", "studio")
+        return "liegt_bereit"
+    _git(ws, "add", "-A", "--", "studio")
+    r = _git(ws, "commit", "-q", "-m", f"Walter: {e['titel'][:70]}\n\n{e.get('erklaerung', '')}\n\nSelbst-Verbesserung: {nr}")
+    return "uebernommen" if r.returncode == 0 else "liegt_bereit"
+
+
+def liegende_patches():
+    """Für die Werkstatt: eingebaute Verbesserungen, die noch nicht in der Werkstatt-Kopie sind."""
+    return [_ordner() / f"{e['nr']}.patch" for e in _laden()["eintraege"]
+            if e["status"] == "eingebaut" and e.get("werkstatt") == "liegt_bereit"]
 
 
 def erlauben(nr):
