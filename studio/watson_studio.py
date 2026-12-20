@@ -42,6 +42,7 @@ import werkzeug_auswahl
 import suche
 import youtube
 import lokales_gehirn
+import bibel
 import chatgpt_plan
 import satzstrom
 import nacht_neuigkeit
@@ -790,6 +791,34 @@ def _kurz_auftrag():
     return lokales_gehirn.kurz_system(build_system(load_config()))
 
 
+def _nachschlagen(frage):
+    """Fürs eigene Gehirn: passende Bibelverse (bei Glaubensfragen) und Walters eigenes Wissen – kurz gehalten,
+    weil das kleine Gehirn langsam liest. -> Text zum Anhängen an den Auftrag (oder "")"""
+    teile = []
+    try:
+        if bibel.glaubensfrage(frage):
+            verse = bibel.suchen(frage, 4)
+            if verse:
+                teile.append("Aus der Bibel (Luther 1912):\n" + bibel.als_text(verse)[:900])
+    except Exception:
+        pass
+    try:
+        w = lernbuch.wissen_passend(frage, 1)
+        if w:
+            teile.append("Aus deinem Wissensbuch: " + (w[0].get("kurz") or w[0].get("antwort") or "")[:400])
+    except Exception:
+        pass
+    try:
+        fakten = [f["text"] for f in MEM.search(frage).get("facts", [])[:2]]
+        if fakten:
+            teile.append("Aus deinem Gedächtnis: " + " | ".join(fakten)[:300])
+    except Exception:
+        pass
+    if not teile:
+        return ""
+    return "\n\nZum Nachschlagen (nutze es, wenn es passt; erfinde nichts dazu):\n" + "\n".join(teile)
+
+
 def gehirn_frage(messages, modelle):
     """Für Abendrunde, Prüfung und Wartung: die Gehirne der Reihe nach fragen (überlastete hinten anstellen)."""
     cfg = load_config()
@@ -878,7 +907,7 @@ wachstum.init(massstab=lambda: massstab_text(load_config()) + ("\n\n" + selbst.l
               frage=gehirn_frage, modelle=_gratis_ids, mem=MEM, wartung=wartung, schnell=dirigent.SCHNELL,
               stark=dirigent.STARK, dirigent_modelle=_pruef_kandidaten, fehler_melden=fehler_melden,
               selbstverbesserung=selbstverbesserung,
-              eigenes_gehirn=lambda: lokales_gehirn.eichen(EIGENES_GEHIRN, load_config(), system=_kurz_auftrag())
+              eigenes_gehirn=lambda: lokales_gehirn.eichen(EIGENES_GEHIRN, load_config(), system=_kurz_auftrag(), nachschlagen=_nachschlagen)
               if lokales_gehirn.bereit(load_config()) else None,
               lehren_ohne_frage=lambda: bool(load_config().get("lehren_ohne_frage")),
               # Programmier-Prüfung (erfinder.py): alle kostenlosen Gehirne + der ChatGPT-Plan, wenn verbunden
@@ -1582,7 +1611,7 @@ class Api:
         def lauf():
             Api._lokal_misst = True
             try:
-                lokales_gehirn.eichen(EIGENES_GEHIRN, load_config(), system=_kurz_auftrag())
+                lokales_gehirn.eichen(EIGENES_GEHIRN, load_config(), system=_kurz_auftrag(), nachschlagen=_nachschlagen)
             finally:
                 Api._lokal_misst = False
         threading.Thread(target=lauf, daemon=True).start()
@@ -1593,7 +1622,9 @@ class Api:
         -> (text, used, log) oder None (dann fragt Walter wie immer die anderen Gehirne)."""
         verlauf = [m for m in messages[1:] if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)
                    and m.get("content")][-7:]
-        schlank = [{"role": "system", "content": lokales_gehirn.kurz_system(build_system(cfg))}] + verlauf
+        frage = verlauf[-1]["content"] if verlauf else ""
+        schlank = [{"role": "system", "content": lokales_gehirn.kurz_system(build_system(cfg)) +
+                    _nachschlagen(frage)}] + verlauf
         lebenszeichen.chat_schritt("Eigenes Gehirn denkt nach")
         try:
             t0 = time.time()
@@ -1633,7 +1664,7 @@ class Api:
         plan = [PLAN_TOOL] if (hands and vertrauen.stufe(cfg_now) == 2) else []
         sysw = systemw.TOOLS if cfg_now.get("use_system") else []
         tools = (HUB.openai_tools() + ([READ_TOOL, SCREEN_TOOL] if screen else []) + hands + plan + flows + sysw +
-                 selbst.TOOLS + [meinungsbuch.TOOL, suche.TOOL, youtube.TOOL, rezepte.TOOL, werkzeug_wahl.TOOL, erfinder.TOOL] + ([auftraege.TOOL] if screen else [])) if use_tools else []
+                 selbst.TOOLS + [meinungsbuch.TOOL, bibel.TOOL, suche.TOOL, youtube.TOOL, rezepte.TOOL, werkzeug_wahl.TOOL, erfinder.TOOL] + ([auftraege.TOOL] if screen else [])) if use_tools else []
         # Werkzeuge nach Bedarf (21.11.2026): große Gruppen nur, wenn sie zur Frage passen – spart viele Tokens.
         # Fehlt etwas, holt das Gehirn die Gruppe selbst (watson__werkzeuge_holen).
         weg = {}
@@ -1839,6 +1870,8 @@ class Api:
                             result = werkzeug_wahl.run(args)
                         elif name == erfinder.NAME:
                             result = erfinder.run(args, selbst.wunsch_merken)
+                        elif name == bibel.NAME:
+                            result = bibel.werkzeug(args)
                         elif name == youtube.NAME:
                             result = youtube.lesen(args.get("adresse", ""), args.get("sprache", ""), args.get("teil", 1))
                         elif name == suche.NAME:
@@ -3734,7 +3767,7 @@ if __name__ == "__main__":
             lokales_gehirn.aufwaermen(load_config())          # eigenes Gehirn schon mal laden (Einfaches zuerst selbst)
             if not lokales_gehirn.ergebnis(EIGENES_GEHIRN):   # noch nie gemessen -> einmal im Hintergrund messen
                 threading.Thread(target=lambda: lokales_gehirn.eichen(EIGENES_GEHIRN, load_config(),
-                                                                      system=_kurz_auftrag()),
+                                                                      system=_kurz_auftrag(), nachschlagen=_nachschlagen),
                                  daemon=True).start()
         if selbstverbesserung.aufraeumen_nach_start():     # beim Einbau beendet worden? -> alter Stand zurück
             fehler_melden("Selbst-Verbesserung", text="Beim letzten Einbau wurde Walter beendet – alter Stand wiederhergestellt.")

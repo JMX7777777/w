@@ -150,7 +150,7 @@ def kurz_system(voll):
         "Werkzeuge braucht oder du dir nicht sicher bist, antworte nur mit: WEITERGEBEN"
 
 
-def eichen(speicher, cfg=None, system=None):
+def eichen(speicher, cfg=None, system=None, nachschlagen=None):
     """Alle Prüf-Aufgaben stellen, Treffer und Zeit messen und speichern. system = derselbe Auftrag wie im Alltag
     (damit die gemessene Zeit stimmt). -> Ergebnis"""
     model = modell_id(_name(cfg))
@@ -158,7 +158,8 @@ def eichen(speicher, cfg=None, system=None):
     for a in AUFGABEN:
         t0 = _time.time()
         try:
-            msg, _ = nachricht(model, [{"role": "system", "content": system or SYSTEM},
+            extra = (nachschlagen(a["frage"]) if nachschlagen else "") or ""
+            msg, _ = nachricht(model, [{"role": "system", "content": (system or SYSTEM) + extra},
                                        {"role": "user", "content": a["frage"]}], a.get("tools"), 300)
             ok = bool(a["pruefen"](msg))
         except Exception:
@@ -226,7 +227,12 @@ BRAUCHT_MEHR = _re.compile(
     r"zurzeit|derzeit|momentan|kostet)", _re.I)
 
 
+# Fragen nach Sinn, Deutung oder Rat brauchen ein starkes Gehirn – das kleine erklärte Vergebung falsch (20.12.2026)
+TIEFGANG = _re.compile(r"\b(was sagt|was lehrt|bedeut|warum|wieso|weshalb|sinn|soll ich|darf ich|sollte ich|"
+                       r"sünde|vergeb|vergib|gnade|erlösung|gerecht|moral|richtig oder falsch)", _re.I)
+
+
 def einfach(text):
-    """Kurze Frage, die weder Internet noch Werkzeuge noch Gedächtnis braucht?"""
+    """Kurze Frage, die weder Internet noch Werkzeuge noch Gedächtnis noch tiefes Nachdenken braucht?"""
     t = (text or "").strip()
-    return 0 < len(t) <= 300 and not BRAUCHT_MEHR.search(t)
+    return 0 < len(t) <= 300 and not BRAUCHT_MEHR.search(t) and not TIEFGANG.search(t)

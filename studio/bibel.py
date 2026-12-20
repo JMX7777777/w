@@ -1,0 +1,182 @@
+"""Bibel offline (20.12.2026): die Lutherbibel 1912 (gemeinfrei) liegt bei Walter auf dem Laptop.
+
+Wozu: Das eigene, kleine Gehirn weiß wenig und rät sonst (gemessen: „Nazareth“ statt Bethlehem). Bei Glaubensfragen
+bekommt es die passenden Verse mitgeliefert und antwortet aus der Schrift. Auch die großen Gehirne können über das
+Werkzeug „bibel_nachschlagen“ Bibelstellen lesen oder suchen – ohne Internet.
+"""
+import gzip
+import math
+import re
+from pathlib import Path
+
+PFAD = Path(__file__).resolve().parent / "bibel" / "luther1912.txt.gz"
+_CACHE = {}
+
+BUECHER = [
+    ("GEN", "1. Mose"), ("EXO", "2. Mose"), ("LEV", "3. Mose"), ("NUM", "4. Mose"), ("DEU", "5. Mose"),
+    ("JOS", "Josua"), ("JDG", "Richter"), ("RUT", "Rut"), ("1SA", "1. Samuel"), ("2SA", "2. Samuel"),
+    ("1KI", "1. Könige"), ("2KI", "2. Könige"), ("1CH", "1. Chronik"), ("2CH", "2. Chronik"), ("EZR", "Esra"),
+    ("NEH", "Nehemia"), ("EST", "Ester"), ("JOB", "Hiob"), ("PSA", "Psalm"), ("PRO", "Sprüche"),
+    ("ECC", "Prediger"), ("SOL", "Hoheslied"), ("ISA", "Jesaja"), ("JER", "Jeremia"), ("LAM", "Klagelieder"),
+    ("EZE", "Hesekiel"), ("DAN", "Daniel"), ("HOS", "Hosea"), ("JOE", "Joel"), ("AMO", "Amos"), ("OBA", "Obadja"),
+    ("JON", "Jona"), ("MIC", "Micha"), ("NAH", "Nahum"), ("HAB", "Habakuk"), ("ZEP", "Zefanja"), ("HAG", "Haggai"),
+    ("ZEC", "Sacharja"), ("MAL", "Maleachi"), ("MAT", "Matthäus"), ("MAR", "Markus"), ("LUK", "Lukas"),
+    ("JOH", "Johannes"), ("ACT", "Apostelgeschichte"), ("ROM", "Römer"), ("1CO", "1. Korinther"),
+    ("2CO", "2. Korinther"), ("GAL", "Galater"), ("EPH", "Epheser"), ("PHI", "Philipper"), ("COL", "Kolosser"),
+    ("1TH", "1. Thessalonicher"), ("2TH", "2. Thessalonicher"), ("1TI", "1. Timotheus"), ("2TI", "2. Timotheus"),
+    ("TIT", "Titus"), ("PHM", "Philemon"), ("HEB", "Hebräer"), ("JAM", "Jakobus"), ("1PE", "1. Petrus"),
+    ("2PE", "2. Petrus"), ("1JO", "1. Johannes"), ("2JO", "2. Johannes"), ("3JO", "3. Johannes"), ("JUD", "Judas"),
+    ("REV", "Offenbarung"),
+]
+BUCHNAME = dict(BUECHER)
+ZEILE = re.compile(r"^([1-3A-Z]{3}) (\d+):(\d+) (.+)$")
+STOP = set("und die der das den dem des ein eine einer eines ist war wird ward sind ich du er sie es wir ihr mit von "
+           "zu zum zur auf aus bei für fur nach über unter wie was wer wo wann warum welche welcher welches in im an "
+           "am als auch noch nicht so da daß dass denn aber oder wenn sein seine seinen ihn ihm ihre mir mich dir dich "
+           "uns euch hat haben hatte sagt sagte sprach spricht bibel steht stehen gibt geht bitte kannst sag erkläre "
+           "antworte antwort wort einem einen stadt".split())
+GLAUBE = re.compile(r"\b(jesus|jesu|christus|gott|gottes|herr[n]?|heilig|bibel|bibelstelle|vers|evangelium|apostel|"
+                    r"prophet|psalm|gebet|beten|glaube|glauben|sünde|vergebung|vergeben|gnade|engel|himmel|hölle|"
+                    r"kreuz|auferstehung|ostern|weihnacht|taufe|abendmahl|mose|abraham|david|paulus|petrus|maria|"
+                    r"josef|johannes|matthäus|markus|lukas|israel|jerusalem|bethlehem|nazareth|segen|amen|"
+                    r"gebot|gebote|schöpfung|sabbat|pharisäer|jünger|messias|erlöser|heiland)\b", re.I)
+
+
+# Kernstellen zu häufigen Themen (Wortanfang in der Frage -> Bibelstellen), damit nicht zufällige Verse kommen
+THEMEN = [
+    (("vergeb", "vergib", "verzeih"), ["Matthäus 6,14-15", "Epheser 4,32", "Kolosser 3,13", "1. Johannes 1,9"]),
+    (("gebot",), ["Matthäus 22,37-40", "2. Mose 20,1-17"]),
+    (("bete", "gebet", "vaterunser"), ["Matthäus 6,9-13", "Philipper 4,6-7"]),
+    (("liebe", "lieben"), ["1. Korinther 13,4-7", "Johannes 13,34-35", "1. Johannes 4,7-8"]),
+    (("sorge", "angst", "fürcht", "furcht"), ["Matthäus 6,33-34", "Philipper 4,6-7", "Jesaja 41,10"]),
+    (("glaub",), ["Hebräer 11,1", "Johannes 3,16", "Römer 10,9-10"]),
+    (("gnade", "erlös", "gerett", "rettung"), ["Epheser 2,8-9", "Römer 3,23-24", "Johannes 3,16"]),
+    (("jünger", "apostel"), ["Matthäus 10,1-4", "Lukas 6,13"]),
+    (("frieden", "friede"), ["Johannes 14,27", "Philipper 4,7"]),
+    (("hoffnung", "hoffen"), ["Römer 15,13", "Jeremia 29,11"]),
+    (("geboren", "geburt"), ["Matthäus 2,1", "Lukas 2,4-7"]),
+    (("auferst", "ostern"), ["Matthäus 28,5-7", "1. Korinther 15,3-4"]),
+    (("trost", "trauer", "traurig"), ["Psalm 23,1-4", "Matthäus 5,4", "2. Korinther 1,3-4"]),
+]
+
+
+def _woerter(text):
+    return [w[:6] for w in re.findall(r"[a-zäöüß]{3,}", (text or "").lower()) if w not in STOP]
+
+
+def laden(pfad=None):
+    """-> Liste aller Verse [{"stelle": "Matthäus 2,1", "buch", "kapitel", "vers", "text"}] (einmal geladen)."""
+    pfad = Path(pfad or PFAD)
+    if pfad in _CACHE:
+        return _CACHE[pfad]["verse"]
+    verse = []
+    for z in gzip.decompress(pfad.read_bytes()).decode("utf-8").splitlines():
+        m = ZEILE.match(z.strip())
+        if m and m.group(1) in BUCHNAME:
+            b, k, v, t = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
+            verse.append({"stelle": f"{BUCHNAME[b]} {k},{v}", "buch": b, "kapitel": k, "vers": v, "text": t})
+    index = {}
+    for i, v in enumerate(verse):
+        for w in set(_woerter(v["text"])):
+            index.setdefault(w, []).append(i)
+    _CACHE[pfad] = {"verse": verse, "index": index}
+    return verse
+
+
+def _themen(frage, pfad):
+    roh = set(re.findall(r"[a-zäöüß]{3,}", (frage or "").lower()))
+    out = []
+    for anfaenge, stellen in THEMEN:
+        if any(w.startswith(a) for w in roh for a in anfaenge):
+            for st in stellen:
+                out += stelle(st, pfad)
+    return out
+
+
+def suchen(frage, anzahl=3, pfad=None):
+    """Die Verse, die am besten zur Frage passen: zuerst Kernstellen zum Thema, dann Wortsuche (seltene gemeinsame
+    Wörter zählen mehr; beim besten Treffer kommen die Nachbarverse mit). -> Liste wie laden()"""
+    verse = laden(pfad)
+    kern = _themen(frage, pfad)
+    if kern:
+        return kern[:max(anzahl, 4)]
+    index = _CACHE[Path(pfad or PFAD)]["index"]
+    q = set(_woerter(frage))
+    punkte = {}
+    for w in q:
+        treffer = index.get(w, [])
+        if not treffer:
+            continue
+        gewicht = math.log(len(verse) / len(treffer))
+        for i in treffer:
+            punkte[i] = punkte.get(i, 0) + gewicht
+    noetig = 2 if len(q) >= 2 else 1
+    treffer_von = {w: set(index.get(w, [])) for w in q}
+    gut = [(p, i) for i, p in punkte.items() if sum(1 for w in q if i in treffer_von[w]) >= noetig]
+    if not gut and punkte:              # kein Vers mit allen wichtigen Wörtern -> das seltenste Wort allein zählt
+        # Namen/Hauptwörter (groß geschrieben, nicht am Satzanfang) zuerst – „besiegt“ passte sonst zu „besiegelt“
+        gross = set(_woerter(" ".join(re.findall(r"(?<=\s)[A-ZÄÖÜ][a-zäöüß]{2,}", frage or ""))))
+        kandidaten = [w for w in q if treffer_von[w] and w in gross] or [w for w in q if treffer_von[w]]
+        selten = min(kandidaten, key=lambda w: len(treffer_von[w]))
+        if len(treffer_von[selten]) <= 60:
+            gut = [(punkte[i], i) for i in treffer_von[selten]]
+    gut.sort(key=lambda x: (-x[0], x[1]))
+    if not gut:
+        return []
+    beste = gut[0][1]
+    out = [i for i in (beste - 1, beste, beste + 1)
+           if 0 <= i < len(verse) and verse[i]["buch"] == verse[beste]["buch"]]
+    out += [i for _, i in gut[1:] if i not in out]
+    return [verse[i] for i in out[:max(anzahl, len(out[:3]))]]
+
+
+def _buch(name):
+    n = name.lower().replace(" ", "").replace(".", "")
+    for code, voll in BUECHER:
+        v = voll.lower().replace(" ", "").replace(".", "")
+        if v == n or (len(n) >= 3 and v.startswith(n)):
+            return code
+    return None
+
+
+def stelle(text, pfad=None):
+    """Bibelstelle lesen, z. B. „Johannes 3,16“, „Joh 3,16-18“, „Psalm 23:1“, „1. Mose 1,1“. -> Liste"""
+    m = re.match(r"^\s*((?:[1-3]\.?\s*)?[A-Za-zÄÖÜäöü]+)\s+(\d+)[,:](\d+)(?:\s*-\s*(\d+))?\s*$", text or "")
+    if not m:
+        return []
+    code = _buch(m.group(1))
+    if not code:
+        return []
+    k, von = int(m.group(2)), int(m.group(3))
+    bis = int(m.group(4) or von)
+    return [v for v in laden(pfad) if v["buch"] == code and v["kapitel"] == k and von <= v["vers"] <= min(bis, von + 30)]
+
+
+def glaubensfrage(text):
+    return bool(GLAUBE.search(text or ""))
+
+
+def als_text(verse):
+    return "\n".join(f"{v['stelle']}: {v['text']}" for v in verse)
+
+
+TOOL = {"type": "function", "function": {
+    "name": "watson__bibel_nachschlagen",
+    "description": "Liest Bibelstellen aus der Lutherbibel 1912 (offline) oder sucht passende Verse zu einem Thema. "
+                   "Nutze es bei Glaubensfragen, statt aus dem Gedächtnis zu zitieren.",
+    "parameters": {"type": "object", "properties": {
+        "stelle": {"type": "string", "description": "Bibelstelle, z. B. „Johannes 3,16“ oder „Psalm 23,1-6“"},
+        "suche": {"type": "string", "description": "Stichworte, z. B. „Vergebung Feinde lieben“"}}}}}
+
+
+NAME = TOOL["function"]["name"]
+
+
+def werkzeug(args):
+    if args.get("stelle"):
+        v = stelle(args["stelle"])
+        return als_text(v) if v else f"Die Stelle „{args['stelle']}“ habe ich nicht gefunden."
+    if args.get("suche"):
+        v = suchen(args["suche"], 5)
+        return als_text(v) if v else "Dazu habe ich keine passenden Verse gefunden."
+    return "Bitte eine Stelle oder Stichworte angeben."

@@ -88,10 +88,13 @@ def test_einfach_erkennt_kurze_fragen_ohne_werkzeug():
     assert lg.einfach("Wie geht es dir?")
     assert lg.einfach("Was ist 17 mal 23?")
     assert lg.einfach("Erklär mir kurz, was ein Regenbogen ist.")
+    assert lg.einfach("Wer hat Goliath besiegt?") and lg.einfach("In welcher Stadt wurde Jesus geboren?")
     for t in ["Such im Internet nach Ferienwohnungen", "Wie wird das Wetter morgen?", "https://youtu.be/x fass zusammen",
               "Öffne meine Datei Rechnung.pdf", "Schreib eine Mail an Anna", "Was sind die neuesten Nachrichten?",
               "x" * 400, "Starte eine Deep Research über Solaranlagen", "Erinnere mich morgen an den Arzt",
-              "Wie spät ist es in Tokio?", "Welcher Wochentag ist heute?", "Was kostet Gold derzeit?"]:
+              "Wie spät ist es in Tokio?", "Welcher Wochentag ist heute?", "Was kostet Gold derzeit?",
+              "Was sagt die Bibel über Vergebung?", "Warum lässt Gott Leid zu?", "Was bedeutet Gnade?",
+              "Soll ich meinem Bruder vergeben?", "Ist Lügen eine Sünde?"]:
         assert not lg.einfach(t), t
 
 
@@ -182,3 +185,26 @@ def test_eichen_mit_eigenem_auftrag(tmp_path, monkeypatch):
     monkeypatch.setattr(lg, "nachricht", merken)
     lg.eichen(tmp_path / "e.json", {}, system="KURZ")
     assert set(gesehen) == {"KURZ"}
+
+
+# ---------- Nachschlagen: Bibel + Walters Wissen für das eigene Gehirn ----------
+def test_eichen_mit_nachschlagen(tmp_path, monkeypatch):
+    gesehen = []
+
+    def merken(model, messages, tools=None, timeout=300, max_tokens=None):
+        gesehen.append(messages[0]["content"])
+        return _richtig(model, messages, tools, timeout)
+    monkeypatch.setattr(lg, "nachricht", merken)
+    lg.eichen(tmp_path / "e.json", {}, system="KURZ", nachschlagen=lambda f: "BETHLEHEM" if "Jesus" in f else "")
+    assert any(s.startswith("KURZ") and "BETHLEHEM" in s for s in gesehen)
+    assert "KURZ" in gesehen          # ohne Fund bleibt der Auftrag unverändert
+
+
+def test_walter_schlaegt_nach():
+    import inspect
+    import watson_studio as ws
+    text = ws._nachschlagen("In welcher Stadt wurde Jesus geboren?")
+    assert "Bethlehem" in text and "Matthäus 2,1" in text
+    assert ws._nachschlagen("Was ist 12 mal 12?") == "" or "Bibel" not in ws._nachschlagen("Was ist 12 mal 12?")
+    assert "_nachschlagen" in inspect.getsource(ws.Api._lokal_zuerst)
+    assert "bibel.TOOL" in inspect.getsource(ws.Api._ask_tools)

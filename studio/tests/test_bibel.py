@@ -1,0 +1,83 @@
+"""Bibel offline (Luther 1912): laden, suchen, Bibelstellen, Glaubensfragen, Werkzeug."""
+import gzip
+
+import pytest
+
+import bibel
+
+PROBE = """GEN 1:1 Am Anfang schuf Gott Himmel und Erde.
+PSA 23:1 Ein Psalm Davids. Der HERR ist mein Hirte; mir wird nichts mangeln.
+MAT 2:1 Da Jesus geboren war zu Bethlehem im jüdischen Lande, zur Zeit des Königs Herodes, siehe, da kamen die Weisen vom Morgenland nach Jerusalem und sprachen:
+MAT 2:23 und kam und wohnte in der Stadt, die da heißt Nazareth.
+JOH 3:16 Also hat Gott die Welt geliebt, daß er seinen eingeborenen Sohn gab, auf daß alle, die an ihn glauben, nicht verloren werden, sondern das ewige Leben haben.
+JOH 3:17 Denn Gott hat seinen Sohn nicht gesandt in die Welt, daß er die Welt richte, sondern daß die Welt durch ihn selig werde.
+"""
+
+
+@pytest.fixture
+def probe(tmp_path):
+    p = tmp_path / "probe.txt.gz"
+    p.write_bytes(gzip.compress(PROBE.encode("utf-8")))
+    bibel._CACHE.clear()
+    yield p
+    bibel._CACHE.clear()
+
+
+def test_laden(probe):
+    verse = bibel.laden(probe)
+    assert len(verse) == 6 and verse[0]["stelle"] == "1. Mose 1,1"
+
+
+def test_suchen_findet_geburtsort(probe):
+    t = bibel.suchen("In welcher Stadt wurde Jesus geboren?", pfad=probe)
+    assert t and t[0]["stelle"] == "Matthäus 2,1" and "Bethlehem" in t[0]["text"]
+
+
+def test_suchen_ohne_treffer(probe):
+    assert bibel.suchen("Wie funktioniert ein Elektroauto?", pfad=probe) == []
+
+
+def test_stelle_lesen(probe):
+    assert bibel.stelle("Johannes 3,16", pfad=probe)[0]["text"].startswith("Also hat Gott")
+    assert [v["stelle"] for v in bibel.stelle("Joh 3,16-17", pfad=probe)] == ["Johannes 3,16", "Johannes 3,17"]
+    assert bibel.stelle("Psalm 23:1", pfad=probe)[0]["stelle"] == "Psalm 23,1"
+    assert bibel.stelle("Quatsch 99,1", pfad=probe) == []
+
+
+def test_glaubensfrage():
+    assert bibel.glaubensfrage("Wo wurde Jesus geboren?")
+    assert bibel.glaubensfrage("Was sagt die Bibel über Vergebung?")
+    assert not bibel.glaubensfrage("Was ist 12 mal 12?")
+
+
+def test_werkzeug(probe, monkeypatch):
+    monkeypatch.setattr(bibel, "PFAD", probe)
+    assert "Johannes 3,16" in bibel.werkzeug({"stelle": "Johannes 3,16"})
+    assert "Bethlehem" in bibel.werkzeug({"suche": "Jesus geboren Stadt"})
+    assert bibel.NAME == "watson__bibel_nachschlagen"
+
+
+def test_ganze_bibel_liegt_bei():
+    verse = bibel.laden()
+    assert len(verse) > 31000
+    assert any(v["stelle"] == "Matthäus 2,1" and "Bethlehem" in v["text"] for v in verse)
+
+
+def _stellen(frage):
+    bibel._CACHE.clear()
+    return [v["stelle"] for v in bibel.suchen(frage, anzahl=6)]
+
+
+def test_kernstellen_zu_themen():
+    assert "Matthäus 6,14" in _stellen("Was sagt die Bibel über Vergebung?")
+    assert "Matthäus 22,37" in _stellen("Was ist das größte Gebot?")
+    assert "Matthäus 6,9" in _stellen("Wie soll ich beten?")
+
+
+def test_seltenes_wort_reicht():
+    assert any(s.startswith("1. Samuel 17") for s in _stellen("Wer hat Goliath besiegt?"))
+
+
+def test_nachbarverse_beim_besten_treffer():
+    s = _stellen("Was ist das vornehmste und größte Gebot?")
+    assert "Matthäus 22,37" in s and "Matthäus 22,38" in s
