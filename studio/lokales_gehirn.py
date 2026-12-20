@@ -50,12 +50,14 @@ def mit_notfall(reihe, cfg=None):
     return reihe + [modell_id(_name(cfg))]
 
 
-def nachricht(model, messages, tools=None, timeout=300):
+def nachricht(model, messages, tools=None, timeout=300, max_tokens=None):
     """-> (msg, used) wie die anderen Gehirne. Fehler beginnen mit „Eigenes Gehirn:“."""
     # ohne lange Nachdenk-Phase: auf diesem Laptop 13 s statt 87 s, gleiche Qualität (gemessen 20.12.2026)
     daten = {"model": str(model)[len(PREFIX):], "messages": messages, "stream": False, "reasoning_effort": "none"}
     if tools:
         daten["tools"] = tools
+    if max_tokens:
+        daten["max_tokens"] = max_tokens
     try:
         d = _holen("/v1/chat/completions", daten, timeout=timeout)
         msg = d["choices"][0]["message"]
@@ -140,15 +142,24 @@ AUFGABEN = [
 ]
 
 
-def eichen(speicher, cfg=None):
-    """Alle Prüf-Aufgaben stellen, Treffer und Zeit messen und speichern. -> Ergebnis"""
+def kurz_system(voll):
+    """Schlanker Auftrag fürs eigene Gehirn: nur der erste Absatz (wer Walter ist, ehrlich, Maßstab Jesus).
+    Das eigene Gehirn liest nur ~29 Wörter pro Sekunde – der ganze Auftrag allein kostete 34 s (gemessen 20.12.)."""
+    return ((voll or "").split("\n\n")[0].strip() or SYSTEM) + \
+        "\nAntworte kurz und klar, ohne Begrüßung. Wenn die Frage Internet, die aktuelle Uhrzeit, Dateien oder " \
+        "Werkzeuge braucht oder du dir nicht sicher bist, antworte nur mit: WEITERGEBEN"
+
+
+def eichen(speicher, cfg=None, system=None):
+    """Alle Prüf-Aufgaben stellen, Treffer und Zeit messen und speichern. system = derselbe Auftrag wie im Alltag
+    (damit die gemessene Zeit stimmt). -> Ergebnis"""
     model = modell_id(_name(cfg))
     ergebnisse = []
     for a in AUFGABEN:
         t0 = _time.time()
         try:
-            msg, _ = nachricht(model, [{"role": "system", "content": SYSTEM}, {"role": "user", "content": a["frage"]}],
-                               a.get("tools"), 300)
+            msg, _ = nachricht(model, [{"role": "system", "content": system or SYSTEM},
+                                       {"role": "user", "content": a["frage"]}], a.get("tools"), 300)
             ok = bool(a["pruefen"](msg))
         except Exception:
             ok = False
@@ -211,7 +222,8 @@ BRAUCHT_MEHR = _re.compile(
     r"https?://|www\.|\b(such|suche|google|internet|recherch|research|nachricht|news|aktuell|neueste|heute|morgen|"
     r"wetter|preis|kurs|öffne|oeffne|datei|ordner|pdf|mail|e-mail|kalender|termin|erinner|video|youtube|bild|foto|"
     r"screenshot|bildschirm|klick|programm|code|skript|installier|download|herunterlad|schick|send|team|auftrag|"
-    r"merk dir|gedächtnis|notiz|plan|werkzeug|skill)", _re.I)
+    r"merk dir|gedächtnis|notiz|plan|werkzeug|skill|uhr|wie spät|datum|wochentag|welcher tag|jetzt|gerade|"
+    r"zurzeit|derzeit|momentan|kostet)", _re.I)
 
 
 def einfach(text):

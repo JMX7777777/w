@@ -786,6 +786,10 @@ if stimme:
 EIGENES_GEHIRN = pfade.DATEN / "eigenes_gehirn.json"     # wie gut das eigene Gehirn die Prüf-Aufgaben schafft
 
 
+def _kurz_auftrag():
+    return lokales_gehirn.kurz_system(build_system(load_config()))
+
+
 def gehirn_frage(messages, modelle):
     """Für Abendrunde, Prüfung und Wartung: die Gehirne der Reihe nach fragen (überlastete hinten anstellen)."""
     cfg = load_config()
@@ -874,7 +878,7 @@ wachstum.init(massstab=lambda: massstab_text(load_config()) + ("\n\n" + selbst.l
               frage=gehirn_frage, modelle=_gratis_ids, mem=MEM, wartung=wartung, schnell=dirigent.SCHNELL,
               stark=dirigent.STARK, dirigent_modelle=_pruef_kandidaten, fehler_melden=fehler_melden,
               selbstverbesserung=selbstverbesserung,
-              eigenes_gehirn=lambda: lokales_gehirn.eichen(EIGENES_GEHIRN, load_config())
+              eigenes_gehirn=lambda: lokales_gehirn.eichen(EIGENES_GEHIRN, load_config(), system=_kurz_auftrag())
               if lokales_gehirn.bereit(load_config()) else None,
               lehren_ohne_frage=lambda: bool(load_config().get("lehren_ohne_frage")),
               # Programmier-Prüfung (erfinder.py): alle kostenlosen Gehirne + der ChatGPT-Plan, wenn verbunden
@@ -1578,7 +1582,7 @@ class Api:
         def lauf():
             Api._lokal_misst = True
             try:
-                lokales_gehirn.eichen(EIGENES_GEHIRN, load_config())
+                lokales_gehirn.eichen(EIGENES_GEHIRN, load_config(), system=_kurz_auftrag())
             finally:
                 Api._lokal_misst = False
         threading.Thread(target=lauf, daemon=True).start()
@@ -1589,13 +1593,13 @@ class Api:
         -> (text, used, log) oder None (dann fragt Walter wie immer die anderen Gehirne)."""
         verlauf = [m for m in messages[1:] if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)
                    and m.get("content")][-7:]
-        schlank = [{"role": "system", "content": build_system(cfg) + "\n\nDu hast für diese Antwort keine Werkzeuge. "
-                    "Wenn die Frage Internet, Dateien oder Werkzeuge braucht, antworte nur mit: WEITERGEBEN"}] + verlauf
+        schlank = [{"role": "system", "content": lokales_gehirn.kurz_system(build_system(cfg))}] + verlauf
         lebenszeichen.chat_schritt("Eigenes Gehirn denkt nach")
         try:
             t0 = time.time()
             msg, used = lokales_gehirn.nachricht(lokales_gehirn.modell_id(cfg.get("lokales_modell") or
-                                                                          lokales_gehirn.STANDARD), schlank, None, 45)
+                                                                          lokales_gehirn.STANDARD), schlank, None, 45,
+                                                  max_tokens=300)
             zeit_merken(f"Eigenes Gehirn {str(used).split('/')[-1]}", time.time() - t0)
         except Exception:
             return None
@@ -3729,7 +3733,8 @@ if __name__ == "__main__":
         if lokales_gehirn.bereit(load_config()) and load_config().get("lokal_zuerst", True) is not False:
             lokales_gehirn.aufwaermen(load_config())          # eigenes Gehirn schon mal laden (Einfaches zuerst selbst)
             if not lokales_gehirn.ergebnis(EIGENES_GEHIRN):   # noch nie gemessen -> einmal im Hintergrund messen
-                threading.Thread(target=lambda: lokales_gehirn.eichen(EIGENES_GEHIRN, load_config()),
+                threading.Thread(target=lambda: lokales_gehirn.eichen(EIGENES_GEHIRN, load_config(),
+                                                                      system=_kurz_auftrag()),
                                  daemon=True).start()
         if selbstverbesserung.aufraeumen_nach_start():     # beim Einbau beendet worden? -> alter Stand zurück
             fehler_melden("Selbst-Verbesserung", text="Beim letzten Einbau wurde Walter beendet – alter Stand wiederhergestellt.")

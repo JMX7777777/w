@@ -90,7 +90,8 @@ def test_einfach_erkennt_kurze_fragen_ohne_werkzeug():
     assert lg.einfach("Erklär mir kurz, was ein Regenbogen ist.")
     for t in ["Such im Internet nach Ferienwohnungen", "Wie wird das Wetter morgen?", "https://youtu.be/x fass zusammen",
               "Öffne meine Datei Rechnung.pdf", "Schreib eine Mail an Anna", "Was sind die neuesten Nachrichten?",
-              "x" * 400, "Starte eine Deep Research über Solaranlagen", "Erinnere mich morgen an den Arzt"]:
+              "x" * 400, "Starte eine Deep Research über Solaranlagen", "Erinnere mich morgen an den Arzt",
+              "Wie spät ist es in Tokio?", "Welcher Wochentag ist heute?", "Was kostet Gold derzeit?"]:
         assert not lg.einfach(t), t
 
 
@@ -155,3 +156,29 @@ def test_handy_zeigt_eigenes_gehirn():
     from pathlib import Path
     html = (Path(handy.__file__).parent / "handy.html").read_text(encoding="utf-8")
     assert "Eigenes Gehirn" in html and "lokal_zuerst" in html
+
+
+def test_kurzer_auftrag_fuers_eigene_gehirn():
+    voll = "Du bist Walter, der Assistent. Sei ehrlich wie ein Nachfolger von Jesus.\n\nDEIN MASSSTAB …\n- viel mehr"
+    k = lg.kurz_system(voll)
+    assert k.startswith("Du bist Walter") and "MASSSTAB" not in k
+    assert "WEITERGEBEN" in k and "Begrüßung" in k
+
+
+def test_nachricht_begrenzt_laenge(monkeypatch):
+    gesendet = {}
+    monkeypatch.setattr(lg, "_holen", lambda pfad, daten=None, timeout=5: gesendet.update(daten) or
+                        {"choices": [{"message": {"content": "144"}}]})
+    lg.nachricht("lokal/qwen3.5:9b", [{"role": "user", "content": "12*12"}], None, 45, max_tokens=250)
+    assert gesendet["max_tokens"] == 250
+
+
+def test_eichen_mit_eigenem_auftrag(tmp_path, monkeypatch):
+    gesehen = []
+
+    def merken(model, messages, tools=None, timeout=300, max_tokens=None):
+        gesehen.append(messages[0]["content"])
+        return _richtig(model, messages, tools, timeout)
+    monkeypatch.setattr(lg, "nachricht", merken)
+    lg.eichen(tmp_path / "e.json", {}, system="KURZ")
+    assert set(gesehen) == {"KURZ"}
