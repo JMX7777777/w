@@ -1,0 +1,326 @@
+"""Selbst-Verbesserung (20.12.2026, Wunsch des Besitzers): Walter verbessert sein Programm nachts selbst.
+
+Richtschnur ist der Maßstab (Jesus und die Bibel). Die Sicherungen sind Schutz vor VERSEHEN, kein Misstrauen:
+„Wo viele Ratgeber sind, findet sich Hilfe“ (Spr 11,14).
+
+Jede Nacht (nach der Selbst-Wartung, siehe wachstum.abendrunde) höchstens 2 Reparaturen + 1 Verbesserung:
+  1. Aufgabe wählen: Fehler aus dem Fehler-Sammler (mit Ablauf) oder Beobachtungen (Gesundheits-Check, hängender
+     Auftrag, leere Antwort); dann ein offener Werkstatt-Wunsch, sonst Fehlerjagd in einer zuletzt geänderten Datei.
+  2. Werkbank (Kopie) anlegen; Claude Code baut dort (programmierer.bauen) – zuerst ein Test, dann die Änderung.
+  3. Prüfen: höchstens 6 Dateien / 400 Zeilen; Reparatur bringt einen Test mit; alle Tests grün, keine neuen Funde.
+  4. Zwei Ratgeber müssen JA sagen (programmierer.ratgeber_urteil, mit dem Maßstab in der Frage).
+  5. Schutz-Einstufung (schutz.py): Schutz oder „nach außen“ -> Jim wird gefragt (ein Tipp, mit Fingerabdruck).
+  6. Einbauen: Sicherung -> Dateien übertragen -> Probestart + Gesundheits-Check -> sonst automatisch zurück.
+     Eine Marke (einbau-laeuft.json) sorgt dafür, dass ein Abbruch mittendrin beim nächsten Start repariert wird.
+Walter pusht nie und veröffentlicht nichts. Neue Stände wirken nach dem nächsten Neustart.
+"""
+import json
+import re
+import threading
+import time
+from pathlib import Path
+
+import gesundheit
+import programmierer
+import schutz
+import werkbank
+
+H = {}
+_lock = threading.Lock()
+MAX_DATEIEN, MAX_ZEILEN, MAX_VERSUCHE = 6, 400, 3
+ABBRUCH = ("Grenze", "nicht angemeldet", "Claude Code fehlt", "konnte nicht starten")
+BEOBACHTUNG_ORTE = ("Gesundheits-Check", "Hängender Auftrag", "Leere Antwort")
+
+
+def init(**helfer):
+    """programm, daten, bauen, gesundheit, probestart, melden, ratgeber() -> [fragen], massstab() -> str,
+    fehler_gruppen() -> [...], wuensche_datei, fehler_datei, werkstatt() -> Pfad der Werkstatt-Kopie oder None"""
+    H.update(helfer)
+
+
+# ---------- Speicher ----------
+def _datei():
+    return Path(H["daten"]) / "selbstverbessert.json"
+
+
+def _ordner():
+    o = Path(H["daten"]) / "selbstverbessert"
+    o.mkdir(parents=True, exist_ok=True)
+    return o
+
+
+def _laden():
+    try:
+        d = json.loads(_datei().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    d.setdefault("naechste", 1); d.setdefault("eintraege", []); d.setdefault("versuche", {}); d.setdefault("jagd", {})
+    return d
+
+
+def _speichern(d):
+    tmp = _datei().with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(_datei())
+
+
+def _eintrag(nr):
+    d = _laden()
+    return d, next((e for e in d["eintraege"] if e["nr"] == int(nr)), None)
+
+
+def _setzen(nr, **felder):
+    with _lock:
+        d, e = _eintrag(nr)
+        if e:
+            e.update(felder)
+            _speichern(d)
+        return e
+
+
+def liste(tage=7):
+    """Neueste zuerst; „nichts geändert“ (Fehlerjagd ohne Fund) wird nicht gezeigt."""
+    grenze = time.time() - tage * 86400
+    return [e for e in reversed(_laden()["eintraege"]) if e.get("zeit", 0) >= grenze
+            and e["status"] != "nichts_geaendert"]
+
+
+# ---------- Aufgaben ----------
+def _beobachtungen(tage=3):
+    """Fehler ohne Ablauf, die Walter selbst beobachtet hat (Gesundheits-Check, hängender Auftrag, leere Antwort)."""
+    grenze = time.strftime("%Y-%m-%d", time.localtime(time.time() - tage * 86400))
+    out = {}
+    try:
+        for z in Path(H["fehler_datei"]).read_text(encoding="utf-8").splitlines():
+            e = json.loads(z)
+            if e.get("zeit", "")[:10] >= grenze and e.get("ort") in BEOBACHTUNG_ORTE:
+                out[(e["ort"], e.get("fehler", "")[:120])] = e
+    except (OSError, ValueError, KeyError):
+        pass
+    return list(out.values())
+
+
+def _offener_wunsch():
+    try:
+        for z in Path(H["wuensche_datei"]).read_text(encoding="utf-8").splitlines():
+            if z.startswith("- [ ] "):
+                return z
+    except OSError:
+        pass
+    return None
+
+
+def _jagd_datei(d):
+    """Zuletzt geänderte, nicht geschützte Datei, die seit 14 Tagen nicht gejagt wurde."""
+    grenze = time.time() - 14 * 86400
+    kandidaten = sorted((p for p in Path(H["programm"]).glob("*.py") if p.name not in schutz.GESCHUETZT
+                         and not p.name.startswith(("waechter", "test"))), key=lambda p: -p.stat().st_mtime)
+    return next((p.name for p in kandidaten if d["jagd"].get(p.name, 0) < grenze), None)
+
+
+def _aufgaben(d):
+    aufgaben = []
+    for g in (H["fehler_gruppen"]() or []):
+        schluessel = f"{Path(g['datei']).name}:{g['fehler'].split(':')[0]}"
+        aufgaben.append({"art": "reparatur", "schluessel": schluessel,
+                         "titel": f"Fehler in {Path(g['datei']).name}: {g['fehler'][:80]}",
+                         "auftrag": f"Dieser Fehler ist {g.get('anzahl', 1)}× aufgetreten:\n{g['fehler']}\n\n"
+                                    f"Datei {Path(g['datei']).name}, Zeile {g.get('zeile')}.\nAblauf:\n{g.get('ablauf', '')[-2500:]}"})
+    for b in _beobachtungen():
+        aufgaben.append({"art": "reparatur", "schluessel": f"{b['ort']}:{b.get('fehler', '')[:60]}",
+                         "titel": f"{b['ort']}: {b.get('fehler', '')[:80]}",
+                         "auftrag": f"Watson hat selbst bemerkt ({b['ort']}):\n{b.get('fehler', '')}\n\n"
+                                    "Finde die Ursache im Programm und behebe sie."})
+    aufgaben = [a for a in aufgaben if d["versuche"].get(a["schluessel"], 0) < MAX_VERSUCHE][:2]
+    wunsch = _offener_wunsch()
+    if wunsch and d["versuche"].get("wunsch:" + wunsch[:80], 0) < MAX_VERSUCHE:
+        text = re.sub(r"^- \[ \] [\d.: ]+:\s*", "", wunsch)
+        aufgaben.append({"art": "verbesserung", "schluessel": "wunsch:" + wunsch[:80], "zeile": wunsch,
+                         "titel": text[:100], "auftrag": "Wunsch an die Werkstatt (vom Nutzer oder von Watson):\n" + text})
+    else:
+        datei = _jagd_datei(d)
+        if datei:
+            aufgaben.append({"art": "reparatur", "schluessel": "jagd:" + datei, "jagd": datei,
+                             "titel": f"Fehlersuche in {datei}",
+                             "auftrag": f"Lies {datei} ganz und die Stellen, die es benutzen. Suche ECHTE Fehler "
+                                        "(Absturz, falsches Ergebnis, Datenverlust, Wettlauf zwischen Threads). Wenn du "
+                                        "keinen echten Fehler mit konkretem Ablauf findest: ändere NICHTS. Stil zählt nicht."})
+    return aufgaben
+
+
+# ---------- Ablauf ----------
+def _neu(aufgabe):
+    with _lock:
+        d = _laden()
+        nr = d["naechste"]
+        d["naechste"] += 1
+        d["versuche"][aufgabe["schluessel"]] = d["versuche"].get(aufgabe["schluessel"], 0) + 1
+        if aufgabe.get("jagd"):
+            d["jagd"][aufgabe["jagd"]] = time.time()
+        e = {"nr": nr, "zeit": time.time(), "datum": time.strftime("%d.%m.%Y %H:%M"), "art": aufgabe["art"],
+             "titel": aufgabe["titel"], "schluessel": aufgabe["schluessel"], "wunsch_zeile": aufgabe.get("zeile"),
+             "status": "laeuft", "grund": "", "erklaerung": "", "dateien": [], "gruende": [], "urteile": []}
+        d["eintraege"].append(e)
+        d["eintraege"] = d["eintraege"][-200:]
+        _speichern(d)
+    return nr
+
+
+def _bearbeiten(aufgabe):
+    """Eine Aufgabe von der Werkbank bis zum Einbau. -> Eintrag"""
+    nr = _neu(aufgabe)
+    programm = Path(H["programm"])
+    vorher = H["gesundheit"](programm)
+    w = werkbank.anlegen(programm, _ordner() / "werkbaenke")
+    _setzen(nr, werkbank=str(w))
+    behalten = False
+    try:
+        auftrag = aufgabe["auftrag"] + "\n\nMASSSTAB (Richtschnur):\n" + H["massstab"]()
+        r = H["bauen"](w, auftrag, aufgabe["art"])
+        if not r["ok"]:
+            return _setzen(nr, status="fehlgeschlagen", grund=r["grund"])
+        aend = werkbank.aenderungen(programm, w)
+        erkl = programmierer.erklaerung(r["text"])
+        if not aend:
+            return _setzen(nr, status="nichts_geaendert", erklaerung=erkl)
+        dateien = [a["datei"] for a in aend]
+        _setzen(nr, dateien=dateien, erklaerung=erkl)
+        if len(aend) > MAX_DATEIEN or sum(a["zeilen"] for a in aend) > MAX_ZEILEN:
+            return _setzen(nr, status="abgelehnt", grund="Änderung zu groß für eine Nacht")
+        if aufgabe["art"] == "reparatur" and not any(a["datei"].startswith("tests/") and a["art"] != "geloescht"
+                                                    for a in aend):
+            return _setzen(nr, status="abgelehnt", grund="Reparatur ohne Test, der den Fehler beweist")
+        nachher = H["gesundheit"](w)
+        if not nachher["ok"] or gesundheit.neue_funde(vorher, nachher):
+            return _setzen(nr, status="abgelehnt", grund="Tests oder Prüfprogramme in der Werkbank nicht grün")
+        patch = werkbank.patch(programm, w)
+        (_ordner() / f"{nr}.patch").write_text(patch, encoding="utf-8")
+        rat = programmierer.ratgeber_urteil(patch, f"{aufgabe['art']}: {aufgabe['titel']}", H["massstab"](),
+                                            H["ratgeber"]())
+        _setzen(nr, urteile=[{k: u[k] for k in ("wer", "urteil", "grund")} for u in rat["urteile"]])
+        if rat["ja"] < 2:
+            return _setzen(nr, status="abgelehnt", grund=f"Ratgeber nicht einig ({rat['ja']} Ja, nötig sind 2)")
+        st = schutz.einstufen(aend, patch, rat["urteile"])
+        if st["frag_jim"]:
+            behalten = True
+            e = _setzen(nr, status="wartet_auf_jim", gruende=st["gruende"])
+            H["melden"]({"art": "frage", "nr": nr, "titel": aufgabe["titel"],
+                         "text": "Ich möchte etwas verbessern, das " + "; ".join(st["gruende"]) + ". Einbauen?"})
+            return e
+        return einbauen(nr, _werkbank_behalten=True) and _eintrag(nr)[1]
+    finally:
+        if not behalten:
+            werkbank.wegwerfen(w)
+
+
+def einbauen(nr, _werkbank_behalten=False):
+    d, e = _eintrag(nr)
+    if not e or not e.get("werkbank") or not Path(e["werkbank"]).exists():
+        return {"error": "Diese Verbesserung gibt es nicht (mehr)."}
+    programm, w = Path(H["programm"]), Path(e["werkbank"])
+    dateien = e["dateien"]
+    sicherung = _ordner() / "sicherung" / str(nr)
+    marke = Path(H["daten"]) / "einbau-laeuft.json"
+    marke.write_text(json.dumps({"nr": nr, "dateien": dateien, "sicherung": str(sicherung)}), encoding="utf-8")
+    try:
+        werkbank.uebertragen(w, programm, dateien, sicherung)
+        py = [x for x in dateien if x.endswith(".py") and "/" not in x] or ["watson_studio.py"]
+        ok, fehler = True, ""
+        for datei in py:
+            ok, fehler = H["probestart"](datei)
+            if not ok:
+                break
+        if ok and not H["gesundheit"](programm)["ok"]:
+            ok, fehler = False, "Tests im echten Programm nicht grün"
+        if not ok:
+            werkbank.zurueck(sicherung, programm, dateien)
+            _setzen(nr, status="zurueckgenommen", grund="Probestart nicht bestanden – alter Stand zurück: " + fehler[-200:])
+            return {"error": "Probestart nicht bestanden – ich habe den alten Stand zurückgeholt."}
+        _setzen(nr, status="eingebaut", sicherung=str(sicherung), eingebaut=time.strftime("%d.%m.%Y %H:%M"))
+        if e.get("wunsch_zeile"):
+            _wunsch_abhaken(e["wunsch_zeile"], nr)
+    finally:
+        marke.unlink(missing_ok=True)
+        if not _werkbank_behalten:
+            werkbank.wegwerfen(w)
+    _setzen(nr, werkstatt=werkstatt_uebernehmen(nr))
+    return {"ok": True, "hinweis": "Eingebaut. Aktiv nach dem nächsten Neustart von Walter."}
+
+
+def _wunsch_abhaken(zeile, nr):
+    p = Path(H["wuensche_datei"])
+    try:
+        text = p.read_text(encoding="utf-8")
+        p.write_text(text.replace(zeile, zeile.replace("- [ ] ", "- [x] ", 1) +
+                                  f" (Walter hat es selbst eingebaut, Nr. {nr})", 1), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def werkstatt_uebernehmen(nr):
+    """Wird in Schritt 6 ausgebaut: Änderung auch in die Werkstatt-Kopie (Git, nur lokal)."""
+    return "keine_werkstatt"
+
+
+def erlauben(nr):
+    """Jims Ja (mit Fingerabdruck) für eine Verbesserung, die seinen Schutz berührt."""
+    d, e = _eintrag(nr)
+    if not e or e["status"] != "wartet_auf_jim":
+        return {"error": "Hier wartet nichts auf dein Ja."}
+    return einbauen(nr)
+
+
+def ablehnen(nr):
+    d, e = _eintrag(nr)
+    if not e or e["status"] != "wartet_auf_jim":
+        return {"error": "Hier wartet nichts auf dein Ja."}
+    if e.get("werkbank"):
+        werkbank.wegwerfen(e["werkbank"])
+    _setzen(nr, status="abgelehnt", grund="Du hast Nein gesagt.")
+    return {"ok": True}
+
+
+def rueckgaengig(nr):
+    d, e = _eintrag(nr)
+    if not e or e["status"] != "eingebaut" or not e.get("sicherung"):
+        return {"error": "Nur eingebaute Verbesserungen lassen sich zurücknehmen."}
+    werkbank.zurueck(e["sicherung"], H["programm"], e["dateien"])
+    _setzen(nr, status="rueckgaengig")
+    return {"ok": True, "hinweis": "Alter Stand ist zurück. Aktiv nach dem nächsten Neustart von Walter."}
+
+
+def aufraeumen_nach_start():
+    """Wurde Walter mitten im Einbau beendet? Dann den alten Stand zurückholen."""
+    marke = Path(H["daten"]) / "einbau-laeuft.json"
+    if not marke.exists():
+        return False
+    try:
+        m = json.loads(marke.read_text(encoding="utf-8"))
+        werkbank.zurueck(m["sicherung"], H["programm"], m["dateien"])
+        _setzen(m["nr"], status="zurueckgenommen", grund="Watson wurde während des Einbaus beendet – alter Stand zurück.")
+    finally:
+        marke.unlink(missing_ok=True)
+    return True
+
+
+def nachtlauf():
+    """-> {"gemacht": [Einträge], "grund": str|None}"""
+    d = _laden()
+    gemacht, grund = [], None
+    for aufgabe in _aufgaben(d):
+        try:
+            e = _bearbeiten(aufgabe)
+        except Exception as ex:
+            e = None
+            grund = f"Fehler bei „{aufgabe['titel']}“: {ex}"[:300]
+        if e:
+            gemacht.append(e)
+            if e["status"] == "fehlgeschlagen" and any(a in e["grund"] for a in ABBRUCH):
+                grund = e["grund"]
+                break
+    eingebaut = [e for e in gemacht if e["status"] == "eingebaut"]
+    if eingebaut:
+        H["melden"]({"art": "bericht", "titel": "Heute Nacht verbessert",
+                     "text": "\n".join(f"• {e['titel']}: {e['erklaerung']}" for e in eingebaut) +
+                             "\n\nAktiv nach dem nächsten Neustart von Walter. Rückgängig geht im Menü → Verbesserungen."})
+    return {"gemacht": gemacht, "grund": grund}
