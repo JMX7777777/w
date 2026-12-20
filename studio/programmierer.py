@@ -1,0 +1,156 @@
+"""Programmierer und Ratgeber (20.12.2026): Walter verbessert sein Programm mit Claude Code – und holt sich Rat.
+
+bauen()            – Claude Code (Jims eigenes Abo) arbeitet in der WERKBANK (Kopie des Programms). Es darf dort nur
+                     lesen, schreiben und die Tests starten (`python -m pytest`), sonst nichts: keine anderen Befehle,
+                     keine MCP-Server, keine Einstellungen, kein API-Schlüssel (nie bezahlte API).
+ratgeber_urteil()  – Zwei (oder mehr) Ratgeber beurteilen die fertige Änderung: Hilft sie? Ist sie sicher?
+                     Dient sie dem Nutzer und ist sie im Einklang mit dem Maßstab (Jesus und die Bibel)?
+                     Berührt sie den Schutz des Nutzers oder geht sie nach außen?
+ratgeber_liste()   – Wer berät: Claude Code (als Prüfer, ohne Werkzeuge), dann der ChatGPT-Plan (falls verbunden),
+                     sonst starke kostenlose Gehirne. Die Fragen-Funktionen gibt Watson per init() hinein.
+"""
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import claude_code
+import gesundheit
+
+H = {}     # claude_pruefer(messages) -> (text, wer); chatgpt_frage(messages) -> (text, wer)|None;
+           # gratis_frage(messages, modelle) -> (text, wer); stark: [modelle]; chatgpt_bereit() -> bool
+
+WERKZEUGE_ERLAUBT = ["Read", "Edit", "Write", "Glob", "Grep", "Bash(python -m pytest:*)"]
+
+REGELN = {
+    "reparatur": ("1. Schreib ZUERST einen Test in tests/, der den Fehler zeigt, und lass ihn laufen: er muss rot sein.\n"
+                  "2. Repariere dann mit einer möglichst KLEINEN Änderung, bis der Test grün ist.\n"
+                  "3. Lass am Ende ALLE Tests laufen (python -m pytest tests -q): alles muss grün sein."),
+    "verbesserung": ("1. Schreib ZUERST Tests in tests/, die das gewünschte Verhalten beschreiben (rot).\n"
+                     "2. Baue die Verbesserung so klein und klar wie möglich, bis die Tests grün sind.\n"
+                     "3. Lass am Ende ALLE Tests laufen (python -m pytest tests -q): alles muss grün sein."),
+}
+
+
+def _prompt(auftrag, art):
+    return (
+        "Du bist der Programmierer von Watson (persönlicher Assistent des Nutzers; Python 3.12, Windows, pywebview, "
+        "Handy-Oberfläche handy.html). Du arbeitest in einer KOPIE des Programms (diesem Ordner). Nur hier darfst du "
+        "Dateien ändern.\n\n"
+        f"AUFTRAG ({art}):\n{auftrag}\n\n"
+        f"SO GEHST DU VOR:\n{REGELN.get(art, REGELN['verbesserung'])}\n\n"
+        "GRENZEN:\n"
+        "- Höchstens 6 Dateien und etwa 400 geänderte Zeilen. Keine großen Umbauten, keine neuen Pakete.\n"
+        "- Ändere nichts am Schutz des Nutzers (PIN, Passwort, Fingerabdruck, Zwei-Schritt-Anmeldung, "
+        "Datenschutz-Wächter, Tresor, Vertrauensstufen), außer der Auftrag verlangt es ausdrücklich.\n"
+        "- Nichts, was Geld kostet, etwas veröffentlicht/hochlädt oder Daten des Nutzers löscht.\n"
+        "- Kommentare und Texte für den Nutzer auf Deutsch, in einfachen Worten.\n"
+        "- Richtschnur ist Watsons Maßstab (Jesus und die Bibel): ehrlich, dienend, zum Wohl des Nutzers.\n"
+        "- Wenn der Auftrag nicht sinnvoll oder nicht sicher machbar ist: ändere NICHTS und erkläre warum.\n\n"
+        "Schreib als LETZTE Zeile genau: ERKLÄRUNG FÜR JIM: <ein bis zwei einfache Sätze, was du geändert hast "
+        "und was er davon merkt>")
+
+
+def _grund(text):
+    t = (text or "").lower()
+    if "limit" in t or "usage" in t or "rate" in t:
+        return "Grenze deines Claude-Abos erreicht"
+    if "login" in t or "api key" in t or "authenticat" in t or "oauth" in t:
+        return "Claude Code ist nicht angemeldet"
+    return "Claude Code meldet einen Fehler: " + " ".join(str(text or "unbekannt").split())[:200]
+
+
+def bauen(werkbank, auftrag, art, starten=subprocess.run, timeout=1800):
+    """Claude Code arbeitet in der Werkbank. -> {"ok", "text", "grund"}"""
+    exe = claude_code.finden()
+    if not exe:
+        return {"ok": False, "text": "", "grund": "Claude Code fehlt"}
+    args = [exe, "-p", "--tools", "Read,Edit,Write,Glob,Grep,Bash", "--allowedTools", *WERKZEUGE_ERLAUBT,
+            "--permission-mode", "acceptEdits", "--strict-mcp-config", "--setting-sources", "",
+            "--no-session-persistence", "--model", "sonnet", "--output-format", "json"]
+    env = {k: v for k, v in os.environ.items() if k not in claude_code.ENTFERNEN}
+    # „python“ in der Werkbank = Watsons eigenes Python (dort ist pytest installiert)
+    env["PATH"] = str(Path(gesundheit._python()).parent) + os.pathsep + env.get("PATH", "")
+    try:
+        r = starten(args, input=_prompt(auftrag, art), capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", timeout=timeout, cwd=str(werkbank), env=env,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "text": "", "grund": "zu lange"}
+    except OSError as e:
+        return {"ok": False, "text": "", "grund": f"Claude Code konnte nicht starten ({e})"}
+    d = None
+    for zeile in (r.stdout or "").strip().splitlines() or [r.stdout or ""]:
+        try:
+            e = json.loads(zeile)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and (e.get("type") == "result" or "result" in e):
+            d = e
+    if d is None:
+        return {"ok": False, "text": "", "grund": _grund(r.stderr or r.stdout)}
+    if d.get("is_error") or d.get("subtype") not in (None, "success"):
+        return {"ok": False, "text": str(d.get("result") or ""), "grund": _grund(d.get("result") or d.get("subtype"))}
+    return {"ok": True, "text": str(d.get("result") or ""), "grund": ""}
+
+
+def erklaerung(text):
+    """Die Zeile „ERKLÄRUNG FÜR JIM: …“ aus Claudes Antwort (sonst der letzte Satz)."""
+    m = re.search(r"ERKL[ÄA]RUNG F[ÜU]R JIM\s*:\s*(.+)", text or "", re.I)
+    if m:
+        return m.group(1).strip()[:400]
+    zeilen = [z.strip() for z in (text or "").splitlines() if z.strip()]
+    return zeilen[-1][:400] if zeilen else ""
+
+
+# ---------------- Ratgeber ----------------
+JA_NEIN = lambda feld, text: (lambda m: None if not m else m.group(1).upper() == "JA")(
+    re.search(feld + r"\s*[:：]\s*\**\s*(JA|NEIN)", text or "", re.I))
+
+
+def ratgeber_urteil(patch, zweck, massstab, fragen):
+    """-> {"ja": int, "urteile": [{"wer", "urteil": bool|None, "schutz", "aussen", "grund"}]}"""
+    nachricht = [
+        {"role": "system", "content": "Du bist ein sehr erfahrener, vorsichtiger Python-Entwickler und Ratgeber. "
+                                      "Du prüfst Änderungen an einem persönlichen Assistenten ehrlich und gründlich."},
+        {"role": "user", "content":
+            f"Watson möchte diese Änderung an seinem eigenen Programm einbauen.\n\nZWECK: {zweck}\n\n"
+            f"MAẞSTAB DES NUTZERS (Richtschnur):\n{massstab}\n\n--- ÄNDERUNG (Patch) ---\n{patch[:60000]}\n\n"
+            "Prüfe: Erfüllt sie den Zweck? Ist sie sicher (keine neuen Fehler, nichts anderes kaputt)? Dient die "
+            "Änderung dem Nutzer und ist sie im Einklang mit dem Maßstab? Berührt sie den Schutz des Nutzers "
+            "(PIN, Passwort, Fingerabdruck, Anmeldung, Datenschutz-Wächter, Tresor, Vertrauensstufen)? Geht sie nach "
+            "außen (Geld, Veröffentlichen/Hochladen, Löschen von Nutzerdaten)?\n\n"
+            "Antworte GENAU so:\nURTEIL: JA oder NEIN\nSCHUTZ: JA oder NEIN\nAUSSEN: JA oder NEIN\n"
+            "BEGRÜNDUNG: ein bis drei Sätze"}]
+    urteile = []
+    for f in fragen:
+        try:
+            antwort = f(nachricht)
+        except Exception as e:
+            antwort, fehler = None, str(e)[:120]
+        else:
+            fehler = ""
+        text, wer = antwort if antwort else ("", getattr(f, "wer", "unbekannt"))
+        u = JA_NEIN("URTEIL", text)
+        urteile.append({"wer": wer, "urteil": u, "schutz": bool(JA_NEIN("SCHUTZ", text)),
+                        "aussen": bool(JA_NEIN("AUSSEN", text)),
+                        "grund": (text.strip()[:1500] if text else fehler or "keine Antwort")})
+    return {"ja": sum(1 for u in urteile if u["urteil"] is True), "urteile": urteile}
+
+
+def init(**helfer):
+    H.update(helfer)
+
+
+def ratgeber_liste(cfg=None):
+    """Claude Code zuerst; dann ChatGPT-Plan, falls verbunden; sonst zwei starke kostenlose Gehirne."""
+    liste = []
+    if H.get("claude_pruefer") and claude_code.finden():
+        liste.append(H["claude_pruefer"])
+    if H.get("chatgpt_bereit") and H["chatgpt_bereit"]() and H.get("chatgpt_frage"):
+        liste.append(H["chatgpt_frage"])
+    else:
+        for m in (H.get("stark") or [])[:2]:
+            liste.append(lambda messages, m=m: H["gratis_frage"](messages, [m]))
+    return liste
