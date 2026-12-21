@@ -15,7 +15,7 @@ Get-ChildItem $Studio -Filter *.py | Where-Object { $_.Name -notlike "test*" } |
 Copy-Item (Join-Path $Studio "assets") (Join-Path $Prog "assets") -Recurse
 Copy-Item (Join-Path $Studio "tests") (Join-Path $Prog "tests") -Recurse -Exclude "__pycache__"   # Gesundheits-Check braucht die Tests
 Copy-Item (Join-Path $Studio "eigene-stimme") (Join-Path $Prog "eigene-stimme") -Recurse   # Anleitung + Einrichtung eigene Stimme
-Copy-Item (Join-Path $Studio "bibel") (Join-Path $Prog "bibel") -Recurse   # Lutherbibel 1912 (gemeinfrei) zum Nachschlagen offline
+Copy-Item (Join-Path $Studio "bibel") (Join-Path $Prog "bibel") -Recurse   # Menge-Bibel 1939 + Lutherbibel 1912 (gemeinfrei) zum Nachschlagen offline
 [IO.File]::WriteAllText((Join-Path $Prog "deinstallieren.ps1"), [IO.File]::ReadAllText((Join-Path $Root "deinstallieren.ps1")), $utf8bom)
 # Sicherheits-Prüfung: nichts Persönliches im Paket
 $verboten = "einstellungen.json", "watson.db", "protokoll.log", "mcp.json"

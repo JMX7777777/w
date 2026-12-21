@@ -799,7 +799,7 @@ def _nachschlagen(frage):
         if bibel.glaubensfrage(frage):
             verse = bibel.suchen(frage, 4)
             if verse:
-                teile.append("Aus der Bibel (Luther 1912):\n" + bibel.als_text(verse)[:900])
+                teile.append(f"Aus der Bibel ({bibel.TITEL[bibel.STANDARD]}):\n" + bibel.als_text(verse)[:900])
     except Exception:
         pass
     try:

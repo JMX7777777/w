@@ -63,6 +63,29 @@ def test_ganze_bibel_liegt_bei():
     assert any(v["stelle"] == "Matthäus 2,1" and "Bethlehem" in v["text"] for v in verse)
 
 
+def test_menge_ist_standard_luther_auf_wunsch():
+    bibel._CACHE.clear()
+    assert bibel.STANDARD == "menge" and "Menge" in bibel.TITEL["menge"]
+    menge = bibel.stelle("Johannes 3,16")[0]["text"]
+    luther = bibel.stelle("Johannes 3,16", uebersetzung="luther")[0]["text"]
+    assert menge.startswith("Denn so sehr hat Gott") and luther.startswith("Also hat Gott")
+    assert len(bibel.laden(uebersetzung="menge")) > 31000
+
+
+def test_menge_ohne_fussnoten_und_markup():
+    import re
+    verse = bibel.laden(uebersetzung="menge")
+    assert not [v for v in verse if re.search(r"[<>{}✲*]", v["text"])]
+    assert {v["buch"] for v in verse} == set(bibel.BUCHNAME)
+
+
+def test_werkzeug_waehlt_uebersetzung():
+    assert "Also hat Gott" in bibel.werkzeug({"stelle": "Johannes 3,16", "uebersetzung": "luther"})
+    assert "Denn so sehr" in bibel.werkzeug({"stelle": "Johannes 3,16"})
+    beide = bibel.werkzeug({"stelle": "Johannes 3,16", "uebersetzung": "beide"})
+    assert "Menge" in beide and "Luther" in beide and "Also hat Gott" in beide and "Denn so sehr" in beide
+
+
 def _stellen(frage):
     bibel._CACHE.clear()
     return [v["stelle"] for v in bibel.suchen(frage, anzahl=6)]

@@ -1,4 +1,6 @@
 """Bibel offline (20.12.2026): die Lutherbibel 1912 (gemeinfrei) liegt bei Walter auf dem Laptop.
+Seit 21.12.2026 auch die Menge-Bibel 1939 (gemeinfrei, genauer und leichter zu lesen) – sie ist jetzt der Standard,
+Luther 1912 gibt es auf Wunsch oder zum Vergleich („beide“).
 
 Wozu: Das eigene, kleine Gehirn weiß wenig und rät sonst (gemessen: „Nazareth“ statt Bethlehem). Bei Glaubensfragen
 bekommt es die passenden Verse mitgeliefert und antwortet aus der Schrift. Auch die großen Gehirne können über das
@@ -9,7 +11,11 @@ import math
 import re
 from pathlib import Path
 
-PFAD = Path(__file__).resolve().parent / "bibel" / "luther1912.txt.gz"
+ORDNER = Path(__file__).resolve().parent / "bibel"
+DATEI = {"menge": "menge1939.txt.gz", "luther": "luther1912.txt.gz"}
+TITEL = {"menge": "Menge-Bibel 1939", "luther": "Lutherbibel 1912"}
+STANDARD = "menge"
+PFAD = ORDNER / DATEI[STANDARD]
 _CACHE = {}
 
 BUECHER = [
@@ -64,9 +70,17 @@ def _woerter(text):
     return [w[:6] for w in re.findall(r"[a-zäöüß]{3,}", (text or "").lower()) if w not in STOP]
 
 
-def laden(pfad=None):
+def _pfad(pfad=None, uebersetzung=None):
+    if pfad:
+        return Path(pfad)
+    if uebersetzung in DATEI:
+        return ORDNER / DATEI[uebersetzung]
+    return Path(PFAD)
+
+
+def laden(pfad=None, uebersetzung=None):
     """-> Liste aller Verse [{"stelle": "Matthäus 2,1", "buch", "kapitel", "vers", "text"}] (einmal geladen)."""
-    pfad = Path(pfad or PFAD)
+    pfad = _pfad(pfad, uebersetzung)
     if pfad in _CACHE:
         return _CACHE[pfad]["verse"]
     verse = []
@@ -93,14 +107,15 @@ def _themen(frage, pfad):
     return out
 
 
-def suchen(frage, anzahl=3, pfad=None):
+def suchen(frage, anzahl=3, pfad=None, uebersetzung=None):
     """Die Verse, die am besten zur Frage passen: zuerst Kernstellen zum Thema, dann Wortsuche (seltene gemeinsame
     Wörter zählen mehr; beim besten Treffer kommen die Nachbarverse mit). -> Liste wie laden()"""
+    pfad = _pfad(pfad, uebersetzung)
     verse = laden(pfad)
     kern = _themen(frage, pfad)
     if kern:
         return kern[:max(anzahl, 4)]
-    index = _CACHE[Path(pfad or PFAD)]["index"]
+    index = _CACHE[pfad]["index"]
     q = set(_woerter(frage))
     punkte = {}
     for w in q:
@@ -139,7 +154,7 @@ def _buch(name):
     return None
 
 
-def stelle(text, pfad=None):
+def stelle(text, pfad=None, uebersetzung=None):
     """Bibelstelle lesen, z. B. „Johannes 3,16“, „Joh 3,16-18“, „Psalm 23:1“, „1. Mose 1,1“. -> Liste"""
     m = re.match(r"^\s*((?:[1-3]\.?\s*)?[A-Za-zÄÖÜäöü]+)\s+(\d+)[,:](\d+)(?:\s*-\s*(\d+))?\s*$", text or "")
     if not m:
@@ -149,7 +164,7 @@ def stelle(text, pfad=None):
         return []
     k, von = int(m.group(2)), int(m.group(3))
     bis = int(m.group(4) or von)
-    return [v for v in laden(pfad) if v["buch"] == code and v["kapitel"] == k and von <= v["vers"] <= min(bis, von + 30)]
+    return [v for v in laden(pfad, uebersetzung) if v["buch"] == code and v["kapitel"] == k and von <= v["vers"] <= min(bis, von + 30)]
 
 
 def glaubensfrage(text):
@@ -162,21 +177,29 @@ def als_text(verse):
 
 TOOL = {"type": "function", "function": {
     "name": "watson__bibel_nachschlagen",
-    "description": "Liest Bibelstellen aus der Lutherbibel 1912 (offline) oder sucht passende Verse zu einem Thema. "
+    "description": "Liest Bibelstellen (offline) oder sucht passende Verse zu einem Thema. Standard ist die "
+                   "Menge-Bibel 1939 (genau, gut lesbar); Luther 1912 auf Wunsch oder „beide“ zum Vergleich. "
                    "Nutze es bei Glaubensfragen, statt aus dem Gedächtnis zu zitieren.",
     "parameters": {"type": "object", "properties": {
         "stelle": {"type": "string", "description": "Bibelstelle, z. B. „Johannes 3,16“ oder „Psalm 23,1-6“"},
-        "suche": {"type": "string", "description": "Stichworte, z. B. „Vergebung Feinde lieben“"}}}}}
+        "suche": {"type": "string", "description": "Stichworte, z. B. „Vergebung Feinde lieben“"},
+        "uebersetzung": {"type": "string", "enum": ["menge", "luther", "beide"],
+                         "description": "Welche Bibel: menge (Standard), luther oder beide"}}}}}
 
 
 NAME = TOOL["function"]["name"]
 
 
 def werkzeug(args):
+    wahl = (args.get("uebersetzung") or STANDARD).lower()
+    if wahl == "beide":
+        teile = [werkzeug({**args, "uebersetzung": u}) for u in ("menge", "luther")]
+        return f"{TITEL['menge']}:\n{teile[0]}\n\n{TITEL['luther']}:\n{teile[1]}"
+    u = wahl if wahl in DATEI else None     # None -> PFAD (Standard)
     if args.get("stelle"):
-        v = stelle(args["stelle"])
+        v = stelle(args["stelle"], uebersetzung=u)
         return als_text(v) if v else f"Die Stelle „{args['stelle']}“ habe ich nicht gefunden."
     if args.get("suche"):
-        v = suchen(args["suche"], 5)
+        v = suchen(args["suche"], 5, uebersetzung=u)
         return als_text(v) if v else "Dazu habe ich keine passenden Verse gefunden."
     return "Bitte eine Stelle oder Stichworte angeben."
