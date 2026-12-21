@@ -8,12 +8,15 @@ Werkzeug „bibel_nachschlagen“ Bibelstellen lesen oder suchen – ohne Intern
 """
 import gzip
 import math
+import os
 import re
 from pathlib import Path
 
 ORDNER = Path(__file__).resolve().parent / "bibel"
 DATEI = {"menge": "menge1939.txt.gz", "luther": "luther1912.txt.gz"}
-TITEL = {"menge": "Menge-Bibel 1939", "luther": "Lutherbibel 1912"}
+TITEL = {"menge": "Menge-Bibel 1939", "luther": "Lutherbibel 1912", "walter": "Walter-Fassung nach Luther 1912"}
+# Walter-Fassung (bibel_modern.py): wächst Buch für Buch, liegt in den Daten (je Buch eine .txt), nicht im Programm
+WALTER_ORDNER = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_modern"
 STANDARD = "menge"
 PFAD = ORDNER / DATEI[STANDARD]
 _CACHE = {}
@@ -75,16 +78,32 @@ def _pfad(pfad=None, uebersetzung=None):
         return Path(pfad)
     if uebersetzung in DATEI:
         return ORDNER / DATEI[uebersetzung]
+    if uebersetzung == "walter":
+        return WALTER_ORDNER
     return Path(PFAD)
+
+
+def _rohtext(pfad):
+    if pfad.is_dir():
+        return "\n".join(f.read_text(encoding="utf-8") for f in sorted(pfad.glob("*.txt")))
+    return gzip.decompress(pfad.read_bytes()).decode("utf-8")
+
+
+def _stand(pfad):
+    """Ordner (Walter-Fassung) ändert sich, wenn ein Buch fertig wird -> dann neu laden."""
+    if pfad.is_dir():
+        return tuple((f.name, f.stat().st_mtime) for f in sorted(pfad.glob("*.txt")))
+    return None
 
 
 def laden(pfad=None, uebersetzung=None):
     """-> Liste aller Verse [{"stelle": "Matthäus 2,1", "buch", "kapitel", "vers", "text"}] (einmal geladen)."""
     pfad = _pfad(pfad, uebersetzung)
-    if pfad in _CACHE:
+    stand = _stand(pfad)
+    if pfad in _CACHE and _CACHE[pfad].get("stand") == stand:
         return _CACHE[pfad]["verse"]
     verse = []
-    for z in gzip.decompress(pfad.read_bytes()).decode("utf-8").splitlines():
+    for z in _rohtext(pfad).splitlines():
         m = ZEILE.match(z.strip())
         if m and m.group(1) in BUCHNAME:
             b, k, v, t = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
@@ -93,7 +112,7 @@ def laden(pfad=None, uebersetzung=None):
     for i, v in enumerate(verse):
         for w in set(_woerter(v["text"])):
             index.setdefault(w, []).append(i)
-    _CACHE[pfad] = {"verse": verse, "index": index}
+    _CACHE[pfad] = {"verse": verse, "index": index, "stand": stand}
     return verse
 
 
@@ -175,16 +194,36 @@ def als_text(verse):
     return "\n".join(f"{v['stelle']}: {v['text']}" for v in verse)
 
 
+def als_lesetext(verse, titel=None):
+    """Zum Lesen (Wunsch Jim, 21.12.2026): oben die Bibelstelle als Überschrift, darunter Fließtext ohne
+    Versnummern. Zusammenhängende Verse bilden einen Abschnitt; die Nummern bleiben intern gespeichert."""
+    gruppen = []
+    for v in verse:
+        g = gruppen[-1] if gruppen else None
+        if g and g[-1]["buch"] == v["buch"] and g[-1]["kapitel"] == v["kapitel"] and g[-1]["vers"] + 1 == v["vers"]:
+            g.append(v)
+        else:
+            gruppen.append([v])
+    bloecke = []
+    for i, g in enumerate(gruppen):
+        kopf = g[0]["stelle"] + (f"–{g[-1]['vers']}" if len(g) > 1 else "")
+        zusatz = f" ({titel})" if titel and i == 0 else ""
+        bloecke.append(f"**{kopf}**{zusatz}\n\n" + " ".join(v["text"] for v in g))
+    return "\n\n".join(bloecke)
+
+
 TOOL = {"type": "function", "function": {
     "name": "watson__bibel_nachschlagen",
     "description": "Liest Bibelstellen (offline) oder sucht passende Verse zu einem Thema. Standard ist die "
                    "Menge-Bibel 1939 (genau, gut lesbar); Luther 1912 auf Wunsch oder „beide“ zum Vergleich. "
-                   "Nutze es bei Glaubensfragen, statt aus dem Gedächtnis zu zitieren.",
+                   "Nutze es bei Glaubensfragen, statt aus dem Gedächtnis zu zitieren. Gib Bibeltext so weiter, wie er "
+                   "kommt: die Stelle als Überschrift, darunter Fließtext ohne Versnummern.",
     "parameters": {"type": "object", "properties": {
         "stelle": {"type": "string", "description": "Bibelstelle, z. B. „Johannes 3,16“ oder „Psalm 23,1-6“"},
         "suche": {"type": "string", "description": "Stichworte, z. B. „Vergebung Feinde lieben“"},
-        "uebersetzung": {"type": "string", "enum": ["menge", "luther", "beide"],
-                         "description": "Welche Bibel: menge (Standard), luther oder beide"}}}}}
+        "uebersetzung": {"type": "string", "enum": ["menge", "luther", "walter", "beide"],
+                         "description": "Welche Bibel: menge (Standard), luther, walter (Walter-Fassung in heutigem "
+                                        "Deutsch nach Luther 1912, noch im Entstehen) oder beide (Menge + Luther)"}}}}}
 
 
 NAME = TOOL["function"]["name"]
@@ -193,13 +232,15 @@ NAME = TOOL["function"]["name"]
 def werkzeug(args):
     wahl = (args.get("uebersetzung") or STANDARD).lower()
     if wahl == "beide":
-        teile = [werkzeug({**args, "uebersetzung": u}) for u in ("menge", "luther")]
-        return f"{TITEL['menge']}:\n{teile[0]}\n\n{TITEL['luther']}:\n{teile[1]}"
-    u = wahl if wahl in DATEI else None     # None -> PFAD (Standard)
+        return "\n\n".join(werkzeug({**args, "uebersetzung": u}) for u in ("menge", "luther"))
+    u = wahl if wahl in DATEI or wahl == "walter" else None     # None -> PFAD (Standard)
+    titel = TITEL[u or STANDARD]
     if args.get("stelle"):
         v = stelle(args["stelle"], uebersetzung=u)
-        return als_text(v) if v else f"Die Stelle „{args['stelle']}“ habe ich nicht gefunden."
+        if not v and u == "walter":
+            return f"„{args['stelle']}“ ist in der Walter-Fassung noch nicht fertig. Nimm solange menge oder luther."
+        return als_lesetext(v, titel) if v else f"Die Stelle „{args['stelle']}“ habe ich nicht gefunden."
     if args.get("suche"):
         v = suchen(args["suche"], 5, uebersetzung=u)
-        return als_text(v) if v else "Dazu habe ich keine passenden Verse gefunden."
+        return als_lesetext(v, titel) if v else "Dazu habe ich keine passenden Verse gefunden."
     return "Bitte eine Stelle oder Stichworte angeben."

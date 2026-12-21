@@ -86,6 +86,30 @@ def test_werkzeug_waehlt_uebersetzung():
     assert "Menge" in beide and "Luther" in beide and "Also hat Gott" in beide and "Denn so sehr" in beide
 
 
+def test_lesetext_ohne_versnummern(probe):
+    verse = bibel.stelle("Johannes 3,16-17", pfad=probe)
+    t = bibel.als_lesetext(verse, "Menge-Bibel 1939")
+    kopf, text = t.split("\n\n", 1)
+    assert kopf == "**Johannes 3,16–17** (Menge-Bibel 1939)"
+    assert text.startswith("Also hat Gott") and "selig werde." in text
+    assert not any(ch.isdigit() for ch in text)
+
+
+def test_lesetext_mehrere_abschnitte(probe):
+    verse = bibel.stelle("Matthäus 2,1", pfad=probe) + bibel.stelle("Johannes 3,16", pfad=probe)
+    t = bibel.als_lesetext(verse)
+    assert "**Matthäus 2,1**" in t and "**Johannes 3,16**" in t and "Bethlehem" in t
+
+
+def test_werkzeug_zeigt_lesetext():
+    bibel._CACHE.clear()
+    t = bibel.werkzeug({"stelle": "Hosea 1,1-8"})
+    assert t.startswith("**Hosea 1,1–8** (Menge-Bibel 1939)")
+    assert "Hosea 1,2:" not in t
+    einzeln = bibel.werkzeug({"stelle": "Hosea 1,4"})
+    assert einzeln.startswith("**Hosea 1,4**") and "\n\n" in einzeln
+
+
 def _stellen(frage):
     bibel._CACHE.clear()
     return [v["stelle"] for v in bibel.suchen(frage, anzahl=6)]
@@ -104,3 +128,13 @@ def test_seltenes_wort_reicht():
 def test_nachbarverse_beim_besten_treffer():
     s = _stellen("Was ist das vornehmste und größte Gebot?")
     assert "Matthäus 22,37" in s and "Matthäus 22,38" in s
+
+
+def test_walter_fassung_waechst_mit(tmp_path, monkeypatch):
+    monkeypatch.setattr(bibel, "WALTER_ORDNER", tmp_path)
+    bibel._CACHE.clear()
+    assert "noch nicht fertig" in bibel.werkzeug({"stelle": "Johannes 3,16", "uebersetzung": "walter"})
+    (tmp_path / "JOH.txt").write_text("JOH 3:16 So hat Gott die Welt geliebt.\n", encoding="utf-8")
+    t = bibel.werkzeug({"stelle": "Johannes 3,16", "uebersetzung": "walter"})
+    assert t == "**Johannes 3,16** (Walter-Fassung nach Luther 1912)\n\nSo hat Gott die Welt geliebt."
+    bibel._CACHE.clear()
