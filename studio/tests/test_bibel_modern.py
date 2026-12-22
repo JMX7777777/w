@@ -45,3 +45,25 @@ def test_pause_wenn_kontingent_hoch(tmp_path):
     assert m.warten_falls_noetig(tmp_path, protokoll=lambda t: None, schlafen=geschlafen.append) > 600
     (d / "MAT.json").write_text(json.dumps({"kontingent_danach": {"five_hour": 0.3}}), encoding="utf-8")
     assert m.warten_falls_noetig(tmp_path, protokoll=lambda t: None, schlafen=geschlafen.append) == 0
+
+def test_grenzen_reparieren_schiebt_satz_zurueck():
+    orig = [{"vers": 53, "text": "Der Gott Abrahams und der Gott Nahors, der Gott ihres Vaters sei Richter zwischen uns."},
+            {"vers": 54, "text": "Und Jakob schwur ihm bei der Furcht seines Vaters Isaak. Und Jakob opferte auf dem Berge und lud seine Brüder zum Essen."}]
+    neu = {53: "Der Gott Abrahams und der Gott Nahors, der Gott ihres Vaters, sei Richter zwischen uns. Und Jakob schwor bei der Furcht seines Vaters Isaak.",
+           54: "Und Jakob opferte auf dem Berg und lud seine Brüder zum Essen ein."}
+    r = m.grenzen_reparieren(orig, neu)
+    assert r[53].endswith("zwischen uns.") and r[54].startswith("Und Jakob schwor")
+    assert m.pruefen(orig, r) == []
+
+
+def test_grenzen_reparieren_gibt_auf_wenn_unpassend():
+    orig = [{"vers": 1, "text": "Ein Dieb kommt nur, daß er stehle, würge und umbringe."}]
+    assert m.grenzen_reparieren(orig, {1: "Ein Dieb kommt nur, um zu stehlen. Ich bin gekommen, damit sie das Leben haben und volle Genüge."}) is None
+
+def test_laengerer_vers_erlaubt_wenn_menge_auch_laenger():
+    orig = [{"vers": 14, "text": "und mit ihm zehn oberste Fürsten unter ihren Vaterhäusern, aus jeglichem Stamm Israels einen.",
+             "menge_len": 190}]
+    neu = {14: "und mit ihm zehn oberste Fürsten, aus jedem Vaterhaus einen, aus jedem Stamm Israels, jeder ein Haupt "
+               "seines Vaterhauses unter den Tausendschaften Israels."}
+    assert m.pruefen(orig, neu) == []
+    assert m.pruefen([{**orig[0], "menge_len": 0}], neu) != []

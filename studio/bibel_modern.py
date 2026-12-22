@@ -29,6 +29,8 @@ Regeln:
 - Modernisiere nur Sprache: heutige Rechtschreibung (dass, muss), heutige Endungen (führt statt führet,
   dem Haus statt dem Hause wo es natürlicher ist), natürlicher Satzbau (dass du ein Lehrer bist statt daß du bist ein Lehrer),
   heute unverständliche Wörter durch heutige ersetzen (z. B. „ward“ -> „wurde“, „jeglicher“ -> „jeder“, „also“ im Sinn von „so“ -> „so“).
+- Es soll schön und würdig klingen, wenn man es laut liest. Vermeide holprige Wort-für-Wort-Sätze; nimm dann das
+  passende Hauptwort (z. B. „Finsternis lag auf der Tiefe“ statt „es war finster auf der Tiefe“) – der Inhalt bleibt gleich.
 - Behalte bewährte biblische Wendungen: „Wahrlich, wahrlich, ich sage dir“, „der HERR“ (in Großbuchstaben, wo Luther es hat),
   „Reich Gottes“, „Gnade“, „Sünde“, „Fleisch“, „Geist“, „Herrlichkeit“.
 - Namen in heutiger Form (Jesus statt Jesu als Nominativ, sonst Luthers Namensformen behalten).
@@ -51,7 +53,9 @@ def _claude():
 
 def kapitel_luther(code, kap):
     """Verse der Vorlage; alte Zählmarken wie „[32:1]“ (andere Verszählung) fallen weg."""
-    return [{**v, "text": re.sub(r"^\s*\[\d+:\d+\]\s*", "", v["text"])}
+    menge = {v["vers"]: len(v["text"]) for v in bibel.laden(uebersetzung="menge")
+             if v["buch"] == code and v["kapitel"] == kap}
+    return [{**v, "text": re.sub(r"\s*\[\d+:\d+\]\s*", " ", v["text"]).strip(), "menge_len": menge.get(v["vers"], 0)}
             for v in bibel.laden(uebersetzung="luther") if v["buch"] == code and v["kapitel"] == kap]
 
 
@@ -63,6 +67,9 @@ def pruefen(original, neu):
     """-> Liste von Problemen (leer = gut). original: Verse aus laden(); neu: {versnummer: text}"""
     probleme = []
     soll = {v["vers"]: v["text"] for v in original}
+    # Die Luther-Datei (eBible) ist an manchen Stellen lückenhaft (z. B. Josua 22,14): ist derselbe Vers in der
+    # Menge-Bibel deutlich länger, darf die neue Fassung entsprechend länger sein.
+    oben = {v["vers"]: max(1.6, 1.3 * (v.get("menge_len") or 0) / max(len(v["text"]), 1)) for v in original}
     if set(neu) != set(soll):
         fehlt, zuviel = sorted(set(soll) - set(neu)), sorted(set(neu) - set(soll))
         probleme.append(f"Verse fehlen {fehlt} / zu viel {zuviel}")
@@ -71,13 +78,44 @@ def pruefen(original, neu):
         if not t:
             continue
         r = len(t) / max(len(alt), 1)
-        if (r < 0.6 or r > 1.6) and len(alt) > 25:
+        if (r < 0.6 or r > oben[n]) and len(alt) > 25:
             probleme.append(f"Vers {n}: Länge auffällig ({r:.2f})")
-        if sorted(re.findall(r"\d+", alt)) != sorted(re.findall(r"\d+", t)):
+        # „518heeft“ (Richter 11,25) = Datenrest in der Luther-Datei, keine echte Zahl
+        if sorted(re.findall(r"\d+", re.sub(r"\d+[a-zA-Z]+", "", alt))) != sorted(re.findall(r"\d+", t)):
             probleme.append(f"Vers {n}: Zahlen anders")
         if re.search(r"(?i)schlachter|anmerkung", t) or (re.search(r"(?i)übersetz", t) and "dolmetsch" not in alt):
             probleme.append(f"Vers {n}: fremder Text")
     return probleme
+
+
+def _saetze(text):
+    return [s for s in re.split(r"(?<=[.!?;:])\s+", text.strip()) if s]
+
+
+def grenzen_reparieren(original, neu):
+    """Die KI schiebt manchmal einen Satz über die Versgrenze, wie sie ihn aus anderen Bibeln kennt (z. B. 1. Mose
+    31,53/54). Bei zu langen Versen den letzten (oder ersten) Satz zum Nachbarvers zurückschieben – übernommen wird
+    das nur, wenn danach die ganze Prüfung besteht. -> reparierte Kopie oder None"""
+    if not pruefen(original, neu) or set(neu) != {v["vers"] for v in original}:
+        return None
+    versuch = dict(neu)
+    for v in sorted(versuch):
+        alt = next(o["text"] for o in original if o["vers"] == v)
+        if len(versuch[v]) / max(len(alt), 1) <= 1.6:
+            continue
+        s = _saetze(versuch[v])
+        for nach, wohin in ((v + 1, "vorne"), (v - 1, "hinten")):
+            if nach not in versuch or len(s) < 2:
+                continue
+            probe = dict(versuch)
+            if wohin == "vorne":
+                probe[v], probe[nach] = " ".join(s[:-1]), s[-1] + " " + probe[nach]
+            else:
+                probe[v], probe[nach] = " ".join(s[1:]), probe[nach] + " " + s[0]
+            if not [p for p in pruefen(original, probe) if p.startswith((f"Vers {v}:", f"Vers {nach}:"))]:
+                versuch = probe
+                break
+    return versuch if not pruefen(original, versuch) else None
 
 
 def _aufruf(prompt, modell, timeout=600):
@@ -130,6 +168,9 @@ def kapitel(code, kap, modell="sonnet", versuche=2):
         infos.append(info)
         neu = {int(m.group(1)): m.group(2) for m in map(ZEILE.match, text.splitlines()) if m}
         probleme = pruefen(original, neu)
+        repariert = grenzen_reparieren(original, neu) if probleme else None
+        if repariert:
+            neu, probleme = repariert, []
         if not probleme:
             break
     return neu, probleme, infos
@@ -208,7 +249,7 @@ Eine Lesehilfe – der Originaltext steht bei Walter zum Vergleich bereit.</p>
     return ziel
 
 
-GRENZE = 0.80     # ab 80 % verbrauchtem Kontingent Pause, damit für Walter und Jim genug bleibt
+GRENZE = float(os.environ.get("BIBEL_GRENZE") or 0.70)   # ab hier kein neues Buch (eins braucht bis ~10 %); Jim darf höher stellen
 
 
 def warten_falls_noetig(daten=None, protokoll=print, schlafen=time.sleep):
