@@ -27,7 +27,8 @@ import bibel_modern   # noqa: E402
 DATEN = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson"
 LEX_DE = DATEN / "bibel_lexikon_de.json"
 BIB_DE = DATEN / "bibliothek_de.json"
-GRENZE = float(os.environ.get("NACHT_GRENZE") or 0.70)
+GRENZE = float(os.environ.get("NACHT_GRENZE") or 0.70)            # 5-Stunden-Fenster
+GRENZE_WOCHE = float(os.environ.get("NACHT_GRENZE_WOCHE") or 0.50)  # Wochen-Fenster: genug übrig für Jim und Walter
 STAND = DATEN / "nacht_uebersetzen.json"
 
 ANWEISUNG = """Du übersetzt Einträge aus gemeinfreien bzw. frei lizenzierten Bibel-Lexika vom Englischen ins Deutsche,
@@ -152,10 +153,10 @@ def _pause_falls_noetig(info, protokoll):
     k = info.get("kontingent") or {}
     bis = 0
     for name, wert in k.items():
-        if (wert or 0) >= GRENZE:
+        if (wert or 0) >= (GRENZE_WOCHE if "seven" in name else GRENZE):
             bis = max(bis, float((info.get("frei_ab") or {}).get(name) or time.time() + 3600))
     if bis > time.time():
-        protokoll(f"Kontingent {k} über {int(GRENZE * 100)} % – Pause bis {time.strftime('%H:%M', time.localtime(bis))}")
+        protokoll(f"Kontingent {k} über der Grenze – Pause bis {time.strftime('%H:%M', time.localtime(bis))}")
         _speichern(STAND, {"pause_bis": bis})
         time.sleep(bis - time.time() + 120)
         _speichern(STAND, {"pause_bis": 0})

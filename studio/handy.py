@@ -31,6 +31,18 @@ import zweistufe
 
 PORT = 8765
 HIER = Path(__file__).resolve().parent
+SW_JS = """// Walter: Seite auch ohne Verbindung öffnen (nur die Seite selbst, nie /api)
+const C = "walter-v1";
+self.addEventListener("install", e => self.skipWaiting());
+self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api")) return;
+  if (!["/", "/index.html", "/markdown.js", "/i18n.js", "/logo.png", "/manifest.json"].includes(u.pathname)) return;
+  e.respondWith(fetch(e.request).then(r => { if (r.ok) { const k = r.clone(); caches.open(C).then(c => c.put(e.request, k)); } return r; })
+    .catch(() => caches.match(e.request)));
+});
+"""
 SITZUNGEN = {}                    # sha256(token) -> ablauf (nur Hashes werden gespeichert)
 SITZUNGS_DATEI = pfade.DATEN / "handy_sitzungen.json"
 
@@ -488,6 +500,8 @@ class Handler(BaseHTTPRequestHandler):
                                        "display": "standalone", "background_color": "#16181c", "theme_color": "#185FA5",
                                        "icons": [{"src": "/logo.png", "sizes": "512x512", "type": "image/png"}]},
                                  "application/manifest+json")
+        if pfad == "/sw.js":                        # Offline-Lesen (22.12.2026): Seite aus dem Speicher, wenn der Laptop aus ist
+            return self._antwort(200, SW_JS.encode("utf-8"), "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"})
         if pfad == "/markdown.js":
             return self._antwort(200, (HIER / "markdown.js").read_bytes(), "text/javascript; charset=utf-8")
         if pfad == "/i18n.js":
@@ -622,6 +636,9 @@ class Handler(BaseHTTPRequestHandler):
             ue = d.get("uebersetzung") if d.get("uebersetzung") in bibel.TITEL else ("walter" if hat_walter else bibel.STANDARD)
             if ue == "walter" and not hat_walter:
                 ue = bibel.STANDARD
+            if aktion == "bibel_offline":             # ganze Bibel fürs Handy (Lesen ohne Laptop)
+                return {"uebersetzung": ue, "titel": bibel.TITEL.get(ue, ue), "buecher": bibel.inhalt(ue),
+                        "verse": [[v["buch"], v["kapitel"], v["vers"], v["text"]] for v in bibel.laden(uebersetzung=ue)]}
             if aktion == "bibel_inhalt":
                 return {"buecher": bibel.inhalt(ue), "uebersetzung": ue,
                         "fassungen": [[k, v] for k, v in bibel.TITEL.items()

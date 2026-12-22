@@ -592,7 +592,19 @@ function meldungenStarten() {
 }
 let status0 = {};
 async function start() {
-  const s = status0 = await fetch("/api/status", {credentials: "same-origin"}).then(r => r.json());
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  let s;
+  try { s = status0 = await fetch("/api/status", {credentials: "same-origin"}).then(r => r.json()); }
+  catch (e) {                                   // Laptop aus oder kein Netz: gespeicherte Bibel anbieten
+    const liste = await obLesen("_liste") || [];
+    $("#app").style.display = "none"; $("#login").style.display = "flex";
+    $("#login").innerHTML = `<div style="max-width:360px;margin:auto;text-align:center;display:flex;flex-direction:column;gap:14px;padding:20px">
+      <b style="font-size:20px">Keine Verbindung zum Laptop</b><div class="muted">Walter ist gerade nicht erreichbar (Laptop aus oder kein Internet).</div>
+      ${liste.length ? `<button class="primary" id="offBibel">📖 Bibel lesen (im Handy gespeichert)</button>` : '<div class="small muted">Tipp: In der Bibel unter „Buch“ kannst du sie aufs Handy speichern, dann geht Lesen auch ohne Laptop.</div>'}
+      <button class="ghost" onclick="location.reload()">Nochmal versuchen</button></div>`;
+    const ob = $("#offBibel"); if (ob) ob.onclick = () => { $("#login").style.display = "none"; bibelOeffnen(); };
+    return;
+  }
   if (s.ui_sprache === "en" && window.watsonSprache) window.watsonSprache("en");   // Menüs auf Englisch
   name = s.name || "Watson"; if (window.watsonName) window.watsonName(name); $("#loginName").textContent = name; $("#kopfName").textContent = name; document.title = name;
   $("#fingerBtn").style.display = s.fingerabdruck_eingerichtet && window.PublicKeyCredential ? "" : "none";
@@ -1232,6 +1244,63 @@ $("#stimmeBtn").onclick = stimmeOeffnen;
 const BB = {inhalt: null, ue: localStorage.getItem("bbUe") || "", code: "", kap: 1, vers: 1, reiter: "buch", wahlCode: "", wahlKap: 1, verse: [], marks: [], notizen: [], sel: null, par: false, zurueck: null};
 try { Object.assign(BB, JSON.parse(localStorage.getItem("bbOrt") || "{}")); } catch (e) {}
 const bbBuch = c => (BB.inhalt || []).find(b => b.code === c);
+// ---------- Bibel ohne Laptop (22.12.2026): ganze Bibel im Handy speichern (IndexedDB), Seite per Service Worker ----------
+const OB = {daten: {}, offline: false};
+function obDb() { return new Promise((ok, nein) => { const r = indexedDB.open("walter-bibel", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("bibel"); r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); }); }
+async function obSchreiben(k, v) { const db = await obDb(); return new Promise((ok, nein) => { const t = db.transaction("bibel", "readwrite"); t.objectStore("bibel").put(v, k); t.oncomplete = ok; t.onerror = () => nein(t.error); }); }
+async function obLesen(k) { try { const db = await obDb(); return await new Promise(ok => { const r = db.transaction("bibel").objectStore("bibel").get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); }); } catch (e) { return null; } }
+async function obHole(ue) {
+  if (OB.daten[ue]) return OB.daten[ue];
+  const d = await obLesen(ue) || (ue !== "walter" ? null : null);
+  if (d) { d.karte = {}; for (const [c, k, v, t] of d.verse) (d.karte[c + " " + k] ||= []).push({vers: v, text: t}); OB.daten[ue] = d; }
+  return d;
+}
+async function obStandZeigen() {
+  const e = $("#obStand"); if (!e) return;
+  const liste = await obLesen("_liste") || [];
+  e.textContent = liste.length ? `Gespeichert: ${liste.map(x => x.titel + " (" + x.datum + ")").join(", ")}. Du kannst sie lesen, auch wenn der Laptop aus ist – öffne einfach die Walter-Seite.`
+    : "Speichert die aktuelle Bibel (ca. 5 MB) im Handy. Dann kannst du sie lesen, auch wenn der Laptop aus ist.";
+}
+async function obHerunterladen() {
+  const b = $("#obLaden"); b.disabled = true; b.textContent = "Lädt … (einen Moment)";
+  try {
+    const d = await api("/api/handy/bibel_offline", {uebersetzung: BB.ue});
+    if (!d || d.error) throw new Error((d && d.error) || "Keine Verbindung");
+    await obSchreiben(d.uebersetzung, d);
+    const liste = (await obLesen("_liste") || []).filter(x => x.ue !== d.uebersetzung);
+    liste.push({ue: d.uebersetzung, titel: d.titel, datum: new Date().toLocaleDateString("de-DE")});
+    await obSchreiben("_liste", liste); delete OB.daten[d.uebersetzung];
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    toast(`✓ ${d.titel} ist jetzt im Handy gespeichert`);
+  } catch (e) { toast("Speichern ging nicht: " + e.message); }
+  b.disabled = false; b.textContent = "Bibel aufs Handy speichern"; obStandZeigen();
+}
+async function obAntwort(aktion, d) {
+  const liste = await obLesen("_liste") || [];
+  if (!liste.length) return null;
+  const ue = liste.some(x => x.ue === d.uebersetzung) ? d.uebersetzung : liste[0].ue;
+  const B = await obHole(ue); if (!B) return null;
+  OB.offline = true;
+  if (aktion === "bibel_inhalt") return {buecher: B.buecher, uebersetzung: ue, fassungen: liste.map(x => [x.ue, x.titel + " (offline)"])};
+  if (aktion === "bibel_kapitel") return {code: d.code, kapitel: d.kapitel, verse: B.karte[d.code + " " + d.kapitel] || [], uebersetzung: ue, markierungen: [], notizen: []};
+  if (aktion === "bibel_springen") {
+    const m = (d.text || "").match(/^\s*((?:[1-5]\.?\s*)?[A-Za-zÄÖÜäöüß]+)\s*(\d+)?(?:\s*[,:.]\s*(\d+))?/); if (!m) return {error: "Nicht gefunden"};
+    const n = s => s.toLowerCase().replace(/[\s.]/g, ""), kurz = {ps: "psalm", mt: "matthäus", mk: "markus", lk: "lukas", apg: "apostelgeschichte", offb: "offenbarung", jes: "jesaja", hebr: "hebräer", röm: "römer"};
+    const q = kurz[n(m[1])] || n(m[1]);
+    const b = B.buecher.find(x => n(x.name) === q) || (q.length >= 3 && B.buecher.find(x => n(x.name).startsWith(q)));
+    return b ? {code: b.code, kapitel: +(m[2] || 1), vers: +(m[3] || 1)} : {error: "Nicht gefunden"};
+  }
+  if (aktion === "bibel_volltext") {
+    const norm = t => t.toLowerCase().replace(/ß/g, "ss").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/[^a-z0-9 ]+/g, " ");
+    const woerter = norm(d.text || "").split(/\s+/).filter(w => w.length >= 2); if (!woerter.length) return {treffer: [], anzahl: 0, buecher: [], woerter: []};
+    const namen = Object.fromEntries(B.buecher.map(b => [b.code, b.name])), treffer = [], pro = {};
+    for (const [c, k, v, t] of B.verse) { const x = " " + norm(t);
+      if (woerter.every(w => x.includes(" " + w))) { pro[c] = (pro[c] || 0) + 1; if (treffer.length < 300) treffer.push({stelle: `${namen[c]} ${k},${v}`, code: c, kap: k, vers: v, text: t}); } }
+    return {treffer, anzahl: Object.values(pro).reduce((a, b) => a + b, 0), buecher: B.buecher.filter(b => pro[b.code]).map(b => ({code: b.code, name: b.name, n: pro[b.code]})), woerter};
+  }
+  return {error: "Ohne Verbindung zum Laptop geht das gerade nicht – nur Lesen und Suchen."};
+}
 async function bibelOeffnen() {
   $("#bibelSeite").style.display = "flex";
   if (!BB.inhalt) await bbInhaltLaden();
@@ -1674,10 +1743,15 @@ async function bbKarte(g, fokus) {
   box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg"><rect x="-99999" y="-99999" width="199999" height="199999" fill="#9cc3dd"/><path d="${land}" fill="#efe6d2" stroke="#b9a988" stroke-width="0.6" vector-effect="non-scaling-stroke"/><path d="${seen}" fill="#9cc3dd" stroke="#7aa6c4" stroke-width="0.6" vector-effect="non-scaling-stroke"/><path d="${fl}" fill="none" stroke="#6fa0c8" stroke-width="1" vector-effect="non-scaling-stroke"/><g id="kaOrte"></g></svg>
     <div class="zoom"><button class="ghost" data-z="1">+</button><button class="ghost" data-z="-1">−</button></div>`;
   g.querySelector(".muted").replaceWith(box);
+  const reiseLeiste = document.createElement("div"); reiseLeiste.className = "kmChips";
+  reiseLeiste.innerHTML = `<button class="ghost an" data-r="-1">Orte</button>` + (K.reisen || []).map((r, i) => `<button class="ghost" data-r="${i}"><span style="color:${r.farbe}">●</span> ${esc(r.name)}</button>`).join("");
+  g.append(reiseLeiste);
   const info = document.createElement("div"); info.className = "small muted";
   info.textContent = "Tippe einen Ort an. Ziehen zum Verschieben, zwei Finger oder +/− zum Zoomen. Umrisse: Natural Earth (gemeinfrei), Orte: Theographic/OpenBible.info.";
   g.append(info);
   const svg = box.querySelector("svg"), og = box.querySelector("#kaOrte");
+  let reise = null;
+  og.insertAdjacentHTML("beforebegin", '<g id="kaReise"></g>');
   // Start: Israel/Palästina
   let v = {x: X(33.4), y: Y(34.2), w: X(37) - X(33.4)};
   const fo = fokus && K.orte.find(o => o.id === fokus);
@@ -1687,7 +1761,19 @@ async function bbKarte(g, fokus) {
     svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${h}`);
     const s = v.w / r.width, belegt = [];
     let html = "", punkte = "";
+    const rg = box.querySelector("#kaReise");
+    if (reise) {
+      const pts = reise.stationen.map(o => [X(o.lon), Y(o.lat)]);
+      let rh = `<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${reise.farbe}" stroke-width="${3 * s}" stroke-linejoin="round" stroke-dasharray="${8 * s} ${5 * s}"/>`;
+      const schon = new Set();
+      reise.stationen.forEach((o, i) => { const [px, py] = pts[i];
+        rh += `<circle cx="${px}" cy="${py}" r="${5 * s}" fill="${reise.farbe}" stroke="#fff" stroke-width="${1.5 * s}"/>`;
+        if (!schon.has(o.name)) { schon.add(o.name); const sx = (px - v.x) / s, sy = (py - v.y) / s; belegt.push([sx - 6, sy - 9, sx + o.name.length * 7.2 + 10, sy + 9]);
+          rh += `<text x="${px + 7 * s}" y="${py + 4 * s}" font-size="${13 * s}" font-weight="700" font-family="system-ui,sans-serif" fill="${reise.farbe}" stroke="#efe6d2" stroke-width="${3 * s}" paint-order="stroke">${esc(o.name)}</text>`; } });
+      rg.innerHTML = rh;
+    } else rg.innerHTML = "";
     for (const o of K.orte) {
+      if (reise) continue;
       const px = X(o.lon), py = Y(o.lat);
       if (px < v.x - 20 || px > v.x + v.w + 20 || py < v.y - 20 || py > v.y + h + 20) continue;
       const sx = (px - v.x) / s, sy = (py - v.y) / s, breite = o.name.length * 7.2 + 10;
@@ -1718,6 +1804,16 @@ async function bbKarte(g, fokus) {
   box.addEventListener("pointerup", e => { const war = bewegt; los(e);
     if (war < 6) { const t = document.elementFromPoint(e.clientX, e.clientY); const o = t && t.closest("[data-o]"); if (o) bbEintrag("o", o.dataset.o, g, x => bbKarte(x, o.dataset.o)); } });
   box.addEventListener("pointercancel", los);
+  reiseLeiste.querySelectorAll("[data-r]").forEach(k => k.onclick = () => {
+    reiseLeiste.querySelectorAll("button").forEach(b => b.classList.toggle("an", b === k));
+    reise = +k.dataset.r >= 0 ? K.reisen[+k.dataset.r] : null;
+    if (reise) { const xs = reise.stationen.map(o => X(o.lon)), ys = reise.stationen.map(o => Y(o.lat)), r = box.getBoundingClientRect();
+      const w = Math.max(Math.max(...xs) - Math.min(...xs), (Math.max(...ys) - Math.min(...ys)) * r.width / r.height) * 1.25;
+      v = {x: (Math.min(...xs) + Math.max(...xs)) / 2 - w / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 - w * r.height / r.width / 2, w};
+      info.innerHTML = `<b>${esc(reise.name)}</b> – ${esc(reise.stelle)} · ${[...new Set(reise.stationen.map(o => o.name))].length} Orte. <a href="#" id="kaZuText">Text lesen</a>`;
+      const zt = info.querySelector("#kaZuText"); zt.onclick = e => { e.preventDefault(); hx("bibel_springen", {text: reise.stelle}).then(x => { if (x && x.code) { BB.wahlCode = ""; bbWahlZu(); bbLese(x.code, x.kapitel, x.vers); } }); };
+    } else info.textContent = "Tippe einen Ort an. Ziehen zum Verschieben, zwei Finger oder +/− zum Zoomen.";
+    zeichne(); });
   requestAnimationFrame(zeichne);
 }
 function bbLexSuche(g) {
@@ -1770,7 +1866,10 @@ function bbWahl(reiter) {
     const at = BB.inhalt.slice(0, BB.inhalt.findIndex(x => x.code === "MAT")), nt = BB.inhalt.filter(x => !at.includes(x));
     const knopf = x => `<button data-c="${x.code}" class="${x.code === BB.wahlCode ? "an" : ""}">${esc(x.name)}</button>`;
     g.innerHTML = (at.length ? `<b>Altes Testament</b><div class="bbBuecher">${at.map(knopf).join("")}</div>` : "") +
-                  (nt.length ? `<b>Neues Testament</b><div class="bbBuecher">${nt.map(knopf).join("")}</div>` : "");
+                  (nt.length ? `<b>Neues Testament</b><div class="bbBuecher">${nt.map(knopf).join("")}</div>` : "") +
+                  `<div class="skKarte" style="margin-top:10px"><span class="tt">📥 Ohne Laptop lesen</span><span class="kl" id="obStand">…</span><div class="skKn"><button class="ghost" id="obLaden">Bibel aufs Handy speichern</button></div></div>`;
+    obStandZeigen();
+    $("#obLaden").onclick = obHerunterladen;
     g.querySelectorAll("[data-c]").forEach(x => x.onclick = () => {
       BB.wahlCode = x.dataset.c; BB.wahlKap = 1;
       if (bbBuch(BB.wahlCode).verse.length === 1) bbWahl("vers"); else bbWahl("kapitel");
@@ -1857,7 +1956,13 @@ $("#bibelZu").onclick = () => { $("#bibelSeite").style.display = "none"; };
 // 19.12.2026 (Wunsch Jim): Braucht eine Aktion den Fingerabdruck (Skill hinzufügen, Werkzeug-Wunsch, Reparatur),
 // fragt das Handy ihn sofort hier ab und macht danach von selbst weiter – kein Umweg über Menü → Sicherheit.
 const hx = async (aktion, daten) => {
-  const r = await api("/api/handy/" + aktion, daten || {});
+  let r;
+  try { r = await api("/api/handy/" + aktion, daten || {}); }
+  catch (e) {                                   // keine Verbindung zum Laptop -> gespeicherte Bibel benutzen
+    if (aktion.startsWith("bibel_") && e instanceof TypeError && typeof obAntwort === "function") { const o = await obAntwort(aktion, daten || {}); if (o) return o; }
+    throw e;
+  }
+  if (typeof OB !== "undefined" && OB.offline && aktion.startsWith("bibel_")) OB.offline = false;
   if (!r || !r.bestaetigen) return r;
   try { await fingerBestaetigen(); }
   catch (e) { return {error: "Fingerabdruck nicht bestätigt – nichts geändert. " + (e && e.message && e.name !== "NotAllowedError" ? e.message : "Tippe noch einmal, um es erneut zu versuchen.")}; }

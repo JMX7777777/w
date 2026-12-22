@@ -166,8 +166,18 @@ def suchen(frage, anzahl=3, pfad=None, uebersetzung=None):
     return [verse[i] for i in out[:max(anzahl, len(out[:3]))]]
 
 
+KURZ = {"ps": "Psalm", "mt": "Matthäus", "mk": "Markus", "lk": "Lukas", "jh": "Johannes", "apg": "Apostelgeschichte",
+        "spr": "Sprüche", "pred": "Prediger", "hld": "Hoheslied", "jes": "Jesaja", "jer": "Jeremia", "hes": "Hesekiel",
+        "dan": "Daniel", "hebr": "Hebräer", "jak": "Jakobus", "offb": "Offenbarung", "1kor": "1. Korinther",
+        "2kor": "2. Korinther", "1thess": "1. Thessalonicher", "2thess": "2. Thessalonicher", "1tim": "1. Timotheus",
+        "2tim": "2. Timotheus", "1petr": "1. Petrus", "2petr": "2. Petrus", "1joh": "1. Johannes", "2joh": "2. Johannes",
+        "3joh": "3. Johannes", "eph": "Epheser", "phil": "Philipper", "kol": "Kolosser", "gal": "Galater", "röm": "Römer",
+        "1mo": "1. Mose", "2mo": "2. Mose", "3mo": "3. Mose", "4mo": "4. Mose", "5mo": "5. Mose", "ri": "Richter"}
+
+
 def _buch(name):
     n = name.lower().replace(" ", "").replace(".", "")
+    n = KURZ.get(n, n).lower().replace(" ", "").replace(".", "")
     for code, voll in BUECHER:
         v = voll.lower().replace(" ", "").replace(".", "")
         if v == n or (len(n) >= 3 and v.startswith(n)):

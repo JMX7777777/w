@@ -300,6 +300,42 @@ def zeitleiste(ue=None):
     return out
 
 
+# Reisen des Paulus nach der Apostelgeschichte (Stationen aus dem Bibeltext, Koordinaten der antiken Orte, ungefähr)
+_O = {"Antiochia": (36.20, 36.16), "Seleuzia": (36.12, 35.92), "Salamis": (35.18, 33.90), "Paphos": (34.76, 32.41),
+      "Perge": (36.96, 30.85), "Antiochia (Pisidien)": (38.31, 31.19), "Ikonion": (37.87, 32.49), "Lystra": (37.58, 32.45),
+      "Derbe": (37.35, 33.36), "Attalia": (36.89, 30.70), "Troas": (39.75, 26.16), "Samothrake": (40.48, 25.53),
+      "Neapolis": (40.94, 24.41), "Philippi": (41.01, 24.29), "Amphipolis": (40.82, 23.85), "Apollonia": (40.63, 23.49),
+      "Thessalonich": (40.64, 22.94), "Beröa": (40.52, 22.20), "Athen": (37.97, 23.73), "Korinth": (37.91, 22.88),
+      "Kenchreä": (37.88, 22.99), "Ephesus": (37.94, 27.34), "Cäsarea": (32.50, 34.89), "Jerusalem": (31.78, 35.23),
+      "Assos": (39.49, 26.34), "Mitylene": (39.11, 26.55), "Chios": (38.37, 26.14), "Samos": (37.75, 26.98),
+      "Milet": (37.53, 27.28), "Kos": (36.89, 27.29), "Rhodos": (36.43, 28.22), "Patara": (36.26, 29.31),
+      "Tyrus": (33.27, 35.20), "Ptolemais": (32.92, 35.07), "Sidon": (33.56, 35.37), "Myra": (36.26, 29.98),
+      "Knidos": (36.69, 27.37), "Gute Häfen (Kreta)": (34.93, 24.81), "Malta": (35.95, 14.40), "Syrakus": (37.07, 15.29),
+      "Rhegion": (38.11, 15.65), "Puteoli": (40.82, 14.12), "Forum Appii": (41.45, 13.08), "Tres Tabernae": (41.60, 12.90),
+      "Rom": (41.89, 12.49)}
+REISEN = [
+    ("1. Missionsreise", "Apostelgeschichte 13,1-14,28", "#e4572e",
+     ["Antiochia", "Seleuzia", "Salamis", "Paphos", "Perge", "Antiochia (Pisidien)", "Ikonion", "Lystra", "Derbe", "Lystra",
+      "Ikonion", "Antiochia (Pisidien)", "Perge", "Attalia", "Antiochia"]),
+    ("2. Missionsreise", "Apostelgeschichte 15,36-18,22", "#2e86ab",
+     ["Antiochia", "Derbe", "Lystra", "Ikonion", "Antiochia (Pisidien)", "Troas", "Samothrake", "Neapolis", "Philippi",
+      "Amphipolis", "Apollonia", "Thessalonich", "Beröa", "Athen", "Korinth", "Kenchreä", "Ephesus", "Cäsarea", "Jerusalem",
+      "Antiochia"]),
+    ("3. Missionsreise", "Apostelgeschichte 18,23-21,17", "#3c9d4e",
+     ["Antiochia", "Derbe", "Lystra", "Ikonion", "Antiochia (Pisidien)", "Ephesus", "Troas", "Philippi", "Thessalonich",
+      "Beröa", "Korinth", "Beröa", "Thessalonich", "Philippi", "Neapolis", "Troas", "Assos", "Mitylene", "Chios", "Samos",
+      "Milet", "Kos", "Rhodos", "Patara", "Tyrus", "Ptolemais", "Cäsarea", "Jerusalem"]),
+    ("Reise nach Rom", "Apostelgeschichte 27,1-28,16", "#8e44ad",
+     ["Cäsarea", "Sidon", "Myra", "Knidos", "Gute Häfen (Kreta)", "Malta", "Syrakus", "Rhegion", "Puteoli", "Forum Appii",
+      "Tres Tabernae", "Rom"]),
+]
+
+
+def reisen():
+    return [{"name": n, "stelle": st, "farbe": f, "stationen": [{"name": o, "lat": _O[o][0], "lon": _O[o][1]} for o in orte]}
+            for n, st, f, orte in REISEN]
+
+
 def karte():
     """Umrisse (Natural Earth, gemeinfrei) und alle Orte mit Koordinaten für die Karte ohne Internet."""
     if "karte" not in _C:
@@ -309,5 +345,5 @@ def karte():
                  "art": e.get("art", "")}
                 for i, e in po.get("orte", {}).items() if e.get("lat") is not None]
         orte.sort(key=lambda o: -o["n"])
-        _C["karte"] = dict(umriss, orte=orte)
+        _C["karte"] = dict(umriss, orte=orte, reisen=reisen())
     return _C["karte"]
