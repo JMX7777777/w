@@ -14,7 +14,7 @@ from pathlib import Path
 
 ORDNER = Path(__file__).resolve().parent / "bibel"
 DATEI = {"menge": "menge1939.txt.gz", "luther": "luther1912.txt.gz"}
-TITEL = {"menge": "Menge-Bibel 1939", "luther": "Lutherbibel 1912", "walter": "Walter-Fassung nach Luther 1912"}
+TITEL = {"menge": "Menge-Bibel 1939", "luther": "Lutherbibel 1912", "walter": "Omega-Bibel (nach Luther 1912)"}   # Name seit 22.12.2026 auf Jims Wunsch: Omega
 # Walter-Fassung (bibel_modern.py): wächst Buch für Buch, liegt in den Daten (je Buch eine .txt), nicht im Programm
 WALTER_ORDNER = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_modern"
 STANDARD = "menge"
@@ -107,6 +107,7 @@ def laden(pfad=None, uebersetzung=None):
         m = ZEILE.match(z.strip())
         if m and m.group(1) in BUCHNAME:
             b, k, v, t = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
+            t = re.sub(r"\s*\[\d+:\d+\]\s*", " ", t).strip()      # Luther-Datei: Marken der anderen Zählung
             verse.append({"stelle": f"{BUCHNAME[b]} {k},{v}", "buch": b, "kapitel": k, "vers": v, "text": t})
     index = {}
     for i, v in enumerate(verse):
@@ -218,76 +219,266 @@ def springen(text):
     return {"code": code, "kapitel": int(m.group(2) or 1), "vers": int(m.group(3) or 1)}
 
 
+# ---- Verszählung (22.12.2026): Menge zählt an ~140 Stellen anders als Luther 1912/Walter-Fassung ----
+# Gemeinsame Zählung für Querverweise, Markierungen ganzer Verse, Notizen und die Ansicht nebeneinander ist die von
+# Luther 1912 (= englische Zählung). menge_zuordnung.txt.gz (tools/bibel_daten.py) sagt, wo Menge abweicht.
+_ZUORDNUNG = {}
+
+
+def _zuordnung():
+    if not _ZUORDNUNG:
+        hin, her = {}, {}
+        try:
+            text = gzip.decompress((ORDNER / "menge_zuordnung.txt.gz").read_bytes()).decode("utf-8")
+        except OSError:
+            text = ""
+        for z in text.splitlines():
+            if "\t" not in z:
+                continue
+            a, b = z.split("\t")
+            ca, ra = a.split(" ")
+            cb, rb = b.split(" ")
+            ka, va = map(int, ra.split(":"))
+            kb, vb = map(int, rb.split(":"))
+            hin[(ca, ka, va)] = (cb, kb, vb)
+            her.setdefault((cb, kb, vb), []).append((ca, ka, va))
+        menge = {(v["buch"], v["kapitel"], v["vers"]) for v in laden(uebersetzung="menge")} if her else set()
+        for s, liste in her.items():      # gleiche Nummer ohne Eintrag = Menge-Vers zeigt auf sich selbst
+            if s not in hin and s in menge:
+                liste.append(s)
+            liste.sort()
+        _ZUORDNUNG["hin"], _ZUORDNUNG["her"] = hin, her
+        _ZUORDNUNG["belegt"] = set(hin)
+    return _ZUORDNUNG
+
+
+def nach_luther(ue, code, kap, vers):
+    """Stelle in der Zählung von ue -> (code, kap, vers) in Luther-Zählung."""
+    if ue != "menge":
+        return code, int(kap), int(vers)
+    return _zuordnung()["hin"].get((code, int(kap), int(vers)), (code, int(kap), int(vers)))
+
+
+def von_luther(ue, code, kap, vers):
+    """Stelle in Luther-Zählung -> Liste von (code, kap, vers) in der Zählung von ue (meist genau eine)."""
+    s = (code, int(kap), int(vers))
+    if ue != "menge":
+        return [s]
+    z = _zuordnung()
+    if s in z["her"]:
+        return z["her"][s]
+    if s in z["belegt"]:          # diese Menge-Nummer ist anderswo hin verschoben -> Luther-Vers liegt woanders
+        return []
+    return [s]
+
+
 # ---- Markierungen (Wunsch Jim, 22.12.2026): ganzen Vers oder einzelne Wörter farbig markieren ----
+# Ganze Verse werden in Luther-Zählung gespeichert (gelten so für jede Übersetzung), Wörter in der eigenen Zählung.
 MARK_DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_markierungen.json"
+NOTIZ_DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_notizen.json"
 FARBEN = ("gelb", "gruen", "blau", "rosa", "orange", "lila")
-_MARK_SPERRE = __import__("threading").Lock()
+_SPERRE = __import__("threading").Lock()
 
 
-def _mark_laden(datei=None):
+def _json_laden(datei):
     import json
     try:
-        return json.loads(Path(datei or MARK_DATEI).read_text(encoding="utf-8"))
+        return json.loads(Path(datei).read_text(encoding="utf-8"))
     except Exception:
         return []
 
 
-def markierungen(code, kap, datei=None):
-    """-> Markierungen eines Kapitels: [{"vers", "farbe", "ue", "w": None | [von, bis]}]."""
-    return [m for m in _mark_laden(datei) if m.get("code") == code and m.get("kap") == int(kap)]
+def _json_speichern(datei, daten):
+    import json
+    datei = Path(datei)
+    datei.parent.mkdir(parents=True, exist_ok=True)
+    tmp = datei.with_suffix(".tmp")
+    tmp.write_text(json.dumps(daten, ensure_ascii=False, indent=0), encoding="utf-8")
+    os.replace(tmp, datei)
+
+
+def _mark_laden(datei=None):
+    return _json_laden(datei or MARK_DATEI)
+
+
+def _im_kapitel(eintraege, code, kap, ue):
+    """Einträge (ganze Verse in Luther-Zählung) eines Kapitels in der Zählung von ue, mit "vers" in ue-Zählung."""
+    out = []
+    for m in eintraege:
+        if m.get("code") != code:
+            continue
+        if m.get("w"):
+            if m.get("kap") == int(kap):
+                out.append(m)
+            continue
+        for c, k, v in von_luther(ue, m["code"], m["kap"], m["vers"]):
+            if k == int(kap):
+                out.append({**m, "vers": v})
+    return out
+
+
+def markierungen(code, kap, datei=None, ue=None):
+    """-> Markierungen eines Kapitels: [{"vers", "farbe", "ue", "w": None | [von, bis]}] (Verse in ue-Zählung)."""
+    return _im_kapitel(_mark_laden(datei), code, kap, ue)
 
 
 def markieren(code, kap, vers, farbe, w=None, ue=None, datei=None):
     """Ganzen Vers (w=None, gilt für jede Übersetzung) oder Wörter w=[von, bis] (Wortnummern, nur diese Übersetzung)
     markieren. farbe=None entfernt. Neue Markierung ersetzt eine alte an derselben Stelle. -> Kapitel-Markierungen"""
-    import json
     if code not in BUCHNAME or (farbe is not None and farbe not in FARBEN):
         raise ValueError("Unbekanntes Buch oder unbekannte Farbe.")
-    kap, vers = int(kap), int(vers)
+    kap0, vers0 = int(kap), int(vers)
     if w is not None:
         w = sorted([int(w[0]), int(w[1])])
+        k, v = kap0, vers0
+    else:
+        _, k, v = nach_luther(ue, code, kap0, vers0)
     datei = Path(datei or MARK_DATEI)
-    with _MARK_SPERRE:
+    with _SPERRE:
         alle = _mark_laden(datei)
 
         def gleich(m):
-            if (m.get("code"), m.get("kap"), m.get("vers")) != (code, kap, vers):
+            if (m.get("code"), m.get("kap"), m.get("vers")) != (code, k, v):
                 return False
             if w is None:
                 return m.get("w") is None
             return m.get("w") is not None and m.get("ue") == ue and not (m["w"][1] < w[0] or m["w"][0] > w[1])
         alle = [m for m in alle if not gleich(m)]
         if farbe:
-            alle.append({"code": code, "kap": kap, "vers": vers, "farbe": farbe, "w": w, "ue": ue if w else None,
+            alle.append({"code": code, "kap": k, "vers": v, "farbe": farbe, "w": w, "ue": ue if w else None,
                          "zeit": __import__("time").time()})
-        datei.parent.mkdir(parents=True, exist_ok=True)
-        tmp = datei.with_suffix(".tmp")
-        tmp.write_text(json.dumps(alle, ensure_ascii=False, indent=0), encoding="utf-8")
-        os.replace(tmp, datei)
-    return markierungen(code, kap, datei)
+        _json_speichern(datei, alle)
+    return markierungen(code, kap0, datei, ue)
 
 
-def register(uebersetzung=None, datei=None):
-    """Alle Markierungen, neueste zuerst, mit Stelle und markiertem Text (Wunsch Jim, 22.12.2026: sehen, was ich wann
-    markiert habe). Ganze Verse zeigen den Text der gewählten Übersetzung, Wörter den Text ihrer eigenen Übersetzung."""
+# ---- Notizen zu Versen (Stufe 1, 22.12.2026) – in Luther-Zählung, mit Zeit ----
+def notizen(code, kap, datei=None, ue=None):
+    return _im_kapitel(_json_laden(datei or NOTIZ_DATEI), code, kap, ue)
+
+
+def notiz_setzen(code, kap, vers, text, ue=None, datei=None):
+    """Notiz zu einem Vers schreiben (leer = löschen). -> Kapitel-Notizen"""
+    if code not in BUCHNAME:
+        raise ValueError("Unbekanntes Buch.")
+    text = (text or "").strip()[:20000]
+    _, k, v = nach_luther(ue, code, int(kap), int(vers))
+    datei = Path(datei or NOTIZ_DATEI)
+    with _SPERRE:
+        alle = [n for n in _json_laden(datei) if (n.get("code"), n.get("kap"), n.get("vers")) != (code, k, v)]
+        if text:
+            alle.append({"code": code, "kap": k, "vers": v, "text": text, "zeit": __import__("time").time()})
+        _json_speichern(datei, alle)
+    return notizen(code, int(kap), datei, ue)
+
+
+def _versmap(ue):
+    return {(v["buch"], v["kapitel"], v["vers"]): v["text"] for v in laden(uebersetzung=ue)}
+
+
+def register(uebersetzung=None, datei=None, notiz_datei=None):
+    """Alle Markierungen und Notizen, neueste zuerst, mit Stelle und Text (Wunsch Jim, 22.12.2026: sehen, was ich
+    wann markiert habe). Ganze Verse/Notizen in der Zählung und im Text der gewählten Übersetzung."""
+    ue0 = uebersetzung or STANDARD
     texte = {}
 
-    def vers_text(ue, code, kap, vers):
+    def text(ue, c, k, v):
         if ue not in texte:
             try:
-                texte[ue] = {(v["buch"], v["kapitel"], v["vers"]): v["text"] for v in laden(uebersetzung=ue)}
+                texte[ue] = _versmap(ue)
             except Exception:
                 texte[ue] = {}
-        return texte[ue].get((code, kap, vers), "")
+        return texte[ue].get((c, k, v), "")
     out = []
-    for m in sorted(_mark_laden(datei), key=lambda m: -(m.get("zeit") or 0)):
-        ue = m.get("ue") or uebersetzung or STANDARD
-        t = vers_text(ue, m["code"], m["kap"], m["vers"])
+    eintraege = [{**m, "art": "markierung"} for m in _mark_laden(datei)] + \
+                [{**n, "art": "notiz", "notiz": n.get("text")} for n in _json_laden(notiz_datei or NOTIZ_DATEI)]
+    for m in sorted(eintraege, key=lambda m: -(m.get("zeit") or 0)):
+        if m.get("w"):
+            ue, stellen = m.get("ue") or ue0, [(m["code"], m["kap"], m["vers"])]
+        else:
+            ue, stellen = ue0, von_luther(ue0, m["code"], m["kap"], m["vers"]) or [(m["code"], m["kap"], m["vers"])]
+        c, k, v = stellen[0]
+        t = " ".join(text(ue, *s) for s in stellen)
         if m.get("w"):
             t = " ".join(t.split()[m["w"][0] - 1:m["w"][1]])
-        out.append({**m, "stelle": f"{BUCHNAME[m['code']]} {m['kap']},{m['vers']}", "text": t, "zeit": m.get("zeit")})
+        out.append({**m, "kap": k, "vers": v, "stelle": f"{BUCHNAME[c]} {k},{v}", "text": t, "zeit": m.get("zeit")})
     return out
 
+
+# ---- Querverweise (Stufe 1): OpenBible.info, CC BY, größtenteils Treasury of Scripture Knowledge ----
+_QV = {}
+
+
+def _qv_laden():
+    if not _QV:
+        try:
+            text = gzip.decompress((ORDNER / "querverweise.txt.gz").read_bytes()).decode("utf-8")
+        except OSError:
+            text = ""
+        for z in text.splitlines():
+            teile = z.split("\t")
+            if len(teile) == 3:
+                _QV.setdefault(teile[0], []).append((teile[1], int(teile[2])))
+        for liste in _QV.values():
+            liste.sort(key=lambda x: -x[1])
+    return _QV
+
+
+def querverweise(code, kap, vers, ue=None, anzahl=40):
+    """Verwandte Stellen zu einem Vers, beste zuerst. -> [{"stelle", "code", "kap", "vers", "bis", "text", "stimmen"}]
+    Stellen und Text in der Zählung/Übersetzung ue."""
+    ue = ue or STANDARD
+    c, k, v = nach_luther(ue, code, kap, vers)
+    texte = _versmap(ue)
+    out = []
+    for ziel, stimmen in _qv_laden().get(f"{c} {k}:{v}", [])[:anzahl]:
+        zc, rest = ziel.split(" ")
+        von, _, bis = rest.partition("-")
+        k1, v1 = map(int, von.split(":"))
+        k2, v2 = map(int, bis.split(":")) if bis else (k1, v1)
+        verse_l = [(zc, k1, x) for x in range(v1, (v2 if k2 == k1 else v1 + 30) + 1)][:4]
+        stellen = [s for vl in verse_l for s in von_luther(ue, *vl)]
+        stellen = [s for s in stellen if s in texte] or [(zc, k1, v1)]
+        a, b = stellen[0], stellen[-1]
+        name = f"{BUCHNAME[zc]} {a[1]},{a[2]}" + (f"-{b[2]}" if b != a and b[1] == a[1] else "")
+        if bis and k2 != k1:
+            name = f"{BUCHNAME[zc]} {a[1]},{a[2]}-{k2},{v2}"
+        out.append({"stelle": name, "code": zc, "kap": a[1], "vers": a[2], "text": " ".join(texte.get(s, "") for s in stellen),
+                    "stimmen": stimmen})
+    return out
+
+
+def parallel(code, kap, basis=None, andere=("walter", "menge", "luther")):
+    """Ansicht nebeneinander: je Vers des Kapitels (Zählung von basis) die Texte aller Übersetzungen.
+    -> {"fassungen": [...], "zeilen": [{"vers", "texte": {ue: text}}]}"""
+    basis = basis or STANDARD
+    fassungen = [basis] + [u for u in andere if u != basis]
+    karten = {}
+    for u in fassungen:
+        try:
+            karten[u] = _versmap(u)
+        except Exception:
+            karten[u] = {}
+    fassungen = [u for u in fassungen if karten[u]]
+    zeilen = []
+    for v in kapitel(code, kap, basis):
+        lv = nach_luther(basis, code, kap, v["vers"])
+        texte = {}
+        for u in fassungen:
+            if u == basis:
+                texte[u] = v["text"]
+            else:
+                ziel = von_luther(u, *lv)
+                # mehrere Basis-Verse können auf denselben Luther-Vers zeigen (Psalm-Überschrift): nur einmal zeigen
+                texte[u] = " ".join(karten[u].get(s, "") for s in ziel)
+        zeilen.append({"vers": v["vers"], "texte": texte})
+    for u in fassungen[1:]:          # Doppelte bei zusammengelegten Versen entfernen
+        vorher = None
+        for z in zeilen:
+            if z["texte"][u] == vorher:
+                z["texte"][u] = ""
+            else:
+                vorher = z["texte"][u]
+    return {"fassungen": fassungen, "zeilen": zeilen}
 
 
 def glaubensfrage(text):
@@ -325,9 +516,9 @@ TOOL = {"type": "function", "function": {
     "parameters": {"type": "object", "properties": {
         "stelle": {"type": "string", "description": "Bibelstelle, z. B. „Johannes 3,16“ oder „Psalm 23,1-6“"},
         "suche": {"type": "string", "description": "Stichworte, z. B. „Vergebung Feinde lieben“"},
-        "uebersetzung": {"type": "string", "enum": ["menge", "luther", "walter", "beide"],
-                         "description": "Welche Bibel: menge (Standard), luther, walter (Walter-Fassung in heutigem "
-                                        "Deutsch nach Luther 1912, noch im Entstehen) oder beide (Menge + Luther)"}}}}}
+        "uebersetzung": {"type": "string", "enum": ["menge", "luther", "omega", "beide"],
+                         "description": "Welche Bibel: menge (Standard), luther, omega (Omega-Bibel: Jims eigene "
+                                        "Übertragung von Luther 1912 in heutiges Deutsch) oder beide (Menge + Luther)"}}}}}
 
 
 NAME = TOOL["function"]["name"]
@@ -335,6 +526,8 @@ NAME = TOOL["function"]["name"]
 
 def werkzeug(args):
     wahl = (args.get("uebersetzung") or STANDARD).lower()
+    if wahl == "omega":                      # Omega-Bibel = intern weiter "walter" (Ordner bibel_modern)
+        wahl = "walter"
     if wahl == "beide":
         return "\n\n".join(werkzeug({**args, "uebersetzung": u}) for u in ("menge", "luther"))
     u = wahl if wahl in DATEI or wahl == "walter" else None     # None -> PFAD (Standard)
@@ -342,7 +535,7 @@ def werkzeug(args):
     if args.get("stelle"):
         v = stelle(args["stelle"], uebersetzung=u)
         if not v and u == "walter":
-            return f"„{args['stelle']}“ ist in der Walter-Fassung noch nicht fertig. Nimm solange menge oder luther."
+            return f"„{args['stelle']}“ ist in der Omega-Bibel nicht zu finden. Nimm solange menge oder luther."
         return als_lesetext(v, titel) if v else f"Die Stelle „{args['stelle']}“ habe ich nicht gefunden."
     if args.get("suche"):
         v = suchen(args["suche"], 5, uebersetzung=u)

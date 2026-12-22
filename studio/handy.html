@@ -170,10 +170,10 @@ footer.hatText #gBtn{display:none}
 .c5{background:linear-gradient(135deg,#ffd43b,#e8a400)}.c6{background:linear-gradient(135deg,#ff8787,#e03131)}.c7{background:linear-gradient(135deg,#63e6be,#0ca678)}.c8{background:linear-gradient(135deg,#f783ac,#c2255c)}.c9{background:linear-gradient(135deg,#74c0fc,#7950f2)}
 /* Bibel-Leser (22.12.2026): Wählregister Buch -> Kapitel -> Vers */
 #bibelSeite{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;max-width:780px;margin:0 auto;background:var(--bg);background-image:inherit;animation:hoch .3s cubic-bezier(.2,.8,.2,1)}
-#bbLeiste{display:flex;gap:8px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line)}
-#bbLeiste #bbOrt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:16px;padding:10px 12px;border-radius:14px}
-#bbLeiste .pfeil{width:44px;padding:10px 0;border-radius:14px}
-#bbFassung{width:auto;max-width:36%;font-size:13px}
+#bbLeiste{display:flex;gap:5px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+#bbLeiste #bbOrt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:15px;padding:10px 6px;border-radius:14px}
+#bbLeiste .pfeil{width:34px;flex:none;padding:10px 0;border-radius:14px}
+#bbFassung{width:auto;max-width:30%;flex:none;font-size:13px;padding-left:10px}
 #bbWahl{display:none;flex-direction:column;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);max-height:62vh;overflow-y:auto}
 #bbWahl.offen{display:flex}
 #bbReiter{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -212,6 +212,20 @@ footer.hatText #gBtn{display:none}
 .bbReg .punkt.rosa{background:#ff80be}.bbReg .punkt.orange{background:#ffa046}.bbReg .punkt.lila{background:#aa8cff}
 .bbReg .rk{display:flex;gap:8px;align-items:baseline}#bbGitter .bbReg .rk b{font-size:14px;display:inline;margin:0;text-transform:none;letter-spacing:0;color:var(--text)}.bbReg .rk span{font-size:12px;color:var(--muted)}
 .bbReg .rt{font-family:Georgia,serif;font-size:14px;line-height:1.4;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#bbAktionen{display:grid;grid-template-columns:1fr 1fr;gap:6px}#bbAktionen button{padding:10px 4px;border-radius:12px;font-size:14px;font-weight:600}
+#bbAktionen button.an{background:var(--accentSoft);border-color:rgba(109,139,255,.65)}
+#bbExtra:empty{display:none}#bbExtra{max-height:42vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+#bbExtra textarea{width:100%;min-height:110px;font-size:15px;line-height:1.45;padding:10px;border-radius:12px;resize:vertical}
+#bbExtra .knoepfe{display:flex;gap:8px;justify-content:flex-end}
+.bbQv{display:flex;flex-direction:column;gap:2px;text-align:left;padding:9px 11px;border-radius:12px;font-weight:400}
+.bbQv b{font-size:14px}.bbQv span{font-family:Georgia,serif;font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#bbText .nz{font-family:system-ui,sans-serif;font-size:13px;color:var(--accent);cursor:pointer;padding:0 3px;vertical-align:super}
+#bbText .zurueck{display:block;margin:0 auto 12px;font-family:system-ui,sans-serif}
+#bbPar{width:40px;flex:none;padding:10px 0;border-radius:14px;font-size:15px}#bbPar.an{background:var(--accentSoft);border-color:rgba(109,139,255,.65)}
+.parZeile{display:grid;gap:4px 14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.parZeile div{text-align:left}.parZeile small{display:block;font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+@media(min-width:700px){.parZeile{grid-template-columns:repeat(var(--n),1fr)}}
+#bbText.par{font-size:16px;line-height:1.55}
 #bbText .weiter{display:flex;gap:10px;justify-content:center;margin-top:26px;font-family:system-ui,sans-serif}
 #menuInhalt:empty{display:none}
 #menuInhalt{display:flex;flex-direction:column;gap:10px}
@@ -399,6 +413,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
     <button id="bbOrt" title="Buch, Kapitel und Vers wählen">…</button>
     <button class="ghost pfeil" id="bbVor" title="Nächstes Kapitel">›</button>
     <select id="bbFassung" title="Übersetzung"></select>
+    <button class="ghost" id="bbPar" title="Übersetzungen nebeneinander">⇆</button>
   </div>
   <div id="bbWahl">
     <div id="bbReiter"><button data-r="buch">Buch</button><button data-r="kapitel">Kapitel</button><button data-r="vers">Vers</button><button data-r="markiert">Markiert</button></div>
@@ -411,6 +426,8 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
     <div id="bbModus"><button data-m="vers">Ganzer Vers</button><button data-m="wort">Nur Wörter</button></div>
     <div class="small muted" id="bbMarkTipp"></div>
     <div id="bbFarben"><button class="punkt gelb" data-f="gelb" title="Gelb"></button><button class="punkt gruen" data-f="gruen" title="Grün"></button><button class="punkt blau" data-f="blau" title="Blau"></button><button class="punkt rosa" data-f="rosa" title="Rosa"></button><button class="punkt orange" data-f="orange" title="Orange"></button><button class="punkt lila" data-f="lila" title="Lila"></button><button class="ghost weg" id="bbMarkWeg">Entfernen</button></div>
+    <div id="bbAktionen"><button data-a="qv">🔗 Querverweise</button><button data-a="notiz">✎ Notiz</button></div>
+    <div id="bbExtra"></div>
   </div>
 </div>
 <div id="stimmeSeite">
@@ -1174,7 +1191,7 @@ $("#stimmeBtn").onclick = stimmeOeffnen;
 
 // ================= Bibel-Leser (Wunsch Jim, 22.12.2026) =================
 // Wählregister Buch -> Kapitel -> Vers; Text ohne Kapitel- und Versnummern, die Nummern stecken nur in den Sprungmarken.
-const BB = {inhalt: null, ue: localStorage.getItem("bbUe") || "", code: "", kap: 1, vers: 1, reiter: "buch", wahlCode: "", wahlKap: 1, verse: [], marks: [], sel: null};
+const BB = {inhalt: null, ue: localStorage.getItem("bbUe") || "", code: "", kap: 1, vers: 1, reiter: "buch", wahlCode: "", wahlKap: 1, verse: [], marks: [], notizen: [], sel: null, par: false, zurueck: null};
 try { Object.assign(BB, JSON.parse(localStorage.getItem("bbOrt") || "{}")); } catch (e) {}
 const bbBuch = c => (BB.inhalt || []).find(b => b.code === c);
 async function bibelOeffnen() {
@@ -1189,7 +1206,7 @@ async function bbInhaltLaden() {
   const r = await hx("bibel_inhalt", {uebersetzung: BB.ue});
   if (!r || r.error) { $("#bbText").textContent = (r && r.error) || "Keine Verbindung zu Watson."; return; }
   BB.inhalt = r.buecher; BB.ue = r.uebersetzung;
-  const kurz = {walter: "Walter", menge: "Menge", luther: "Luther"};
+  const kurz = {walter: "Omega", menge: "Menge", luther: "Luther"};
   $("#bbFassung").innerHTML = r.fassungen.map(([k, n]) => `<option value="${k}" ${k === BB.ue ? "selected" : ""}>${esc(kurz[k] || n)}</option>`).join("");
   $("#bbTitel").textContent = (r.fassungen.find(f => f[0] === BB.ue) || ["", ""])[1];
 }
@@ -1198,7 +1215,7 @@ async function bbLese(code, kap, vers) {
   kap = Math.max(1, Math.min(kap, b.verse.length));
   const r = await hx("bibel_kapitel", {code, kapitel: kap, uebersetzung: BB.ue});
   if (!r || r.error) { $("#bbText").textContent = (r && r.error) || "Keine Verbindung zu Watson."; return; }
-  BB.code = code; BB.kap = kap; BB.vers = vers || 1; BB.verse = r.verse; BB.marks = r.markierungen || []; bbMarkZu();
+  BB.code = code; BB.kap = kap; BB.vers = vers || 1; BB.verse = r.verse; BB.marks = r.markierungen || []; BB.notizen = r.notizen || []; bbMarkZu();
   localStorage.setItem("bbOrt", JSON.stringify({code, kap, vers: BB.vers}));
   $("#bbOrt").textContent = `${b.name} ${kap}` + (vers > 1 ? `,${vers}` : "") + " ▾";
   const t = $("#bbText");
@@ -1226,15 +1243,34 @@ function bbVersHtml(v) {
   }
   if (offen) html += "</span>";
   const kl = ["v", vm ? "f-" + vm.farbe : "", s && s.modus === "vers" ? "sel" : ""].filter(Boolean).join(" ");
-  return `<span id="bv${v.vers}" class="${kl}" data-v="${v.vers}">${html}</span>`;
+  const nz = BB.notizen.some(x => x.vers === v.vers) ? `<span class="nz" data-nz="${v.vers}" title="Notiz">✎</span>` : "";
+  return `<span id="bv${v.vers}" class="${kl}" data-v="${v.vers}">${html}</span>${nz}`;
 }
 function bbZeichne() {
   const t = $("#bbText"), oben = t.scrollTop, b = bbBuch(BB.code);
-  t.innerHTML = `<h2>${esc(b.name)}</h2><p>${BB.verse.map(bbVersHtml).join(" ")}</p>
+  if (BB.par) return bbParZeichnen();
+  t.classList.remove("par");
+  const zur = BB.zurueck ? `<button class="ghost small zurueck" id="bbZur">‹ zurück zu ${esc(BB.zurueck.name)}</button>` : "";
+  t.innerHTML = `${zur}<h2>${esc(b.name)}</h2><p>${BB.verse.map(bbVersHtml).join(" ")}</p>
     <div class="weiter"><button class="ghost small" id="bbZ2">‹ Voriges Kapitel</button><button class="ghost small" id="bbV2">Nächstes Kapitel ›</button></div>`;
   t.scrollTop = oben;
   $("#bbZ2").onclick = bbVoriges; $("#bbV2").onclick = bbNaechstes;
+  if (BB.zurueck) $("#bbZur").onclick = () => { const z = BB.zurueck; BB.zurueck = null; bbLese(z.code, z.kap, z.vers); };
 }
+// Nebeneinander (Stufe 1): alle Übersetzungen Vers für Vers; am Handy untereinander, am breiten Bildschirm Spalten
+async function bbParZeichnen() {
+  const t = $("#bbText"), b = bbBuch(BB.code);
+  t.classList.add("par");
+  const r = await hx("bibel_parallel", {code: BB.code, kapitel: BB.kap, uebersetzung: BB.ue});
+  if (!r || r.error) { t.textContent = (r && r.error) || "Keine Verbindung zu Watson."; return; }
+  const kurz = {walter: "Omega", menge: "Menge", luther: "Luther"};
+  t.innerHTML = `<h2>${esc(b.name)} ${BB.kap} – nebeneinander</h2>` + r.zeilen.map(z => `<div class="parZeile" id="bv${z.vers}" style="--n:${r.fassungen.length}">${
+    r.fassungen.map(u => `<div><small>${kurz[u] || u}</small>${esc(z.texte[u] || "")}</div>`).join("")}</div>`).join("") +
+    `<div class="weiter"><button class="ghost small" id="bbZ2">‹ Voriges Kapitel</button><button class="ghost small" id="bbV2">Nächstes Kapitel ›</button></div>`;
+  $("#bbZ2").onclick = bbVoriges; $("#bbV2").onclick = bbNaechstes;
+  const ziel = BB.vers > 1 && t.querySelector("#bv" + BB.vers); if (ziel) ziel.scrollIntoView({block: "center"}); else t.scrollTop = 0;
+}
+$("#bbPar").onclick = () => { BB.par = !BB.par; $("#bbPar").classList.toggle("an", BB.par); bbMarkZu(); bbZeichne(); };
 // Markieren (Wunsch Jim, 22.12.2026): Vers antippen -> Farbleiste; ganzer Vers oder nur Wörter, Farbe nach Wahl
 function bbMarkZeigen() {
   const b = bbBuch(BB.code), s = BB.sel;
@@ -1244,8 +1280,10 @@ function bbMarkZeigen() {
   const woerter = BB.verse.find(v => v.vers === s.vers).text.split(/\s+/).filter(Boolean).slice(s.w[0] - 1, s.w[1]).join(" ");
   $("#bbMarkTipp").textContent = s.modus === "wort" ? `„${woerter}“ – tippe weitere Wörter im Vers an, um mehr zu markieren.` : "Tippe eine Farbe an.";
 }
-function bbMarkZu() { BB.sel = null; $("#bbMark").classList.remove("offen"); }
+function bbMarkZu() { BB.sel = null; $("#bbMark").classList.remove("offen"); $("#bbExtra").innerHTML = ""; document.querySelectorAll("#bbAktionen button").forEach(x => x.classList.remove("an")); }
 $("#bbText").onclick = e => {
+  const nz = e.target.closest(".nz");
+  if (nz) { const vers = +nz.dataset.nz; BB.sel = {vers, w: [1, 1], modus: "vers", erstesWort: 1}; bbZeichne(); bbMarkZeigen(); bbNotiz(); return; }
   const w = e.target.closest(".w"), v = e.target.closest(".v");
   if (!w || !v) return;
   const vers = +v.dataset.v, nr = +w.dataset.w, s = BB.sel;
@@ -1259,6 +1297,39 @@ document.querySelectorAll("#bbModus button").forEach(x => x.onclick = () => {
   BB.sel.modus = x.dataset.m; if (x.dataset.m === "wort") BB.sel.w = [BB.sel.erstesWort, BB.sel.erstesWort];
   bbZeichne(); bbMarkZeigen();
 });
+// Querverweise und Notizen zum angetippten Vers
+async function bbQuerverweise() {
+  const s = BB.sel; if (!s) return;
+  const x = $("#bbExtra"); x.innerHTML = '<div class="muted small">Lade …</div>';
+  document.querySelectorAll("#bbAktionen button").forEach(k => k.classList.toggle("an", k.dataset.a === "qv"));
+  const r = await hx("bibel_querverweise", {code: BB.code, kapitel: BB.kap, vers: s.vers, uebersetzung: BB.ue});
+  if (!r || r.error) { x.textContent = (r && r.error) || "Keine Verbindung zu Watson."; return; }
+  if (!r.verweise.length) { x.innerHTML = '<div class="muted small">Zu diesem Vers gibt es keine Querverweise.</div>'; return; }
+  x.innerHTML = `<div class="small muted">${r.verweise.length} verwandte Stellen, die wichtigsten zuerst. Tippe eine an, um hinzuspringen. <span style="opacity:.7">Quelle: OpenBible.info (CC BY), nach dem Treasury of Scripture Knowledge.</span></div>` +
+    r.verweise.map((q, i) => `<button class="bbQv" data-q="${i}"><b>${esc(q.stelle)}</b><span>${esc(q.text)}</span></button>`).join("");
+  x.querySelectorAll("[data-q]").forEach(k => k.onclick = () => {
+    const q = r.verweise[+k.dataset.q], b = bbBuch(BB.code);
+    BB.zurueck = {code: BB.code, kap: BB.kap, vers: s.vers, name: `${b.name} ${BB.kap},${s.vers}`};
+    bbLese(q.code, q.kap, q.vers);
+  });
+}
+function bbNotiz() {
+  const s = BB.sel; if (!s) return;
+  document.querySelectorAll("#bbAktionen button").forEach(k => k.classList.toggle("an", k.dataset.a === "notiz"));
+  const alt = (BB.notizen.find(n => n.vers === s.vers) || {}).text || "";
+  const x = $("#bbExtra");
+  x.innerHTML = `<textarea id="bbNotizText" placeholder="Deine Notiz zu diesem Vers, z. B. für die Bibelschule …">${esc(alt)}</textarea>
+    <div class="knoepfe">${alt ? '<button class="ghost small" id="bbNotizWeg">Löschen</button>' : ""}<button class="small" id="bbNotizOk">Speichern</button></div>`;
+  const speichern = async text => {
+    const r = await hx("bibel_notiz", {code: BB.code, kapitel: BB.kap, vers: s.vers, text, uebersetzung: BB.ue});
+    if (!r || r.error) { $("#bbMarkTipp").textContent = (r && r.error) || "Keine Verbindung zu Watson."; return; }
+    BB.notizen = r.notizen; bbMarkZu(); bbZeichne();
+  };
+  $("#bbNotizOk").onclick = () => speichern($("#bbNotizText").value);
+  if (alt) $("#bbNotizWeg").onclick = () => speichern("");
+  setTimeout(() => $("#bbNotizText").focus(), 50);
+}
+document.querySelectorAll("#bbAktionen button").forEach(k => k.onclick = () => k.dataset.a === "qv" ? bbQuerverweise() : bbNotiz());
 async function bbMarkSetzen(farbe) {
   const s = BB.sel; if (!s) return;
   const r = await hx("bibel_markieren", {code: BB.code, kapitel: BB.kap, vers: s.vers, farbe, w: s.modus === "wort" ? s.w : null, uebersetzung: BB.ue});
@@ -1301,7 +1372,7 @@ function bbWahl(reiter) {
   } else {
     const n = b.verse[BB.wahlKap - 1] || 1;
     g.innerHTML = `<b>${esc(b.name)} ${BB.wahlKap} – Vers</b><div class="bbZahlen">${Array.from({length: n}, (_, i) => `<button data-v="${i + 1}">${i + 1}</button>`).join("")}</div>`;
-    g.querySelectorAll("[data-v]").forEach(x => x.onclick = () => { const c = BB.wahlCode, k = BB.wahlKap; BB.wahlCode = ""; bbLese(c, k, +x.dataset.v); });
+    g.querySelectorAll("[data-v]").forEach(x => x.onclick = () => { const c = BB.wahlCode, k = BB.wahlKap; BB.wahlCode = ""; BB.zurueck = null; bbLese(c, k, +x.dataset.v); });
   }
   g.scrollIntoView({block: "nearest"});
 }
@@ -1311,18 +1382,21 @@ async function bbRegister(g) {
   const r = await hx("bibel_register", {uebersetzung: BB.ue});
   if (!r || r.error) { g.textContent = (r && r.error) || "Keine Verbindung zu Watson."; return; }
   const liste = r.markierungen || [];
-  if (!liste.length) { g.innerHTML = '<div class="muted small">Noch nichts markiert. Tippe im Text auf ein Wort, um einen Vers oder Wörter zu markieren.</div>'; return; }
+  if (!liste.length) { g.innerHTML = '<div class="muted small">Noch nichts markiert und keine Notizen. Tippe im Text auf ein Wort, um einen Vers zu markieren oder eine Notiz zu schreiben.</div>'; return; }
   const tag = z => { if (!z) return "Früher"; const d = new Date(z * 1000), h = new Date(); const g0 = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
     const diff = Math.round((g0(h) - g0(d)) / 864e5); return diff === 0 ? "Heute" : diff === 1 ? "Gestern" : d.toLocaleDateString("de-DE", {weekday: "long", day: "numeric", month: "long", year: "numeric"}); };
-  const kurz = {walter: "Walter", menge: "Menge", luther: "Luther"};
+  const kurz = {walter: "Omega", menge: "Menge", luther: "Luther"};
   let html = "", letzter = null;
   liste.forEach((m, i) => {
     const t = tag(m.zeit);
     if (t !== letzter) { html += (letzter !== null ? "</div>" : "") + `<b>${esc(t)}</b><div class="bbReg">`; letzter = t; }
     const uhr = m.zeit ? new Date(m.zeit * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}) + " Uhr" : "";
-    const art = m.w ? `Wörter · ${kurz[m.ue] || m.ue}` : "ganzer Vers";
-    html += `<button data-i="${i}"><span class="punkt ${m.farbe}"></span><span><span class="rk"><b>${esc(m.stelle)}</b><span>${esc(uhr)} · ${esc(art)}</span></span>
-      <span class="rt">${m.w ? "„" + esc(m.text) + "“" : esc(m.text)}</span></span></button>`;
+    const notiz = m.art === "notiz";
+    const art = notiz ? "Notiz" : m.w ? `Wörter · ${kurz[m.ue] || m.ue}` : "ganzer Vers";
+    const zeichen = notiz ? '<span class="punkt" style="background:none;width:auto;height:auto;margin-top:0">✎</span>' : `<span class="punkt ${m.farbe}"></span>`;
+    const inhalt = notiz ? `<span style="font-family:system-ui,sans-serif;font-weight:600">${esc(m.notiz)}</span><br>${esc(m.text)}` : m.w ? "„" + esc(m.text) + "“" : esc(m.text);
+    html += `<button data-i="${i}">${zeichen}<span><span class="rk"><b>${esc(m.stelle)}</b><span>${esc(uhr)} · ${esc(art)}</span></span>
+      <span class="rt">${inhalt}</span></span></button>`;
   });
   g.innerHTML = html + "</div>";
   g.querySelectorAll("[data-i]").forEach(x => x.onclick = async () => {
@@ -1337,7 +1411,7 @@ async function bbGehe() {
   const text = $("#bbEingabe").value.trim(); if (!text) return;
   const r = await hx("bibel_springen", {text});
   if (!r || r.error || !bbBuch(r.code)) { $("#bbEingabe").value = ""; $("#bbEingabe").placeholder = (r && r.error) || "Nicht gefunden"; return; }
-  $("#bbEingabe").value = ""; BB.wahlCode = ""; bbLese(r.code, r.kapitel, r.vers);
+  $("#bbEingabe").value = ""; BB.wahlCode = ""; BB.zurueck = null; bbLese(r.code, r.kapitel, r.vers);
 }
 $("#bbOrt").onclick = () => { if (!BB.inhalt) return; if ($("#bbWahl").classList.contains("offen")) { bbWahlZu(); BB.wahlCode = ""; } else { BB.wahlCode = ""; bbWahl("buch"); } };
 document.querySelectorAll("#bbReiter button").forEach(x => x.onclick = () => bbWahl(x.dataset.r));

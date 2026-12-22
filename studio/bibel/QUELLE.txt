@@ -4,3 +4,13 @@ Quelle: eBible.org, Datei deu1912_vpl.zip (Stand 07.12.2026), nur Bibeltext ohne
 Menge-Bibel 1939 (Hermann Menge, gest. 1939) – in Deutschland seit 2010 gemeinfrei.
 Quelle: github.com/renehamburger/Menge-Bibel (CC0 1.0; Vorlage mit ausdrücklicher Erlaubnis der Deutschen
 Bibelgesellschaft), Stand 21.12.2026. Nur die 66 Bücher, ohne Apokryphen, Überschriften und Fußnoten.
+
+Querverweise (querverweise.txt.gz) – OpenBible.info „Bible Cross References“, Creative Commons Attribution (CC BY),
+https://www.openbible.info/labs/cross-references/ (Stand 21.12.2026). Größtenteils aus dem gemeinfreien
+„Treasury of Scripture Knowledge“. Nur Stellenangaben und Stimmen, kein Bibeltext. Umgewandelt mit
+tools/bibel_daten.py (Verweise mit negativen Stimmen weggelassen).
+
+Verszählung Menge -> Luther (menge_zuordnung.txt.gz) – selbst berechnet (tools/bibel_daten.py) durch Abgleich der
+Verse beider gemeinfreien Bibeln.
+
+Omega-Bibel – eigene Übertragung der Lutherbibel 1912 in heutiges Deutsch (bibel_modern.py), liegt in den Daten.

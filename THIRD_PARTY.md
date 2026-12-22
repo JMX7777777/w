@@ -27,6 +27,8 @@ official sources. Their own licenses apply. This list was checked carefully, but
 | webauthn (Duo Labs) | fingerprint sign-in on the phone | BSD-3-Clause |
 | mcp, mcp-server-fetch, mcp-server-time | tool socket (Model Context Protocol) | MIT |
 | Tabler Icons | icons | MIT (`studio/assets/TABLER-LICENSE.txt`) |
+| Lutherbibel 1912, Menge-Bibel 1939 (`studio/bibel/`) | Bible texts | public domain (Menge source file CC0, see `studio/bibel/QUELLE.txt`) |
+| OpenBible.info Bible Cross References (`studio/bibel/querverweise.txt.gz`) | cross references | **CC-BY** (credit: OpenBible.info; mostly Treasury of Scripture Knowledge, public domain) |
 
 ## Optional components (only if you install them yourself)
 

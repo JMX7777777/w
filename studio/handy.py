@@ -583,7 +583,20 @@ class Handler(BaseHTTPRequestHandler):
                     return {"error": "Unbekanntes Buch."}
                 return {"code": code, "name": bibel.BUCHNAME[code], "kapitel": int(d.get("kapitel") or 1),
                         "verse": bibel.kapitel(code, int(d.get("kapitel") or 1), ue), "uebersetzung": ue,
-                        "markierungen": bibel.markierungen(code, int(d.get("kapitel") or 1))}
+                        "markierungen": bibel.markierungen(code, int(d.get("kapitel") or 1), ue=ue),
+                        "notizen": bibel.notizen(code, int(d.get("kapitel") or 1), ue=ue)}
+            if aktion == "bibel_querverweise":
+                return {"verweise": bibel.querverweise(str(d.get("code") or ""), int(d.get("kapitel") or 1),
+                                                       int(d.get("vers") or 1), ue)}
+            if aktion == "bibel_parallel":
+                return bibel.parallel(str(d.get("code") or ""), int(d.get("kapitel") or 1), ue,
+                                      [u for u in ("walter", "menge", "luther") if u != "walter" or hat_walter])
+            if aktion == "bibel_notiz":
+                try:
+                    return {"notizen": bibel.notiz_setzen(str(d.get("code") or ""), int(d.get("kapitel") or 1),
+                                                          int(d.get("vers") or 1), str(d.get("text") or ""), ue=ue)}
+                except (ValueError, TypeError) as e:
+                    return {"error": str(e)}
             if aktion == "bibel_register":
                 return {"markierungen": bibel.register(ue)}
             if aktion == "bibel_markieren":

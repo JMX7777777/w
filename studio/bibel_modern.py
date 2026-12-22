@@ -235,13 +235,13 @@ def lesefassung(code, daten=None):
     name = bibel.BUCHNAME[code]
     teile = [f"<p id=\"k{k}\" title=\"Kapitel {k}\">{h.escape(' '.join(v))}</p>" for k, v in sorted(kapitel_text.items())]
     seite = f"""<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>{h.escape(name)} – Walter-Fassung</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>{h.escape(name)} – Omega-Bibel</title>
 <style>body{{font-family:Georgia,serif;max-width:40em;margin:auto;padding:1.2em;line-height:1.65;font-size:1.15em;
 color:#222;background:#fdfbf6}}h1{{text-align:center;font-weight:normal}}h2{{font-size:1em;margin-top:2em;
 color:#7a5c2e;text-transform:uppercase;letter-spacing:.08em}}p{{text-align:justify}}.hinweis{{font-size:.8em;color:#777;
 text-align:center}}@media(prefers-color-scheme:dark){{body{{background:#1b1a18;color:#e8e4dc}}h2{{color:#d0a96a}}}}</style>
 </head><body><h1>{h.escape(name)}</h1>
-<p class="hinweis">Walter-Fassung nach der Lutherbibel 1912 (gemeinfrei), in heutiges Deutsch übertragen.
+<p class="hinweis">Omega-Bibel – nach der Lutherbibel 1912 (gemeinfrei), in heutiges Deutsch übertragen.
 Eine Lesehilfe – der Originaltext steht bei Walter zum Vergleich bereit.</p>
 {''.join(teile)}</body></html>"""
     ziel = d / f"{name}.html"

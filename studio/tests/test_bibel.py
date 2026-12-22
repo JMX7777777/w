@@ -133,10 +133,10 @@ def test_nachbarverse_beim_besten_treffer():
 def test_walter_fassung_waechst_mit(tmp_path, monkeypatch):
     monkeypatch.setattr(bibel, "WALTER_ORDNER", tmp_path)
     bibel._CACHE.clear()
-    assert "noch nicht fertig" in bibel.werkzeug({"stelle": "Johannes 3,16", "uebersetzung": "walter"})
+    assert "nicht zu finden" in bibel.werkzeug({"stelle": "Johannes 3,16", "uebersetzung": "omega"})
     (tmp_path / "JOH.txt").write_text("JOH 3:16 So hat Gott die Welt geliebt.\n", encoding="utf-8")
     t = bibel.werkzeug({"stelle": "Johannes 3,16", "uebersetzung": "walter"})
-    assert t == "**Johannes 3,16** (Walter-Fassung nach Luther 1912)\n\nSo hat Gott die Welt geliebt."
+    assert t == "**Johannes 3,16** (Omega-Bibel (nach Luther 1912))\n\nSo hat Gott die Welt geliebt."
     bibel._CACHE.clear()
 
 def test_leser_inhalt_kapitel_springen():
@@ -178,7 +178,48 @@ def test_register(tmp_path):
     bibel.markieren("PSA", 23, 1, "gelb", datei=d)
     time.sleep(0.01)
     bibel.markieren("JOH", 3, 16, "blau", w=[1, 3], ue="menge", datei=d)
-    r = bibel.register("menge", datei=d)
+    r = bibel.register("menge", datei=d, notiz_datei=tmp_path / "keine.json")
     assert [x["stelle"] for x in r] == ["Johannes 3,16", "Psalm 23,1"]        # neueste zuerst
     assert r[0]["text"] == " ".join(bibel.stelle("Johannes 3,16", uebersetzung="menge")[0]["text"].split()[:3])
     assert r[1]["text"].startswith("Ein Psalm") and r[0]["zeit"] > r[1]["zeit"] > 0
+
+
+def test_verszaehlung_menge():
+    assert bibel.nach_luther("menge", "MAL", 3, 19) == ("MAL", 4, 1)
+    assert bibel.von_luther("menge", "MAL", 4, 1) == [("MAL", 3, 19)]
+    assert bibel.nach_luther("menge", "PSA", 51, 3) == ("PSA", 51, 1)
+    assert bibel.von_luther("walter", "PSA", 51, 1) == [("PSA", 51, 1)]
+    assert bibel.nach_luther("menge", "JOH", 3, 16) == ("JOH", 3, 16)
+
+
+def test_querverweise():
+    q = bibel.querverweise("JOH", 3, 16, "walter", 5)
+    assert q[0]["stelle"] == "Römer 5,8" and q[0]["text"] and q[0]["stimmen"] >= q[1]["stimmen"]
+    assert any(x["stelle"] == "1. Johannes 4,9-10" for x in q)
+    m = bibel.querverweise("MAL", 3, 19, "menge", 50)            # Menge-Zählung wird umgerechnet
+    assert m and all(x["text"] for x in m)
+
+
+def test_markierung_vers_gilt_ueber_zaehlungen(tmp_path):
+    d = tmp_path / "m.json"
+    bibel.markieren("MAL", 3, 19, "gelb", ue="menge", datei=d)
+    assert [x["vers"] for x in bibel.markierungen("MAL", 4, d, "walter")] == [1]
+    assert [x["vers"] for x in bibel.markierungen("MAL", 3, d, "menge")] == [19]
+
+
+def test_notizen(tmp_path):
+    d = tmp_path / "n.json"
+    bibel.notiz_setzen("JOH", 3, 16, "Kernvers für Lektion 1", ue="walter", datei=d)
+    n = bibel.notizen("JOH", 3, d, "menge")
+    assert n[0]["vers"] == 16 and n[0]["text"] == "Kernvers für Lektion 1" and n[0]["zeit"] > 0
+    r = bibel.register("walter", datei=tmp_path / "leer.json", notiz_datei=d)
+    assert r[0]["art"] == "notiz" and r[0]["stelle"] == "Johannes 3,16"
+    bibel.notiz_setzen("JOH", 3, 16, "  ", ue="walter", datei=d)
+    assert bibel.notizen("JOH", 3, d) == []
+
+
+def test_parallel():
+    p = bibel.parallel("MAL", 4, "walter")
+    assert p["fassungen"][:2] == ["walter", "menge"]
+    z = p["zeilen"][0]
+    assert z["vers"] == 1 and z["texte"]["menge"].startswith("Denn wisset") and "[3:19]" not in z["texte"]["luther"]
