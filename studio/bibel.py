@@ -656,6 +656,45 @@ def lexikon(strong, ue=None, anzahl=60):
             "stellen": stellen}
 
 
+# ---- Volltextsuche (Wunsch Jim, 22.12.2026): Wörter in der ganzen Bibel finden ----
+_VT = {}
+
+
+def _norm(t):
+    t = t.lower().replace("ß", "ss").replace("ä", "ae").replace("ö", "oe").replace("ü", "ue")
+    return re.sub(r"[^a-z0-9 ]+", " ", t)
+
+
+def volltext(frage, ue=None, bereich="", anzahl=300):
+    """Alle Verse, die alle Suchwörter enthalten (Wortanfang, Groß/klein und Umlaute egal).
+    "in Anführungszeichen" = genau diese Wortfolge. bereich: "" | "AT" | "NT" | Buchcode.
+    -> {"treffer": [{stelle, code, kap, vers, text}], "anzahl": gesamt, "buecher": [{code, name, n}], "woerter": [...]}"""
+    ue = ue or STANDARD
+    if ue not in _VT:
+        reihe = {c: i for i, (c, _) in enumerate(BUECHER)}
+        _VT[ue] = sorted(((v, " " + _norm(v["text"]) + " ") for v in laden(uebersetzung=ue)),
+                         key=lambda x: (reihe.get(x[0]["buch"], 99), x[0]["kapitel"], x[0]["vers"]))
+    phrasen = [_norm(p).strip() for p in re.findall(r'"([^"]+)"', frage or "")]
+    rest = re.sub(r'"[^"]*"', " ", frage or "")
+    woerter = [w for w in _norm(rest).split() if len(w) >= 2]
+    if not woerter and not phrasen:
+        return {"treffer": [], "anzahl": 0, "buecher": [], "woerter": []}
+    nt = {c for c, _ in BUECHER[39:]}
+    treffer, proBuch = [], {}
+    for v, t in _VT[ue]:
+        if bereich == "AT" and v["buch"] in nt or bereich == "NT" and v["buch"] not in nt:
+            continue
+        if bereich not in ("", "AT", "NT") and v["buch"] != bereich:
+            continue
+        if all(" " + w in t for w in woerter) and all(" " + p + " " in t for p in phrasen):
+            proBuch[v["buch"]] = proBuch.get(v["buch"], 0) + 1
+            if len(treffer) < anzahl:
+                treffer.append({"stelle": v["stelle"], "code": v["buch"], "kap": v["kapitel"], "vers": v["vers"], "text": v["text"]})
+    buecher = [{"code": c, "name": BUCHNAME.get(c, c), "n": proBuch[c]} for c, _ in BUECHER if c in proBuch]
+    return {"treffer": treffer, "anzahl": sum(proBuch.values()), "buecher": buecher,
+            "woerter": woerter + [w for p in phrasen for w in p.split()]}
+
+
 def glaubensfrage(text):
     return bool(GLAUBE.search(text or ""))
 

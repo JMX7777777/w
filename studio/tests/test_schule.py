@@ -74,3 +74,32 @@ def test_zeitleiste_und_karte():
     assert z[-1]["epoche"] == "Urgemeinde und Apostel"
     k = bibliothek.karte()
     assert k["land"] and any(o["name"] == "Jerusalem" for o in k["orte"])
+
+
+def test_volltext():
+    import bibel
+    r = bibel.volltext('"Licht der Welt"', "walter")
+    assert [t["stelle"] for t in r["treffer"]] == ["Matthäus 5,14", "Johannes 8,12", "Johannes 9,5"]
+    assert bibel.volltext("Gnade", "walter", "ROM")["anzahl"] > 5
+    assert bibel.volltext("Gnade", "walter", "NT")["anzahl"] < bibel.volltext("Gnade", "walter")["anzahl"]
+    assert bibel.volltext("", "walter")["anzahl"] == 0
+
+
+def test_lektion_bearbeiten_und_aendern(tmp_path, monkeypatch):
+    import time
+    monkeypatch.setattr(schule, "ORDNER", tmp_path)
+    monkeypatch.setattr(schule, "JOBS", {})
+    lid = schule.lektion_erstellen("Johannes 3,1-21", aufruf=lambda p: json.dumps(BEISPIEL, ensure_ascii=False))
+    assert schule.lektion_speichern(lid, {"titel": "Neu", "meine_notizen": "Kekse mitbringen"})["ok"]
+    L = schule.lektion_laden(lid)["lektion"]
+    assert L["titel"] == "Neu" and L["merkvers"] == "Johannes 3,16"
+    assert "Kekse mitbringen" in schule.datei(lid, "lektion")["html"]
+    assert list((tmp_path / "fruehere-fassungen").glob("*.json"))
+    geaendert = dict(BEISPIEL, titel="Für Kinder", meine_notizen="VERSUCH")
+    schule.aendern_starten(lid, "einfacher", aufruf=lambda p: json.dumps(geaendert, ensure_ascii=False))
+    for _ in range(100):
+        if all(j["stand"] != "laeuft" for j in schule.JOBS.values()):
+            break
+        time.sleep(0.05)
+    L = schule.lektion_laden(lid)["lektion"]
+    assert L["titel"] == "Für Kinder" and L["meine_notizen"] == "Kekse mitbringen"

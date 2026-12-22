@@ -132,10 +132,28 @@ def material(eingabe, ue=None):
                 teile.append(f"KOMMENTAR {m['name']} ({'deutsch' if m['sprache'] == 'de' else 'englisch'}, gemeinfrei), Auszug:\n"
                              + text[:3500])
     else:
-        treffer = bibel.suchen(eingabe, anzahl=12, uebersetzung=ue)
-        if treffer:
-            teile.append(f"VERSE ZUM THEMA „{eingabe}“ (Omega-Bibel, Stichwortsuche):\n"
-                         + "\n".join(f"{v['stelle']}: {v['text']}" for v in treffer))
+        # Thema: Volltextsuche (alle Wörter, sonst je Wort) + thematische Suche + Querverweise der besten Verse
+        gesehen, liste = set(), []
+        def dazu(stelle, text):
+            if stelle not in gesehen and len(liste) < 40:
+                gesehen.add(stelle)
+                liste.append(f"{stelle}: {text}")
+        vt = bibel.volltext(eingabe, ue, anzahl=25)
+        treffer = vt["treffer"]
+        if len(treffer) < 8:
+            for w in vt["woerter"]:
+                if len(w) >= 4:
+                    treffer += bibel.volltext(w, ue, anzahl=12)["treffer"]
+        for t in treffer[:25]:
+            dazu(t["stelle"], t["text"])
+        for v in bibel.suchen(eingabe, anzahl=10, uebersetzung=ue) or []:
+            dazu(v["stelle"], v["text"])
+        for t in treffer[:5]:
+            for q in bibel.querverweise(t["code"], t["kap"], t["vers"], ue, anzahl=3):
+                dazu(q["stelle"], q["text"])
+        if liste:
+            teile.append(f"VERSE ZUM THEMA „{eingabe}“ (Omega-Bibel; Volltextsuche, thematische Suche, Querverweise):\n"
+                         + "\n".join(liste))
     return verse, "\n\n".join(teile)
 
 
@@ -243,6 +261,84 @@ def lektionen():
     return {"lektionen": out, "laufend": laufend}
 
 
+def _pfad(lek_id):
+    return ORDNER / f"{Path(str(lek_id)).name}.json"
+
+
+def lektion_laden(lek_id):
+    p = _pfad(lek_id)
+    if not p.exists():
+        return {"error": "Diese Lektion gibt es nicht mehr."}
+    return {"lektion": json.loads(p.read_text(encoding="utf-8"))}
+
+
+def _alte_fassung(p):
+    alt = ORDNER / "fruehere-fassungen"
+    alt.mkdir(parents=True, exist_ok=True)
+    (alt / f"{p.stem}-{dt.datetime.now():%Y%m%d-%H%M%S}.json").write_bytes(p.read_bytes())
+
+
+FELDER = ("titel", "bibelstelle", "ziel", "merkvers", "einstieg", "hintergrund", "abschnitte", "grundtext", "querverweise",
+          "anwendung", "gespraech", "wiederholung", "arbeitsblatt", "folien", "zeitplan", "meine_notizen")
+
+
+def lektion_speichern(lek_id, neu):
+    """Von Jim bearbeitete Lektion speichern (die vorige Fassung bleibt in „fruehere-fassungen“)."""
+    p = _pfad(lek_id)
+    if not p.exists():
+        return {"error": "Diese Lektion gibt es nicht mehr."}
+    if not isinstance(neu, dict):
+        return {"error": "Ungültige Lektion."}
+    alt = json.loads(p.read_text(encoding="utf-8"))
+    _alte_fassung(p)
+    for k in FELDER:
+        if k in neu:
+            alt[k] = neu[k]
+    alt["bearbeitet"] = dt.datetime.now().isoformat(timespec="minutes")
+    p.write_text(json.dumps(alt, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {"ok": True}
+
+
+AENDERN = """Du bekommst eine fertige Bibelschul-Lektion als JSON und einen Änderungswunsch des Lehrers.
+Setze den Wunsch um und gib die GANZE Lektion als JSON im selben Aufbau zurück (alle Felder, auch die unveränderten).
+Regeln wie vorher: Bibelstellen als „Buchname Kapitel,Vers“ mit vollem deutschem Buchnamen, keine Bibeltexte
+abschreiben, nichts aus geschützten Büchern zitieren. Das Feld „meine_notizen“ (eigene Notizen des Lehrers) NIE ändern.
+Antworte NUR mit dem JSON."""
+
+
+def aendern_starten(lek_id, wunsch, aufruf=None):
+    """Walter (Claude Code) ändert die Lektion nach Jims Wunsch, im Hintergrund."""
+    p = _pfad(lek_id)
+    if not p.exists():
+        return {"error": "Diese Lektion gibt es nicht mehr."}
+    if len((wunsch or "").strip()) < 3:
+        return {"error": "Was soll Walter ändern?"}
+    if any(j["stand"] == "laeuft" for j in JOBS.values()):
+        return {"error": "Walter arbeitet gerade schon an einer Lektion. Bitte kurz warten."}
+    job = f"a{int(time.time())}"
+    lek = json.loads(p.read_text(encoding="utf-8"))
+    JOBS[job] = {"stand": "laeuft", "eingabe": f"Änderung: {wunsch[:60]}", "start": time.time(), "id": lek_id}
+
+    def arbeit():
+        try:
+            nonlocal aufruf
+            if aufruf is None:
+                import bibel_modern
+
+                def aufruf(pr):
+                    return bibel_modern._aufruf(pr, "sonnet", timeout=900, anweisung=AENDERN)[0]
+            prompt = f"ÄNDERUNGSWUNSCH: {wunsch}\n\nLEKTION:\n" + json.dumps(
+                {k: lek.get(k) for k in FELDER if k != "meine_notizen" and k in lek}, ensure_ascii=False)
+            neu = _json_aus(aufruf(prompt) or "")
+            neu.pop("meine_notizen", None)
+            lektion_speichern(lek_id, neu)
+            JOBS[job].update(stand="fertig")
+        except Exception as e:                      # noqa: BLE001
+            JOBS[job].update(stand="fehler", text=str(e))
+    threading.Thread(target=arbeit, daemon=True).start()
+    return {"job": job}
+
+
 def lektion_loeschen(lek_id):
     p = ORDNER / f"{Path(lek_id).name}.json"
     if p.exists():
@@ -290,6 +386,8 @@ def lektion_html(lek, ue=None):
     ue = ue or _ue()
     t = [f"<h1>{E(lek.get('titel', ''))}</h1><div class='unter'>{E(lek.get('bibelstelle', ''))} · {E(lek.get('zielgruppe', ''))}"
          f" · {E(str(lek.get('dauer', '')))} Minuten</div>"]
+    if lek.get("meine_notizen"):
+        t.append(f"<h2>Meine Notizen</h2>{_absaetze(lek['meine_notizen'])}")
     t.append(f"<h2>Ziel</h2>{_absaetze(lek.get('ziel'))}")
     if lek.get("merkvers"):
         t.append(f"<h2>Merkvers</h2>{_bibel_block(lek['merkvers'], ue)}")

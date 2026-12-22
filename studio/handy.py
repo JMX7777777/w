@@ -559,6 +559,10 @@ class Handler(BaseHTTPRequestHandler):
                                      for i, r in enumerate(rl[:20]) if isinstance(r, dict) and r.get("model")]
             api.save_config(teil)
             return {"ok": True}
+        if aktion == "sicherung_status":                # tägliche Sicherung nach OneDrive (sicherung.py)
+            return api.backup_status()
+        if aktion == "sicherung_jetzt":
+            return api.backup_now()
         if aktion == "lokal_status":                    # eigenes Gehirn: wie gut gemessen, geladen, zuerst an/aus
             return api.lokal_status()
         if aktion == "lokal_zuerst":
@@ -580,6 +584,12 @@ class Handler(BaseHTTPRequestHandler):
                                               int(d.get("dauer") or 60))
             if aktion == "schule_datei":
                 return schule.datei(str(d.get("id") or ""), str(d.get("art") or ""))
+            if aktion == "schule_laden":
+                return schule.lektion_laden(str(d.get("id") or ""))
+            if aktion == "schule_speichern":
+                return schule.lektion_speichern(str(d.get("id") or ""), d.get("lektion"))
+            if aktion == "schule_aendern":
+                return schule.aendern_starten(str(d.get("id") or ""), str(d.get("wunsch") or ""))
             if aktion == "schule_loeschen":
                 return schule.lektion_loeschen(str(d.get("id") or ""))
             if aktion == "schule_plaene":
@@ -654,6 +664,8 @@ class Handler(BaseHTTPRequestHandler):
                                                             w=w if isinstance(w, list) and len(w) == 2 else None, ue=ue)}
                 except (ValueError, TypeError) as e:
                     return {"error": str(e)}
+            if aktion == "bibel_volltext":
+                return bibel.volltext(str(d.get("text") or ""), ue, str(d.get("bereich") or ""))
             if aktion == "bibel_springen":
                 return bibel.springen(str(d.get("text") or "")) or {"error": "Diese Stelle kenne ich nicht."}
         if aktion == "gespraeche":

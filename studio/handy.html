@@ -234,6 +234,7 @@ footer.hatText #gBtn{display:none}
 .gtKopf b{font-size:17px}.gtKopf .kl{font-size:12.5px;color:var(--muted)}
 .gtErkl summary{cursor:pointer;font-size:13px;color:var(--muted);padding:4px 0}
 .gtErkl div{white-space:pre-wrap;font-size:13px;line-height:1.45;color:var(--muted);max-height:30vh;overflow-y:auto}
+.vtTreffer{display:flex;flex-direction:column;gap:6px}.vtTreffer .bbQv span{display:block;-webkit-line-clamp:unset;overflow:visible}.vtTreffer mark{background:rgba(255,214,90,.45);color:inherit;border-radius:3px;padding:0 1px}
 .kmChips{display:flex;flex-wrap:wrap;gap:6px}.kmChips button{padding:6px 11px;border-radius:999px;font-size:13px;font-weight:600}
 .kmBox{border:1px solid var(--line2);border-radius:14px;padding:0 12px}
 .kmBox summary{cursor:pointer;padding:11px 0;font-weight:600;font-size:14px;list-style:none;display:flex;gap:8px;align-items:center}
@@ -251,6 +252,9 @@ footer.hatText #gBtn{display:none}
 #kaBox svg{width:100%;height:100%;display:block}
 #kaBox .zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
 #kaBox .zoom button{width:38px;height:38px;border-radius:10px;font-size:20px;padding:0}
+.skEdit{display:flex;flex-direction:column;gap:6px}.skEdit label{font-size:12.5px;color:var(--muted);margin-top:6px}
+.skEdit input,.skEdit textarea{width:100%;padding:9px;border-radius:10px;font-size:14.5px;line-height:1.4;font-family:inherit}.skEdit textarea{min-height:90px;resize:vertical}
+.skAbs{border:1px solid var(--line2);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
 .skForm{display:flex;flex-direction:column;gap:8px}.skForm input,.skForm select{width:100%;padding:10px;border-radius:10px;font-size:15px}
 .skReihe{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .skKarte{border:1px solid var(--line2);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
@@ -451,7 +455,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
   </div>
   <div id="bbWahl">
     <div id="bbReiter"><button data-r="buch">Buch</button><button data-r="kapitel">Kapitel</button><button data-r="vers">Vers</button><button data-r="markiert">Markiert</button><button data-r="lexikon">Lexikon</button><button data-r="schule">Schule</button></div>
-    <div id="bbSuche"><input id="bbEingabe" placeholder="z. B. Hos 1,8 oder Psalm 23" autocomplete="off"><button id="bbGehe">Gehe</button></div>
+    <div id="bbSuche"><input id="bbEingabe" placeholder="Stelle (Hos 1,8) oder Wort (Gnade)" autocomplete="off"><button id="bbGehe">Gehe</button><button id="bbWortSuche" class="ghost" title="Wort in der ganzen Bibel suchen">🔎</button></div>
     <div id="bbGitter"></div>
   </div>
   <div id="bbText"></div>
@@ -1518,15 +1522,73 @@ async function bbSchule(g) {
   $("#skListe").innerHTML = liste.length ? liste.map((l, i) => `<div class="skKarte"><span class="tt">${esc(l.titel)}</span>
       <span class="kl">${esc(l.bibelstelle)} · ${esc(l.zielgruppe)} · ${esc(String(l.dauer || ""))} Min. · ${esc((l.erstellt || "").replace(/^(\d+)-(\d+)-(\d+)T?/, "$3.$2.$1 "))}</span>
       <div class="skKn"><button class="ghost" data-o="lektion" data-i="${i}">📘 Lektion</button><button class="ghost" data-o="arbeitsblatt" data-i="${i}">📝 Arbeitsblatt</button><button class="ghost" data-o="folien" data-i="${i}">🖥 Folien</button>
-      <button class="ghost" data-d="${i}">⬇ Speichern</button><button class="ghost" data-x="${i}">🗑</button></div></div>`).join("")
+      <button class="ghost" data-e="${i}">✏️ Bearbeiten</button><button class="ghost" data-d="${i}">⬇ Speichern</button><button class="ghost" data-x="${i}">🗑</button></div></div>`).join("")
     : '<div class="muted small">Noch keine Lektion. Gib oben eine Bibelstelle oder ein Thema ein.</div>';
   $("#skListe").querySelectorAll("[data-o]").forEach(k => k.onclick = () => skOeffnen("schule_datei", {id: liste[+k.dataset.i].id, art: k.dataset.o}));
+  $("#skListe").querySelectorAll("[data-e]").forEach(k => k.onclick = () => bbLektionBearbeiten(g, liste[+k.dataset.e].id));
   $("#skListe").querySelectorAll("[data-d]").forEach(k => k.onclick = () => ["lektion", "arbeitsblatt", "folien"].forEach(a => skHerunterladen("schule_datei", {id: liste[+k.dataset.d].id, art: a})));
   $("#skListe").querySelectorAll("[data-x]").forEach(k => k.onclick = async () => {
     if (k.dataset.sicher !== "1") { k.dataset.sicher = "1"; k.textContent = "Wirklich löschen?"; return; }
     await hx("schule_loeschen", {id: liste[+k.dataset.x].id}); bbSchule(g);
   });
   if (laeuft.length) skUhr = setTimeout(() => bbSchule(g), 4000);
+}
+async function bbLektionBearbeiten(g, id) {
+  clearTimeout(skUhr);
+  const r = await hx("schule_laden", {id});
+  if (!r || r.error) { toast((r && r.error) || "Keine Verbindung zu Watson."); return; }
+  const L = r.lektion, zeilen = a => (a || []).join("\n"), paare = (a, x, y) => (a || []).map(e => `${e[x] || ""} | ${e[y] || ""}`).join("\n");
+  const folienText = (L.folien || []).map(f => `## ${f.titel || ""}\n` + (f.punkte || []).map(p => `- ${p}`).join("\n") + (f.stelle ? `\n> ${f.stelle}` : "")).join("\n\n");
+  const ab = L.arbeitsblatt || {};
+  const absHtml = a => `<div class="skAbs"><input data-f="u" placeholder="Überschrift" value="${esc(a.ueberschrift || "")}"><input data-f="s" placeholder="Bibelstelle, z. B. Johannes 3,1-8" value="${esc(a.stellen || "")}"><textarea data-f="e" placeholder="Erklärung">${esc(a.erklaerung || "")}</textarea><button class="ghost small" data-weg style="align-self:flex-end">Abschnitt entfernen</button></div>`;
+  g.innerHTML = `<button class="ghost small" id="skZur" style="align-self:flex-start">‹ zurück zu den Lektionen</button>
+    <div class="skForm"><b>🤖 Walter soll ändern</b><input id="skWunsch" placeholder="z. B. Mach es einfacher für Kinder · Mehr Fragen · Kürzer, nur 45 Minuten"><button id="skWunschLos">Ändern lassen</button></div>
+    <div class="skEdit"><b>✏️ Selbst bearbeiten</b>
+    <label>Meine Notizen (nur für dich, Walter ändert sie nie)</label><textarea id="ed_notizen">${esc(L.meine_notizen || "")}</textarea>
+    <label>Titel</label><input id="ed_titel" value="${esc(L.titel || "")}">
+    <label>Bibelstelle</label><input id="ed_bibelstelle" value="${esc(L.bibelstelle || "")}">
+    <label>Merkvers (Bibelstelle)</label><input id="ed_merkvers" value="${esc(L.merkvers || "")}">
+    <label>Ziel</label><textarea id="ed_ziel">${esc(L.ziel || "")}</textarea>
+    <label>Ablauf – je Zeile: Minuten | Teil</label><textarea id="ed_zeitplan">${esc(paare(L.zeitplan, "minuten", "teil"))}</textarea>
+    <label>Einstieg</label><textarea id="ed_einstieg">${esc(L.einstieg || "")}</textarea>
+    <label>Hintergrund</label><textarea id="ed_hintergrund">${esc(L.hintergrund || "")}</textarea>
+    <label>Abschnitte</label><div id="ed_abs" style="display:flex;flex-direction:column;gap:8px">${(L.abschnitte || []).map(absHtml).join("")}</div><button class="ghost small" id="ed_absNeu">+ Abschnitt</button>
+    <label>Querverweise – je Zeile: Bibelstelle | warum</label><textarea id="ed_qv">${esc(paare(L.querverweise, "stelle", "warum"))}</textarea>
+    <label>Anwendung – eine pro Zeile</label><textarea id="ed_anwendung">${esc(zeilen(L.anwendung))}</textarea>
+    <label>Gesprächsfragen – je Zeile: Frage | Hinweis für dich</label><textarea id="ed_gespraech">${esc(paare(L.gespraech, "frage", "hinweis"))}</textarea>
+    <label>Wiederholungsfragen – je Zeile: Frage | Antwort</label><textarea id="ed_wdh">${esc(paare(L.wiederholung, "frage", "antwort"))}</textarea>
+    <label>Arbeitsblatt: Lückentext (Lücken als ____)</label><textarea id="ed_luecken">${esc(ab.lueckentext || "")}</textarea>
+    <label>Arbeitsblatt: Lösungen, mit Komma getrennt</label><input id="ed_loes" value="${esc((ab.loesungen || []).join(", "))}">
+    <label>Arbeitsblatt: Aufgaben – eine pro Zeile</label><textarea id="ed_aufg">${esc(zeilen(ab.aufgaben))}</textarea>
+    <label>Folien – „## Titel“, darunter „- Stichpunkt“ und optional „> Bibelstelle“</label><textarea id="ed_folien" style="min-height:220px">${esc(folienText)}</textarea>
+    <button id="ed_speichern">💾 Speichern</button><div class="small muted">Die vorige Fassung bleibt aufgehoben.</div></div>`;
+  const absBinden = () => g.querySelectorAll("#ed_abs [data-weg]").forEach(b => b.onclick = () => b.closest(".skAbs").remove());
+  absBinden();
+  $("#ed_absNeu").onclick = () => { $("#ed_abs").insertAdjacentHTML("beforeend", absHtml({})); absBinden(); };
+  $("#skZur").onclick = () => bbSchule(g);
+  const auf = (t, x, y, zahl) => t.split("\n").map(z => z.trim()).filter(Boolean).map(z => { const [a, ...b] = z.split("|"); const o = {}; o[x] = zahl ? (parseInt(a) || 0) : a.trim(); o[y] = b.join("|").trim(); return o; });
+  const liste = t => t.split("\n").map(z => z.trim()).filter(Boolean);
+  $("#ed_speichern").onclick = async () => {
+    const folien = []; let f = null;
+    for (const z of $("#ed_folien").value.split("\n")) { const t = z.trim(); if (!t) continue;
+      if (t.startsWith("##")) { f = {titel: t.replace(/^#+\s*/, ""), punkte: []}; folien.push(f); }
+      else if (!f) { f = {titel: t, punkte: []}; folien.push(f); }
+      else if (t.startsWith(">")) f.stelle = t.replace(/^>\s*/, "");
+      else f.punkte.push(t.replace(/^[-•*]\s*/, "")); }
+    const neu = {meine_notizen: $("#ed_notizen").value, titel: $("#ed_titel").value, bibelstelle: $("#ed_bibelstelle").value, merkvers: $("#ed_merkvers").value,
+      ziel: $("#ed_ziel").value, zeitplan: auf($("#ed_zeitplan").value, "minuten", "teil", true), einstieg: $("#ed_einstieg").value, hintergrund: $("#ed_hintergrund").value,
+      abschnitte: [...g.querySelectorAll("#ed_abs .skAbs")].map(a => ({ueberschrift: a.querySelector('[data-f=u]').value, stellen: a.querySelector('[data-f=s]').value, erklaerung: a.querySelector('[data-f=e]').value})),
+      querverweise: auf($("#ed_qv").value, "stelle", "warum"), anwendung: liste($("#ed_anwendung").value), gespraech: auf($("#ed_gespraech").value, "frage", "hinweis"),
+      wiederholung: auf($("#ed_wdh").value, "frage", "antwort"),
+      arbeitsblatt: {lueckentext: $("#ed_luecken").value, loesungen: $("#ed_loes").value.split(",").map(x => x.trim()).filter(Boolean), aufgaben: liste($("#ed_aufg").value)}, folien};
+    const x = await hx("schule_speichern", {id, lektion: neu});
+    toast(x && x.error ? x.error : "✓ Lektion gespeichert"); if (x && !x.error) bbSchule(g);
+  };
+  $("#skWunschLos").onclick = async () => {
+    const x = await hx("schule_aendern", {id, wunsch: $("#skWunsch").value});
+    if (x && x.error) { toast(x.error); return; }
+    toast("Walter ändert die Lektion … (meist 1–2 Minuten)"); bbSchule(g);
+  };
 }
 async function bbLeseplaene(g, offen) {
   clearTimeout(skUhr);
@@ -1727,15 +1789,37 @@ async function bbRegister(g) {
     bbLese(m.code, m.kap, m.vers);
   });
 }
+async function bbWortSuche(text, bereich) {
+  text = (text ?? $("#bbEingabe").value).trim(); if (!text) return;
+  BB.vtText = text; BB.vtBereich = bereich || "";
+  if (!$("#bbWahl").classList.contains("offen")) bbWahl("buch");
+  document.querySelectorAll("#bbReiter button").forEach(x => x.classList.remove("an"));
+  const g = $("#bbGitter"); g.innerHTML = '<div class="muted small">Suche …</div>';
+  const r = await hx("bibel_volltext", {text, bereich: BB.vtBereich, uebersetzung: BB.ue});
+  if (!r || r.error) { g.textContent = (r && r.error) || "Keine Verbindung zu Watson."; return; }
+  const woerter = r.woerter || [];
+  const norm = w => w.toLowerCase().replace(/ß/g, "ss").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue");
+  const hell = t => esc(t).replace(/[A-Za-zÄÖÜäöüß]+/g, w => woerter.some(q => norm(w).startsWith(q)) ? `<mark>${w}</mark>` : w);
+  const name = BB.vtBereich === "AT" ? "im Alten Testament" : BB.vtBereich === "NT" ? "im Neuen Testament" : BB.vtBereich ? "in " + bbBuch(BB.vtBereich).name : "in der ganzen Bibel";
+  g.innerHTML = `<b style="text-transform:none;letter-spacing:0;color:inherit;font-size:15px">„${esc(text)}“: ${r.anzahl} Verse ${name}</b>
+    <div class="kmChips"><button class="ghost ${!BB.vtBereich ? "an" : ""}" data-b="">Alle</button><button class="ghost ${BB.vtBereich === "AT" ? "an" : ""}" data-b="AT">AT</button><button class="ghost ${BB.vtBereich === "NT" ? "an" : ""}" data-b="NT">NT</button>
+    ${(BB.vtBereich === "" || BB.vtBereich === "AT" || BB.vtBereich === "NT" ? r.buecher : []).map(b => `<button class="ghost" data-b="${b.code}">${esc(b.name)} (${b.n})</button>`).join("")}</div>
+    <div class="vtTreffer">${r.treffer.map((t, i) => `<button class="bbQv" data-t="${i}"><b>${esc(t.stelle)}</b><span>${hell(t.text)}</span></button>`).join("")}</div>
+    ${r.anzahl > r.treffer.length ? `<div class="small muted">Es werden die ersten ${r.treffer.length} gezeigt. Wähle oben ein Buch, um weiter einzugrenzen.</div>` : ""}
+    ${!r.anzahl ? '<div class="muted small">Nichts gefunden. Tipp: mehrere Wörter = alle müssen vorkommen; "in Anführungszeichen" = genau diese Wortfolge.</div>' : ""}`;
+  g.querySelectorAll("[data-b]").forEach(k => k.onclick = () => bbWortSuche(BB.vtText, k.dataset.b));
+  g.querySelectorAll("[data-t]").forEach(k => k.onclick = () => { const t = r.treffer[+k.dataset.t]; BB.wahlCode = ""; BB.zurueck = null; bbWahlZu(); bbLese(t.code, t.kap, t.vers); });
+}
 async function bbGehe() {
   const text = $("#bbEingabe").value.trim(); if (!text) return;
   const r = await hx("bibel_springen", {text});
-  if (!r || r.error || !bbBuch(r.code)) { $("#bbEingabe").value = ""; $("#bbEingabe").placeholder = (r && r.error) || "Nicht gefunden"; return; }
+  if (!r || r.error || !bbBuch(r.code)) { return bbWortSuche(text); }
   $("#bbEingabe").value = ""; BB.wahlCode = ""; BB.zurueck = null; bbLese(r.code, r.kapitel, r.vers);
 }
 $("#bbOrt").onclick = () => { if (!BB.inhalt) return; if ($("#bbWahl").classList.contains("offen")) { bbWahlZu(); BB.wahlCode = ""; } else { BB.wahlCode = ""; bbWahl("buch"); } };
 document.querySelectorAll("#bbReiter button").forEach(x => x.onclick = () => bbWahl(x.dataset.r));
 $("#bbGehe").onclick = bbGehe;
+$("#bbWortSuche").onclick = () => bbWortSuche();
 $("#bbEingabe").onkeydown = e => { if (e.key === "Enter") bbGehe(); };
 $("#bbVor").onclick = () => BB.inhalt && bbNaechstes();
 $("#bbZurueck").onclick = () => BB.inhalt && bbVoriges();
@@ -1780,6 +1864,7 @@ async function menuZeige(t) {
         <div id="mRang" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
         <div style="display:flex;gap:6px;margin-top:6px"><input id="mRangSuch" placeholder="+ Gehirn hinzufügen: Name eintippen, z. B. claude, gemma" style="flex:1"></div>
         <div id="mRangTreffer" style="display:flex;flex-direction:column;gap:4px"></div>
+        <b>Sicherung</b><div class="small muted" id="mSich">Lade …</div><button class="ghost" id="mSichJetzt" style="margin-top:6px">💾 Jetzt sichern</button>
         <div class="small muted" id="mInfo" style="margin-top:8px"></div>
         <b>Eigenes Gehirn (auf dem Laptop, ohne Internet)</b><div class="small muted" id="mLokal">Lade …</div>
         <label class="zeile"><input type="checkbox" id="lokal_zuerst" style="width:auto"> Einfache Fragen zuerst selbst beantworten</label>
@@ -1799,6 +1884,12 @@ async function menuZeige(t) {
           (s.geladen ? "🟢 geladen und bereit" : "⚪ schläft gerade (wird beim nächsten Mal geladen)");
       };
       lokalZeigen();
+      const sichZeigen = async () => { const r = await hx("sicherung_status");
+        $("#mSich").innerHTML = r && r.letzte ? `Walter sichert jeden Tag automatisch alles (Gespräche, Gedächtnis, Bibel-Markierungen, Notizen, Lektionen, Omega-Bibel) – ohne Schlüssel und Passwörter.<br>Letzte Sicherung: <b>${esc(r.letzte)}</b> · ${r.anzahl} Sicherungen in ${esc(r.ordner)}` : "Noch keine Sicherung." };
+      sichZeigen();
+      $("#mSichJetzt").onclick = async () => { const b = $("#mSichJetzt"); b.disabled = true; b.textContent = "Sichert … (dauert 1–2 Minuten)";
+        const r = await hx("sicherung_jetzt"); b.disabled = false; b.textContent = "💾 Jetzt sichern";
+        $("#mInfo").textContent = r && r.error ? r.error : `✓ Gesichert (${Math.round((r.groesse_kb || 0) / 1024)} MB${r.geprueft ? ", geprüft" : ""})`; sichZeigen(); };
       $("#lokal_zuerst").onchange = async e => { await hx("lokal_zuerst", {an: e.target.checked}); $("#mInfo").textContent = "✓ gespeichert"; };
       $("#mLokalMessen").onclick = async () => { const r = await hx("lokal_messen"); $("#mInfo").textContent = r.error || r.hinweis || "✓"; setTimeout(lokalZeigen, 1500); };
       $("#mStimme").onchange = async e => { await hx("einstellungen_setzen", {piper_voice: e.target.value, tts_engine: "piper"}); $("#mInfo").textContent = "✓ Stimme gespeichert"; };
