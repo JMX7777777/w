@@ -118,13 +118,13 @@ def grenzen_reparieren(original, neu):
     return versuch if not pruefen(original, versuch) else None
 
 
-def _aufruf(prompt, modell, timeout=600):
+def _aufruf(prompt, modell, timeout=600, anweisung=None):
     """Claude Code still im Hintergrund fragen -> (text, info) mit Dauer, Tokens, Kontingent."""
     ordner = Path(tempfile.gettempdir()) / "walter-bibel"
     ordner.mkdir(exist_ok=True)
     fd, sys_datei = tempfile.mkstemp(prefix="anweisung-", suffix=".txt", dir=str(ordner))
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(ANWEISUNG)
+        f.write(anweisung or ANWEISUNG)
     args = [_claude(), "-p", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
             "--model", modell, "--system-prompt-file", sys_datei, "--output-format", "stream-json", "--verbose"]
     env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}

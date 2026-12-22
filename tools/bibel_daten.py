@@ -219,6 +219,112 @@ def lexikon(ordner):
     print(len(lex), "Lexikon-Einträge")
 
 
+# ---- Stufe 3: Bibliothek ----
+# Kommentare von bible.helloao.org (Free Use Bible API): Rieger (dt., gemeinfrei), MAK (dt., laut CrossWire gemeinfrei),
+# Matthew Henry, Jamieson-Fausset-Brown, Keil-Delitzsch (engl., gemeinfrei), Tyndale Open Study Notes (CC BY-SA 4.0).
+# Personen, Orte, Ereignisse, Easton-Lexikon: Theographic Bible Metadata (CC BY-SA 4.0; Easton 1897 gemeinfrei).
+KOMMENTARE = {
+    "rieger": ("Carl Heinrich Rieger: Betrachtungen", "de", "gemeinfrei"),
+    "mak": ("Matthias Ansorgs Kommentar", "de", "gemeinfrei (laut CrossWire)"),
+    "tyndale": ("Tyndale Open Study Notes", "en", "CC BY-SA 4.0, Tyndale House Publishers"),
+    "matthew-henry": ("Matthew Henry", "en", "gemeinfrei"),
+    "jamieson-fausset-brown": ("Jamieson-Fausset-Brown", "en", "gemeinfrei"),
+    "keil-delitzsch": ("Keil & Delitzsch (AT)", "en", "gemeinfrei"),
+}
+USFM = ["GEN", "EXO", "LEV", "NUM", "DEU", "JOS", "JDG", "RUT", "1SA", "2SA", "1KI", "2KI", "1CH", "2CH", "EZR", "NEH",
+        "EST", "JOB", "PSA", "PRO", "ECC", "SNG", "ISA", "JER", "LAM", "EZK", "DAN", "HOS", "JOL", "AMO", "OBA", "JON",
+        "MIC", "NAM", "HAB", "ZEP", "HAG", "ZEC", "MAL", "MAT", "MRK", "LUK", "JHN", "ACT", "ROM", "1CO", "2CO", "GAL",
+        "EPH", "PHP", "COL", "1TH", "2TH", "1TI", "2TI", "TIT", "PHM", "HEB", "JAS", "1PE", "2PE", "1JN", "2JN", "3JN",
+        "JUD", "REV"]
+VON_USFM = {u: c for u, (c, _) in zip(USFM, bibel.BUECHER)}
+
+
+def _klartext(x):
+    import html
+    if isinstance(x, list):
+        return "\n".join(_klartext(y) for y in x)
+    if isinstance(x, dict):
+        return _klartext(x.get("text") or x.get("content") or "")
+    t = html.unescape(str(x))
+    t = re.sub(r"<br\s*/?>", "\n", t, flags=re.I)
+    t = re.sub(r"<[^>]+>", "", t)
+    t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)        # Markdown-Links -> Text
+    return re.sub(r"[ \t]+", " ", re.sub(r"\n\s*\n+", "\n", t)).strip()
+
+
+def bibliothek(ordner):
+    import json
+    ordner = Path(ordner)
+    ziel = ZIEL / "kommentare"
+    ziel.mkdir(exist_ok=True)
+    meta = []
+    for kid, (name, sprache, lizenz) in KOMMENTARE.items():
+        d = json.loads((ordner / f"{kid}.json").read_text(encoding="utf-8"))
+        aus, n = {}, 0
+        for b in d["books"]:
+            code = VON_USFM.get(b["id"])
+            if not code:
+                continue
+            for ch in b["chapters"]:
+                kap = ch["chapter"]["number"]
+                eintraege = []
+                for e in ch["chapter"].get("content", []):
+                    text = _klartext(e.get("content"))
+                    if text and not any(text == x[1] for x in eintraege):      # Matthew Henry hat Doppelte
+                        eintraege.append([e.get("number") or 0, text])
+                if eintraege:
+                    aus[f"{code} {kap}"] = eintraege
+                    n += len(eintraege)
+        artikel = {}
+        for pr in d.get("profiles") or []:
+            t = _klartext(pr.get("content"))
+            if t:
+                artikel[pr.get("subject") or pr.get("id")] = t
+        (ziel / f"{kid}.json.gz").write_bytes(gzip.compress(json.dumps({"kapitel": aus, "artikel": artikel},
+                                                                       ensure_ascii=False).encode("utf-8")))
+        meta.append({"id": kid, "name": name, "sprache": sprache, "lizenz": lizenz, "kapitel": len(aus)})
+        print(kid, len(aus), "Kapitel,", n, "Abschnitte,", len(artikel), "Artikel")
+    (ziel / "verzeichnis.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    # Theographic
+    lade = lambda n: json.loads((ordner / f"theo_{n}.json").read_text(encoding="utf-8"))
+    vers_ref = {}
+    for v in lade("verses"):
+        b, k, n = v["fields"]["osisRef"].split(".")
+        vers_ref[v["id"]] = f"{CODE[b]} {k}:{n}"
+    def refs(ids):
+        return [vers_ref[i] for i in ids or [] if i in vers_ref]
+    personen, orte, ereignisse, lexikon = {}, {}, {}, {}
+    for p in lade("people"):
+        f = p["fields"]
+        personen[p["id"]] = {"name": f.get("displayTitle") or f.get("name"), "auch": f.get("alsoCalled") or "",
+                             "geschlecht": f.get("gender") or "", "geboren": f.get("birthYear") or "",
+                             "gestorben": f.get("deathYear") or "", "text": _klartext(f.get("dictText") or f.get("dictionaryText") or ""),
+                             "verse": refs(f.get("verses")), "vater": (f.get("father") or [None])[0],
+                             "mutter": (f.get("mother") or [None])[0], "kinder": f.get("children") or [],
+                             "partner": f.get("partners") or []}
+    for o in lade("places"):
+        f = o["fields"]
+        lat = f.get("openBibleLat") or f.get("latitude")
+        lon = f.get("openBibleLong") or f.get("longitude")
+        orte[o["id"]] = {"name": f.get("displayTitle") or f.get("kjvName"), "art": f.get("featureType") or "",
+                         "lat": float(lat) if lat else None, "lon": float(lon) if lon else None,
+                         "hinweis": f.get("comment") or "", "text": _klartext(f.get("dictText") or ""),
+                         "verse": refs(f.get("verses"))}
+    for e in lade("events"):
+        f = e["fields"]
+        ereignisse[e["id"]] = {"titel": f.get("title"), "jahr": f.get("startDate") or "", "dauer": f.get("duration") or "",
+                               "sort": f.get("sortKey"), "verse": refs(f.get("verses")),
+                               "personen": f.get("participants") or [], "orte": f.get("locations") or []}
+    for t in lade("easton"):
+        f = t["fields"]
+        if f.get("termLabel") and f.get("dictText"):
+            lexikon.setdefault(f["termLabel"], _klartext(f["dictText"]))
+    daten = {"personen": personen, "orte": orte, "ereignisse": ereignisse, "lexikon": lexikon}
+    (ZIEL / "personen_orte.json.gz").write_bytes(gzip.compress(json.dumps(daten, ensure_ascii=False).encode("utf-8")))
+    print(len(personen), "Personen,", len(orte), "Orte,", len(ereignisse), "Ereignisse,", len(lexikon), "Lexikon-Begriffe")
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "zuordnung":
         zuordnung()
@@ -227,3 +333,5 @@ if __name__ == "__main__":
     elif sys.argv[1] == "grundtext":       # Ordner mit TAHOT_*.txt, TAGNT_*.txt, TBESG_-.txt, TBESH_-.txt
         grundtext(sys.argv[2])
         lexikon(sys.argv[2])
+    elif sys.argv[1] == "bibliothek":      # Ordner mit <kommentar>.json (helloao) und theo_*.json (Theographic)
+        bibliothek(sys.argv[2])

@@ -20,3 +20,15 @@ Grundtext (grundtext.txt.gz) und Lexikon (lexikon.json.gz) – STEPBible-Data vo
 TAHOT (hebräisches AT, Leningrad-Kodex) und TAGNT (griechisches NT; hier nach dem Textus Receptus wie Luther 1912,
 wo vorhanden, sonst Nestle-Aland), Kurz-Lexika TBESH/TBESG. Umgewandelt mit tools/bibel_daten.py (Psalm-Überschriften
 in Vers 1 wie bei Luther). Deutsche Kurzbedeutungen (lexikon_de.json.gz) von Walter übersetzt (tools/lexikon_deutsch.py).
+
+Bibliothek (Stufe 3, Stand 22.12.2026):
+Kommentare (kommentare/*.json.gz) aus der Free Use Bible API, bible.helloao.org (CrossWire-/Wikisource-Ausgaben):
+  - Carl Heinrich Rieger, Betrachtungen über das NT, die Psalmen und die kleinen Propheten – gemeinfrei (CrossWire: Public Domain)
+  - Matthias Ansorgs Kommentar – laut CrossWire „Public Domain“
+  - Matthew Henry, Jamieson-Fausset-Brown, Keil & Delitzsch – gemeinfrei (Public Domain Mark 1.0)
+  - Tyndale Open Study Notes – © Tyndale House Publishers, Creative Commons BY-SA 4.0 (tyndaleopenresources.com)
+Personen, Orte, Ereignisse und Easton's Bible Dictionary (personen_orte.json.gz): Theographic Bible Metadata
+  von Robert Rouse, github.com/robertrouse/theographic-bible-metadata, Creative Commons BY-SA 4.0
+  (Easton's Bible Dictionary 1897 selbst gemeinfrei; Ortskoordinaten teils von OpenBible.info, CC BY).
+Deutsche Namen (namen_de.json.gz) und deutsche Übersetzungen auf Wunsch von Walter (tools/namen_deutsch.py, bibliothek.py).
+Umgewandelt mit tools/bibel_daten.py bibliothek. Änderungen an CC-BY-SA-Daten (Auszug, Übersetzung) stehen unter derselben Lizenz.

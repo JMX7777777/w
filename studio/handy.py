@@ -595,6 +595,18 @@ class Handler(BaseHTTPRequestHandler):
                 return bibel.grundtext(str(d.get("code") or ""), int(d.get("kapitel") or 1), int(d.get("vers") or 1), ue)
             if aktion == "bibel_lexikon":
                 return bibel.lexikon(str(d.get("strong") or ""), ue, int(d.get("anzahl") or 60))
+            if aktion in ("bibel_kommentare", "bibel_uebersetzen", "bibel_uebersetzung", "bibel_eintrag", "bibel_lexsuche"):
+                import bibliothek
+                if aktion == "bibel_kommentare":
+                    c, k, v = str(d.get("code") or ""), int(d.get("kapitel") or 1), int(d.get("vers") or 1)
+                    return {"kommentare": bibliothek.kommentare(c, k, v, ue), "im_vers": bibliothek.im_vers(c, k, v, ue)}
+                if aktion == "bibel_uebersetzen":
+                    return bibliothek.uebersetzen_starten(str(d.get("schluessel") or ""))
+                if aktion == "bibel_uebersetzung":
+                    return bibliothek.uebersetzung_stand(str(d.get("schluessel") or ""))
+                if aktion == "bibel_eintrag":
+                    return bibliothek.eintrag(str(d.get("art") or ""), str(d.get("id") or ""), ue)
+                return {"treffer": bibliothek.suche(str(d.get("text") or ""))}
             if aktion == "bibel_notiz":
                 try:
                     return {"notizen": bibel.notiz_setzen(str(d.get("code") or ""), int(d.get("kapitel") or 1),

@@ -30,6 +30,9 @@ official sources. Their own licenses apply. This list was checked carefully, but
 | Lutherbibel 1912, Menge-Bibel 1939 (`studio/bibel/`) | Bible texts | public domain (Menge source file CC0, see `studio/bibel/QUELLE.txt`) |
 | STEPBible-Data TAHOT/TAGNT/TBESH/TBESG (`studio/bibel/grundtext.txt.gz`, `lexikon.json.gz`) | Hebrew/Greek original text, Strong numbers, lexicon | **CC-BY-4.0** (credit: Tyndale House, Cambridge – www.STEPBible.org) |
 | OpenBible.info Bible Cross References (`studio/bibel/querverweise.txt.gz`) | cross references | **CC-BY** (credit: OpenBible.info; mostly Treasury of Scripture Knowledge, public domain) |
+| Free Use Bible API commentaries (`studio/bibel/kommentare/`) | Rieger, Ansorg, Matthew Henry, Jamieson-Fausset-Brown, Keil-Delitzsch | **Public domain** (via bible.helloao.org / CrossWire) |
+| Tyndale Open Study Notes (`studio/bibel/kommentare/tyndale.json.gz`) | study notes | **CC-BY-SA-4.0** (credit: Tyndale House Publishers) |
+| Theographic Bible Metadata (`studio/bibel/personen_orte.json.gz`, `namen_de.json.gz`) | people, places, events, Easton's Bible Dictionary | **CC-BY-SA-4.0** (credit: Robert Rouse; Easton 1897 public domain) |
 
 ## Optional components (only if you install them yourself)
 
