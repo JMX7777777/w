@@ -31,6 +31,7 @@ import zweistufe
 
 PORT = 8765
 HIER = Path(__file__).resolve().parent
+JESUS_BUECHER = {"MAT", "MAR", "LUK", "JOH", "ACT", "1CO", "2CO", "REV"}   # Bücher mit Worten Jesu
 SW_JS = """// Walter: Seite auch ohne Verbindung öffnen (nur die Seite selbst, nie /api)
 const C = "walter-v1";
 self.addEventListener("install", e => self.skipWaiting());
@@ -638,7 +639,9 @@ class Handler(BaseHTTPRequestHandler):
                 ue = bibel.STANDARD
             if aktion == "bibel_offline":             # ganze Bibel fürs Handy (Lesen ohne Laptop)
                 return {"uebersetzung": ue, "titel": bibel.TITEL.get(ue, ue), "buecher": bibel.inhalt(ue),
-                        "verse": [[v["buch"], v["kapitel"], v["vers"], v["text"]] for v in bibel.laden(uebersetzung=ue)]}
+                        "verse": [[v["buch"], v["kapitel"], v["vers"], v["text"]] for v in bibel.laden(uebersetzung=ue)],
+                        "jesus": {f"{b['code']} {k + 1}": bibel.jesusworte(b["code"], k + 1, ue)
+                                  for b in bibel.inhalt(ue) if b["code"] in JESUS_BUECHER for k in range(len(b["verse"]))}}
             if aktion == "bibel_inhalt":
                 return {"buecher": bibel.inhalt(ue), "uebersetzung": ue,
                         "fassungen": [[k, v] for k, v in bibel.TITEL.items()
@@ -650,7 +653,8 @@ class Handler(BaseHTTPRequestHandler):
                 return {"code": code, "name": bibel.BUCHNAME[code], "kapitel": int(d.get("kapitel") or 1),
                         "verse": bibel.kapitel(code, int(d.get("kapitel") or 1), ue), "uebersetzung": ue,
                         "markierungen": bibel.markierungen(code, int(d.get("kapitel") or 1), ue=ue),
-                        "notizen": bibel.notizen(code, int(d.get("kapitel") or 1), ue=ue)}
+                        "notizen": bibel.notizen(code, int(d.get("kapitel") or 1), ue=ue),
+                        "jesus": bibel.jesusworte(code, int(d.get("kapitel") or 1), ue)}
             if aktion == "bibel_querverweise":
                 return {"verweise": bibel.querverweise(str(d.get("code") or ""), int(d.get("kapitel") or 1),
                                                        int(d.get("vers") or 1), ue)}

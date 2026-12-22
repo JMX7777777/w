@@ -18,15 +18,15 @@ try { const d = localStorage.getItem("watsonDesign"); if (d === "hell" || d === 
   --text:#eef1f7;--muted:#8d95a7;--accent:#6d8bff;--accent2:#a274ff;--grad:linear-gradient(135deg,#5b8cff 0%,#8b5cf6 55%,#c06bff 100%);
   --accentSoft:rgba(109,139,255,.14);--accentText:#b9c8ff;--ok:#4ade80;--okSoft:rgba(74,222,128,.12);--err:#ff6b6b;--errSoft:rgba(255,107,107,.12);
   --panel:var(--glass);--panel2:var(--glass2);--r:22px;--shadow:0 10px 40px rgba(0,0,0,.45);
-  color-scheme:dark}
+  --jesus:#ff7b72;color-scheme:dark}
 @media (prefers-color-scheme: light){:root:not([data-design=dunkel]){
   --bg:#f4f6fb;--bg2:#ffffff;--glass:rgba(255,255,255,.72);--glass2:rgba(15,23,42,.05);--line:rgba(15,23,42,.08);--line2:rgba(15,23,42,.14);
   --text:#0f1424;--muted:#5d6577;--accentSoft:rgba(91,140,255,.12);--accentText:#3b55d9;--okSoft:rgba(22,163,74,.1);--ok:#16a34a;--err:#dc2626;--errSoft:rgba(220,38,38,.08);
-  --shadow:0 10px 40px rgba(15,23,42,.12);color-scheme:light}}
+  --shadow:0 10px 40px rgba(15,23,42,.12);--jesus:#b4141e;color-scheme:light}}
 :root[data-design=hell]{
   --bg:#f4f6fb;--bg2:#ffffff;--glass:rgba(255,255,255,.72);--glass2:rgba(15,23,42,.05);--line:rgba(15,23,42,.08);--line2:rgba(15,23,42,.14);
   --text:#0f1424;--muted:#5d6577;--accentSoft:rgba(91,140,255,.12);--accentText:#3b55d9;--okSoft:rgba(22,163,74,.1);--ok:#16a34a;--err:#dc2626;--errSoft:rgba(220,38,38,.08);
-  --shadow:0 10px 40px rgba(15,23,42,.12);color-scheme:light}
+  --shadow:0 10px 40px rgba(15,23,42,.12);--jesus:#b4141e;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;color:var(--text);font:16px/1.5 "Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
 body{background:var(--bg);background-image:radial-gradient(1200px 600px at 110% -10%,rgba(139,92,246,.22),transparent 60%),radial-gradient(900px 500px at -20% 10%,rgba(91,140,255,.18),transparent 55%),radial-gradient(700px 500px at 50% 120%,rgba(34,211,238,.10),transparent 60%);background-attachment:fixed}
@@ -173,7 +173,7 @@ footer.hatText #gBtn{display:none}
 #bbLeiste{display:flex;gap:5px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
 #bbLeiste #bbOrt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:15px;padding:10px 6px;border-radius:14px}
 #bbLeiste .pfeil{width:34px;flex:none;padding:10px 0;border-radius:14px}
-#bbFassung{width:auto;max-width:30%;flex:none;font-size:13px;padding-left:10px}
+#bbFassung{width:auto;max-width:27%;flex:none;font-size:13px;padding-left:8px}
 #bbWahl{display:none;flex-direction:column;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);max-height:62vh;overflow-y:auto}
 #bbWahl.offen{display:flex}
 #bbReiter{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
@@ -191,6 +191,7 @@ footer.hatText #gBtn{display:none}
 #bbText p{margin:0;text-align:justify}
 #bbText span{border-radius:4px;transition:background 1.5s}
 #bbText span.ziel{background:rgba(255,200,60,.35)}
+.jw{color:var(--jesus)}#bbRot.an{color:var(--jesus);border-color:var(--jesus)}
 .f-gelb{background:rgba(255,213,74,.45)}.f-gruen{background:rgba(110,214,90,.42)}.f-blau{background:rgba(96,184,255,.42)}
 .f-rosa{background:rgba(255,128,190,.42)}.f-orange{background:rgba(255,160,70,.45)}.f-lila{background:rgba(170,140,255,.45)}
 #bbText .v.sel{text-decoration:underline dotted 2px;text-underline-offset:5px}
@@ -221,7 +222,7 @@ footer.hatText #gBtn{display:none}
 .bbQv b{font-size:14px}.bbQv span{font-family:Georgia,serif;font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #bbText .nz{font-family:system-ui,sans-serif;font-size:13px;color:var(--accent);cursor:pointer;padding:0 3px;vertical-align:super}
 #bbText .zurueck{display:block;margin:0 auto 12px;font-family:system-ui,sans-serif}
-#bbPar{width:40px;flex:none;padding:10px 0;border-radius:14px;font-size:15px}#bbPar.an{background:var(--accentSoft);border-color:rgba(109,139,255,.65)}
+#bbPar,#bbRot{width:34px;flex:none;padding:10px 0;border-radius:14px;font-size:15px}#bbPar.an{background:var(--accentSoft);border-color:rgba(109,139,255,.65)}
 .parZeile{display:grid;gap:4px 14px;padding:10px 0;border-bottom:1px solid var(--line)}
 .parZeile div{text-align:left}.parZeile small{display:block;font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 @media(min-width:700px){.parZeile{grid-template-columns:repeat(var(--n),1fr)}}
@@ -452,6 +453,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
     <button class="ghost pfeil" id="bbVor" title="Nächstes Kapitel">›</button>
     <select id="bbFassung" title="Übersetzung"></select>
     <button class="ghost" id="bbPar" title="Übersetzungen nebeneinander">⇆</button>
+    <button class="ghost" id="bbRot" title="Worte Jesu rot hervorheben">✝</button>
   </div>
   <div id="bbWahl">
     <div id="bbReiter"><button data-r="buch">Buch</button><button data-r="kapitel">Kapitel</button><button data-r="vers">Vers</button><button data-r="markiert">Markiert</button><button data-r="lexikon">Lexikon</button><button data-r="schule">Schule</button></div>
@@ -1241,7 +1243,7 @@ $("#stimmeBtn").onclick = stimmeOeffnen;
 
 // ================= Bibel-Leser (Wunsch Jim, 22.12.2026) =================
 // Wählregister Buch -> Kapitel -> Vers; Text ohne Kapitel- und Versnummern, die Nummern stecken nur in den Sprungmarken.
-const BB = {inhalt: null, ue: localStorage.getItem("bbUe") || "", code: "", kap: 1, vers: 1, reiter: "buch", wahlCode: "", wahlKap: 1, verse: [], marks: [], notizen: [], sel: null, par: false, zurueck: null};
+const BB = {inhalt: null, ue: localStorage.getItem("bbUe") || "", code: "", kap: 1, vers: 1, reiter: "buch", wahlCode: "", wahlKap: 1, verse: [], marks: [], notizen: [], sel: null, par: false, zurueck: null, jesus: {}, rot: localStorage.getItem("bbRot") !== "0"};
 try { Object.assign(BB, JSON.parse(localStorage.getItem("bbOrt") || "{}")); } catch (e) {}
 const bbBuch = c => (BB.inhalt || []).find(b => b.code === c);
 // ---------- Bibel ohne Laptop (22.12.2026): ganze Bibel im Handy speichern (IndexedDB), Seite per Service Worker ----------
@@ -1283,7 +1285,7 @@ async function obAntwort(aktion, d) {
   const B = await obHole(ue); if (!B) return null;
   OB.offline = true;
   if (aktion === "bibel_inhalt") return {buecher: B.buecher, uebersetzung: ue, fassungen: liste.map(x => [x.ue, x.titel + " (offline)"])};
-  if (aktion === "bibel_kapitel") return {code: d.code, kapitel: d.kapitel, verse: B.karte[d.code + " " + d.kapitel] || [], uebersetzung: ue, markierungen: [], notizen: []};
+  if (aktion === "bibel_kapitel") return {code: d.code, kapitel: d.kapitel, verse: B.karte[d.code + " " + d.kapitel] || [], uebersetzung: ue, markierungen: [], notizen: [], jesus: (B.jesus || {})[d.code + " " + d.kapitel] || {}};
   if (aktion === "bibel_springen") {
     const m = (d.text || "").match(/^\s*((?:[1-5]\.?\s*)?[A-Za-zÄÖÜäöüß]+)\s*(\d+)?(?:\s*[,:.]\s*(\d+))?/); if (!m) return {error: "Nicht gefunden"};
     const n = s => s.toLowerCase().replace(/[\s.]/g, ""), kurz = {ps: "psalm", mt: "matthäus", mk: "markus", lk: "lukas", apg: "apostelgeschichte", offb: "offenbarung", jes: "jesaja", hebr: "hebräer", röm: "römer"};
@@ -1322,7 +1324,7 @@ async function bbLese(code, kap, vers) {
   kap = Math.max(1, Math.min(kap, b.verse.length));
   const r = await hx("bibel_kapitel", {code, kapitel: kap, uebersetzung: BB.ue});
   if (!r || r.error) { $("#bbText").textContent = (r && r.error) || "Keine Verbindung zu Watson."; return; }
-  BB.code = code; BB.kap = kap; BB.vers = vers || 1; BB.verse = r.verse; BB.marks = r.markierungen || []; BB.notizen = r.notizen || []; bbMarkZu();
+  BB.code = code; BB.kap = kap; BB.vers = vers || 1; BB.verse = r.verse; BB.marks = r.markierungen || []; BB.notizen = r.notizen || []; BB.jesus = r.jesus || {}; bbMarkZu();
   localStorage.setItem("bbOrt", JSON.stringify({code, kap, vers: BB.vers}));
   $("#bbOrt").textContent = `${b.name} ${kap}` + (vers > 1 ? `,${vers}` : "") + " ▾";
   const t = $("#bbText");
@@ -1346,7 +1348,8 @@ function bbVersHtml(v) {
     if (offen && offen !== m) { const ws = (html.match(/\s+$/) || [""])[0]; html = html.slice(0, html.length - ws.length) + "</span>" + ws; offen = null; }
     if (m && !offen) { html += `<span class="f-${m.farbe}">`; offen = m; }
     const gew = s && s.modus === "wort" && n >= s.w[0] && n <= s.w[1];
-    html += `<span class="w${gew ? " selw" : ""}" data-w="${n}">${esc(teil)}</span>`;
+    const jw = BB.rot && (BB.jesus[v.vers] || []).some(b => n >= b[0] && n <= b[1]);
+    html += `<span class="w${gew ? " selw" : ""}${jw ? " jw" : ""}" data-w="${n}">${esc(teil)}</span>`;
   }
   if (offen) html += "</span>";
   const kl = ["v", vm ? "f-" + vm.farbe : "", s && s.modus === "vers" ? "sel" : ""].filter(Boolean).join(" ");
@@ -1377,6 +1380,9 @@ async function bbParZeichnen() {
   $("#bbZ2").onclick = bbVoriges; $("#bbV2").onclick = bbNaechstes;
   const ziel = BB.vers > 1 && t.querySelector("#bv" + BB.vers); if (ziel) ziel.scrollIntoView({block: "center"}); else t.scrollTop = 0;
 }
+$("#bbRot").classList.toggle("an", BB.rot);
+$("#bbRot").onclick = () => { BB.rot = !BB.rot; localStorage.setItem("bbRot", BB.rot ? "1" : "0"); $("#bbRot").classList.toggle("an", BB.rot);
+  toast(BB.rot ? "Worte Jesu werden rot hervorgehoben" : "Worte Jesu nicht mehr hervorgehoben"); bbZeichne(); };
 $("#bbPar").onclick = () => { BB.par = !BB.par; $("#bbPar").classList.toggle("an", BB.par); bbMarkZu(); bbZeichne(); };
 // Markieren (Wunsch Jim, 22.12.2026): Vers antippen -> Farbleiste; ganzer Vers oder nur Wörter, Farbe nach Wahl
 function bbMarkZeigen() {

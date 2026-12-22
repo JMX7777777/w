@@ -235,3 +235,16 @@ def test_grundtext_und_lexikon():
     lx = bibel.lexikon("G0025", "walter", 5)
     assert lx["grundform"] == "ἀγαπάω" and lx["anzahl"] > 100 and len(lx["stellen"]) == 5 and lx["stellen"][0]["text"]
     assert bibel.grammatik("HVqp3ms") == "Verb Qal Perfekt 3. Person maskulin Singular"
+
+
+def test_jesusworte_nur_bei_unveraendertem_text(tmp_path, monkeypatch):
+    import gzip, hashlib, json
+    v = bibel.kapitel("JOH", 3, "luther")[15]
+    h = hashlib.md5(v["text"].encode("utf-8")).hexdigest()[:8]
+    (tmp_path / "jesus_luther.json.gz").write_bytes(gzip.compress(json.dumps(
+        {"JOH 3:16": {"w": [[1, 5]], "t": h}, "JOH 3:17": {"w": [[1, 2]], "t": "falsch"}}).encode("utf-8")))
+    import shutil
+    shutil.copy(bibel.ORDNER / bibel.DATEI["luther"], tmp_path / bibel.DATEI["luther"])
+    monkeypatch.setattr(bibel, "ORDNER", tmp_path)
+    bibel._JESUS.clear()
+    assert bibel.jesusworte("JOH", 3, "luther") == {16: [[1, 5]]}

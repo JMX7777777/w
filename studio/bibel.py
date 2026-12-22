@@ -213,6 +213,32 @@ def inhalt(uebersetzung=None):
     return out
 
 
+_JESUS = {}
+
+
+def jesusworte(code, kap, ue):
+    """Worte Jesu („Red-Letter“) -> {vers: [[von_wort, bis_wort], …]}; nur wo der Vers-Text noch genau stimmt."""
+    import hashlib
+    p = WALTER_ORDNER / "jesus.json" if ue == "walter" else ORDNER / f"jesus_{ue}.json.gz"
+    try:
+        t = p.stat().st_mtime
+    except OSError:
+        return {}
+    if _JESUS.get(ue, (None,))[0] != t:
+        try:
+            roh = gzip.decompress(p.read_bytes()) if p.suffix == ".gz" else p.read_bytes()
+            _JESUS[ue] = (t, json.loads(roh))
+        except (OSError, ValueError):
+            return {}
+    d = _JESUS[ue][1]
+    out = {}
+    for v in kapitel(code, kap, ue):
+        e = d.get(f"{code} {int(kap)}:{v['vers']}")
+        if e and e.get("t") == hashlib.md5(v["text"].encode("utf-8")).hexdigest()[:8]:
+            out[v["vers"]] = e["w"]
+    return out
+
+
 def kapitel(code, kap, uebersetzung=None):
     """-> [{"vers", "text"}] eines Kapitels."""
     return [{"vers": v["vers"], "text": v["text"]} for v in laden(uebersetzung=uebersetzung)
