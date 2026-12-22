@@ -224,7 +224,7 @@ REIHENFOLGE = ["JOH", "MAT", "MAR", "LUK", "ACT", "ROM", "1CO", "2CO", "GAL", "E
 
 
 def lesefassung(code, daten=None):
-    """Das fertige Buch als Lese-Seite (HTML, fürs Handy): Kapitel-Überschriften, Fließtext ohne Versnummern."""
+    """Das fertige Buch als Lese-Seite (HTML, fürs Handy): Fließtext ohne sichtbare Kapitel- und Versnummern (Kapitel bleiben als Sprungmarke #k3 erreichbar)."""
     import html as h
     d = ordner(daten)
     kapitel_text = {}
@@ -233,7 +233,7 @@ def lesefassung(code, daten=None):
         if m:
             kapitel_text.setdefault(int(m.group(2)), []).append(m.group(4))
     name = bibel.BUCHNAME[code]
-    teile = [f"<h2>Kapitel {k}</h2><p>{h.escape(' '.join(v))}</p>" for k, v in sorted(kapitel_text.items())]
+    teile = [f"<p id=\"k{k}\" title=\"Kapitel {k}\">{h.escape(' '.join(v))}</p>" for k, v in sorted(kapitel_text.items())]
     seite = f"""<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{h.escape(name)} – Walter-Fassung</title>
 <style>body{{font-family:Georgia,serif;max-width:40em;margin:auto;padding:1.2em;line-height:1.65;font-size:1.15em;

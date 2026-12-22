@@ -27,7 +27,7 @@ def test_lesefassung_ohne_versnummern(tmp_path):
     (d / "JOH.txt").write_text("JOH 1:1 Im Anfang war das Wort.\nJOH 1:2 Dasselbe war im Anfang bei Gott.\n"
                                "JOH 2:1 Und am dritten Tag war eine Hochzeit.\n", encoding="utf-8")
     seite = m.lesefassung("JOH", tmp_path).read_text(encoding="utf-8")
-    assert "<h1>Johannes</h1>" in seite and "Kapitel 1" in seite and "Kapitel 2" in seite
+    assert "<h1>Johannes</h1>" in seite and 'id="k1"' in seite and 'id="k2"' in seite and "<h2>" not in seite
     assert "Im Anfang war das Wort. Dasselbe war im Anfang bei Gott." in seite
     assert "1:1" not in seite
 
