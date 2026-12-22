@@ -331,9 +331,33 @@ REISEN = [
 ]
 
 
+# Wüstenwanderung nach 4. Mose 33 (traditionelle Südroute; Koordinaten aus den Theographic-Orten, CC BY-SA 4.0 –
+# die Lage vieler Stationen ist in der Forschung unsicher)
+_O.update({"Ramses": (30.799, 31.834), "Sukkot": (30.553, 32.099), "Etam": (30.468, 32.283), "Pi-Hahirot": (29.947, 32.425),
+           "Mara": (29.350, 32.933), "Elim": (29.255, 32.916), "Wüste Sin": (28.839, 33.421), "Dofka": (29.037, 33.459),
+           "Alusch": (28.770, 33.767), "Refidim": (28.623, 33.880), "Berg Sinai": (28.540, 33.973),
+           "Kibrot-Hattaawa": (28.789, 34.275), "Hazerot": (28.897, 34.422), "Ezjon-Geber": (29.463, 34.860),
+           "Kadesch": (30.688, 34.495), "Berg Hor": (30.832, 35.057), "Zalmona": (30.812, 35.373), "Punon": (30.616, 35.490),
+           "Obot": (30.617, 35.190), "Ije-Abarim": (30.956, 35.779), "Dibon-Gad": (31.497, 35.783),
+           "Almon-Diblatajim": (31.639, 35.827), "Berg Nebo": (31.748, 35.743), "Schittim": (31.840, 35.674),
+           "Jericho": (31.871, 35.444)})
+REISEN.append(("Wüstenwanderung", "4. Mose 33,1-49", "#c0392b",
+               ["Ramses", "Sukkot", "Etam", "Pi-Hahirot", "Mara", "Elim", "Wüste Sin", "Dofka", "Alusch", "Refidim",
+                "Berg Sinai", "Kibrot-Hattaawa", "Hazerot", "Ezjon-Geber", "Kadesch", "Berg Hor", "Zalmona", "Punon",
+                "Obot", "Ije-Abarim", "Dibon-Gad", "Almon-Diblatajim", "Berg Nebo", "Schittim", "Jericho"]))
+# Stammesgebiete nach Josua 13-19: nur ungefähre Mitte als Beschriftung (keine Grenzlinien – die sind unsicher)
+STAEMME = [("Ruben", 31.62, 35.85), ("Gad", 32.15, 35.72), ("Manasse (Ost)", 32.65, 35.95), ("Simeon", 31.20, 34.78),
+           ("Juda", 31.50, 35.05), ("Dan", 31.88, 34.88), ("Dan (Norden)", 33.25, 35.65), ("Benjamin", 31.85, 35.30),
+           ("Ephraim", 32.10, 35.22), ("Manasse (West)", 32.40, 35.12), ("Issachar", 32.60, 35.45),
+           ("Sebulon", 32.76, 35.25), ("Asser", 33.00, 35.13), ("Naftali", 33.02, 35.50)]
+
+
 def reisen():
-    return [{"name": n, "stelle": st, "farbe": f, "stationen": [{"name": o, "lat": _O[o][0], "lon": _O[o][1]} for o in orte]}
-            for n, st, f, orte in REISEN]
+    r = [{"name": n, "stelle": st, "farbe": f, "linie": True,
+          "stationen": [{"name": o, "lat": _O[o][0], "lon": _O[o][1]} for o in orte]} for n, st, f, orte in REISEN]
+    r.append({"name": "Stämme Israels", "stelle": "Josua 13,1-19,51", "farbe": "#7a5c1e", "linie": False,
+              "stationen": [{"name": n, "lat": la, "lon": lo} for n, la, lo in STAEMME]})
+    return r
 
 
 def karte():

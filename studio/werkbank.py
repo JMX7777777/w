@@ -45,6 +45,11 @@ def anlegen(quelle, ziel_ober):
     return w
 
 
+# Dateien, die beim Probelauf von selbst entstehen (Protokolle, Datenbank) – harmlos, werden nie eingebaut.
+# Ohne diese Ausnahme wurde jede nächtliche Selbst-Verbesserung abgelehnt (21./22.12.2026).
+LAUFZEIT = {".pyc", ".log", ".db", ".db-shm", ".db-wal", ".db-journal"}
+
+
 def unbekannte(werkbank):
     """Dateien in der Werkbank, die nicht zum Programm gehören können (z. B. pytest.ini, neue Unterordner) –
     sie würden die Prüfung beeinflussen, aber nie eingebaut. -> Liste relativer Pfade"""
@@ -52,7 +57,7 @@ def unbekannte(werkbank):
     bekannt = set(_dateien(werkbank))
     return sorted(p.relative_to(werkbank).as_posix() for p in werkbank.rglob("*")
                   if p.is_file() and not WEG.intersection(p.relative_to(werkbank).parts)
-                  and p.suffix != ".pyc" and p.relative_to(werkbank).as_posix() not in bekannt)
+                  and p.suffix not in LAUFZEIT and p.relative_to(werkbank).as_posix() not in bekannt)
 
 
 def _atomar(quelle, ziel):

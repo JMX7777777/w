@@ -248,3 +248,13 @@ def test_zweiter_ratgeber_probiert_alle_starken_gehirne(monkeypatch):
     liste = programmierer.ratgeber_liste()
     liste[0]([{"role": "user", "content": "x"}])
     assert gefragt[0] == ["a", "b", "c"]
+
+
+def test_protokoll_und_datenbank_vom_probelauf_sind_kein_grund_zur_ablehnung(tmp_path):
+    import werkbank
+    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+    for n in ("protokoll.log", "handy_sicherheit.log", "watson.db", "watson.db-shm", "watson.db-wal"):
+        (tmp_path / n).write_text("", encoding="utf-8")
+    assert werkbank.unbekannte(tmp_path) == []
+    (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    assert werkbank.unbekannte(tmp_path) == ["pytest.ini"]

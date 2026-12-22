@@ -1764,11 +1764,13 @@ async function bbKarte(g, fokus) {
     const rg = box.querySelector("#kaReise");
     if (reise) {
       const pts = reise.stationen.map(o => [X(o.lon), Y(o.lat)]);
-      let rh = `<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${reise.farbe}" stroke-width="${3 * s}" stroke-linejoin="round" stroke-dasharray="${8 * s} ${5 * s}"/>`;
+      let rh = reise.linie === false ? "" : `<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${reise.farbe}" stroke-width="${3 * s}" stroke-linejoin="round" stroke-dasharray="${8 * s} ${5 * s}"/>`;
       const schon = new Set();
       reise.stationen.forEach((o, i) => { const [px, py] = pts[i];
         rh += `<circle cx="${px}" cy="${py}" r="${5 * s}" fill="${reise.farbe}" stroke="#fff" stroke-width="${1.5 * s}"/>`;
-        if (!schon.has(o.name)) { schon.add(o.name); const sx = (px - v.x) / s, sy = (py - v.y) / s; belegt.push([sx - 6, sy - 9, sx + o.name.length * 7.2 + 10, sy + 9]);
+        const sx = (px - v.x) / s, sy = (py - v.y) / s, kasten = [sx - 6, sy - 9, sx + o.name.length * 7.2 + 10, sy + 9];
+        const frei = !belegt.some(b => kasten[0] < b[2] && kasten[2] > b[0] && kasten[1] < b[3] && kasten[3] > b[1]);
+        if (!schon.has(o.name) && frei) { schon.add(o.name); belegt.push(kasten);
           rh += `<text x="${px + 7 * s}" y="${py + 4 * s}" font-size="${13 * s}" font-weight="700" font-family="system-ui,sans-serif" fill="${reise.farbe}" stroke="#efe6d2" stroke-width="${3 * s}" paint-order="stroke">${esc(o.name)}</text>`; } });
       rg.innerHTML = rh;
     } else rg.innerHTML = "";
@@ -1810,7 +1812,8 @@ async function bbKarte(g, fokus) {
     if (reise) { const xs = reise.stationen.map(o => X(o.lon)), ys = reise.stationen.map(o => Y(o.lat)), r = box.getBoundingClientRect();
       const w = Math.max(Math.max(...xs) - Math.min(...xs), (Math.max(...ys) - Math.min(...ys)) * r.width / r.height) * 1.25;
       v = {x: (Math.min(...xs) + Math.max(...xs)) / 2 - w / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 - w * r.height / r.width / 2, w};
-      info.innerHTML = `<b>${esc(reise.name)}</b> – ${esc(reise.stelle)} · ${[...new Set(reise.stationen.map(o => o.name))].length} Orte. <a href="#" id="kaZuText">Text lesen</a>`;
+      v = {x: v.x, y: (Math.min(...ys) + Math.max(...ys)) / 2 - w * 1.3 * r.height / r.width / 2, w: w * 1.3};   // rechts Platz für die Namen
+      info.innerHTML = `<b>${esc(reise.name)}</b> – ${esc(reise.stelle)} · ${reise.linie === false ? "ungefähre Lage, ohne Grenzen" : [...new Set(reise.stationen.map(o => o.name))].length + " Orte"}. <a href="#" id="kaZuText">Text lesen</a>`;
       const zt = info.querySelector("#kaZuText"); zt.onclick = e => { e.preventDefault(); hx("bibel_springen", {text: reise.stelle}).then(x => { if (x && x.code) { BB.wahlCode = ""; bbWahlZu(); bbLese(x.code, x.kapitel, x.vers); } }); };
     } else info.textContent = "Tippe einen Ort an. Ziehen zum Verschieben, zwei Finger oder +/− zum Zoomen.";
     zeichne(); });
