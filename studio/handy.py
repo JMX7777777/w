@@ -567,6 +567,24 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(m, dict):
                 return m
             return {"gehirne": [{"id": x.get("id"), "name": x.get("name"), "free": x.get("free")} for x in m]}
+        if aktion.startswith("bibel_"):                 # Bibel-Leser (Wählregister Buch -> Kapitel -> Vers)
+            import bibel
+            hat_walter = bibel.WALTER_ORDNER.is_dir() and any(bibel.WALTER_ORDNER.glob("*.txt"))
+            ue = d.get("uebersetzung") if d.get("uebersetzung") in bibel.TITEL else ("walter" if hat_walter else bibel.STANDARD)
+            if ue == "walter" and not hat_walter:
+                ue = bibel.STANDARD
+            if aktion == "bibel_inhalt":
+                return {"buecher": bibel.inhalt(ue), "uebersetzung": ue,
+                        "fassungen": [[k, v] for k, v in bibel.TITEL.items()
+                                      if k != "walter" or hat_walter]}
+            if aktion == "bibel_kapitel":
+                code = str(d.get("code") or "")
+                if code not in bibel.BUCHNAME:
+                    return {"error": "Unbekanntes Buch."}
+                return {"code": code, "name": bibel.BUCHNAME[code], "kapitel": int(d.get("kapitel") or 1),
+                        "verse": bibel.kapitel(code, int(d.get("kapitel") or 1), ue), "uebersetzung": ue}
+            if aktion == "bibel_springen":
+                return bibel.springen(str(d.get("text") or "")) or {"error": "Diese Stelle kenne ich nicht."}
         if aktion == "gespraeche":
             return {"gespraeche": api.list_chats()}
         if aktion == "gespraech":

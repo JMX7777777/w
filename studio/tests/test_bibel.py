@@ -138,3 +138,16 @@ def test_walter_fassung_waechst_mit(tmp_path, monkeypatch):
     t = bibel.werkzeug({"stelle": "Johannes 3,16", "uebersetzung": "walter"})
     assert t == "**Johannes 3,16** (Walter-Fassung nach Luther 1912)\n\nSo hat Gott die Welt geliebt."
     bibel._CACHE.clear()
+
+def test_leser_inhalt_kapitel_springen():
+    inh = bibel.inhalt("menge")
+    assert inh[0]["code"] == "GEN" and inh[-1]["code"] == "REV" and len(inh) == 66
+    ps = next(b for b in inh if b["code"] == "PSA")
+    assert len(ps["verse"]) == 150 and ps["verse"][22] == 6
+    k = bibel.kapitel("PSA", 23, "menge")
+    assert [v["vers"] for v in k] == [1, 2, 3, 4, 5, 6]
+    assert bibel.springen("Hos 1,8") == {"code": "HOS", "kapitel": 1, "vers": 8}
+    assert bibel.springen("1. Mose 3") == {"code": "GEN", "kapitel": 3, "vers": 1}
+    assert bibel.springen("joh 3:16") == {"code": "JOH", "kapitel": 3, "vers": 16}
+    assert bibel.springen("Psalm") == {"code": "PSA", "kapitel": 1, "vers": 1}
+    assert bibel.springen("xyz 1") is None

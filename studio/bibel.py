@@ -186,6 +186,38 @@ def stelle(text, pfad=None, uebersetzung=None):
     return [v for v in laden(pfad, uebersetzung) if v["buch"] == code and v["kapitel"] == k and von <= v["vers"] <= min(bis, von + 30)]
 
 
+# ---- Bibel-Leser am Handy (Wunsch Jim, 22.12.2026): Wählregister Buch -> Kapitel -> Vers, dann hinspringen ----
+def inhalt(uebersetzung=None):
+    """-> [{"code", "name", "verse": [Versanzahl je Kapitel]}] in Bibel-Reihenfolge, nur vorhandene Bücher."""
+    zaehler = {}
+    for v in laden(uebersetzung=uebersetzung):
+        k = zaehler.setdefault(v["buch"], {})
+        k[v["kapitel"]] = max(k.get(v["kapitel"], 0), v["vers"])
+    out = []
+    for code, name in BUECHER:
+        if code in zaehler:
+            k = zaehler[code]
+            out.append({"code": code, "name": name, "verse": [k.get(i, 0) for i in range(1, max(k) + 1)]})
+    return out
+
+
+def kapitel(code, kap, uebersetzung=None):
+    """-> [{"vers", "text"}] eines Kapitels."""
+    return [{"vers": v["vers"], "text": v["text"]} for v in laden(uebersetzung=uebersetzung)
+            if v["buch"] == code and v["kapitel"] == int(kap)]
+
+
+def springen(text):
+    """Eingabe wie „Hos 1,8“, „Hosea 1“, „joh 3:16“, „Psalm“ -> {"code", "kapitel", "vers"} oder None."""
+    m = re.match(r"^\s*((?:[1-3]\.?\s*)?[A-Za-zÄÖÜäöüß]+)\s*(\d+)?(?:\s*[,:.]\s*(\d+))?", text or "")
+    if not m:
+        return None
+    code = _buch(m.group(1))
+    if not code:
+        return None
+    return {"code": code, "kapitel": int(m.group(2) or 1), "vers": int(m.group(3) or 1)}
+
+
 def glaubensfrage(text):
     return bool(GLAUBE.search(text or ""))
 
