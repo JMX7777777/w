@@ -218,6 +218,54 @@ def springen(text):
     return {"code": code, "kapitel": int(m.group(2) or 1), "vers": int(m.group(3) or 1)}
 
 
+# ---- Markierungen (Wunsch Jim, 22.12.2026): ganzen Vers oder einzelne Wörter farbig markieren ----
+MARK_DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_markierungen.json"
+FARBEN = ("gelb", "gruen", "blau", "rosa", "orange", "lila")
+_MARK_SPERRE = __import__("threading").Lock()
+
+
+def _mark_laden(datei=None):
+    import json
+    try:
+        return json.loads(Path(datei or MARK_DATEI).read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def markierungen(code, kap, datei=None):
+    """-> Markierungen eines Kapitels: [{"vers", "farbe", "ue", "w": None | [von, bis]}]."""
+    return [m for m in _mark_laden(datei) if m.get("code") == code and m.get("kap") == int(kap)]
+
+
+def markieren(code, kap, vers, farbe, w=None, ue=None, datei=None):
+    """Ganzen Vers (w=None, gilt für jede Übersetzung) oder Wörter w=[von, bis] (Wortnummern, nur diese Übersetzung)
+    markieren. farbe=None entfernt. Neue Markierung ersetzt eine alte an derselben Stelle. -> Kapitel-Markierungen"""
+    import json
+    if code not in BUCHNAME or (farbe is not None and farbe not in FARBEN):
+        raise ValueError("Unbekanntes Buch oder unbekannte Farbe.")
+    kap, vers = int(kap), int(vers)
+    if w is not None:
+        w = sorted([int(w[0]), int(w[1])])
+    datei = Path(datei or MARK_DATEI)
+    with _MARK_SPERRE:
+        alle = _mark_laden(datei)
+
+        def gleich(m):
+            if (m.get("code"), m.get("kap"), m.get("vers")) != (code, kap, vers):
+                return False
+            if w is None:
+                return m.get("w") is None
+            return m.get("w") is not None and m.get("ue") == ue and not (m["w"][1] < w[0] or m["w"][0] > w[1])
+        alle = [m for m in alle if not gleich(m)]
+        if farbe:
+            alle.append({"code": code, "kap": kap, "vers": vers, "farbe": farbe, "w": w, "ue": ue if w else None})
+        datei.parent.mkdir(parents=True, exist_ok=True)
+        tmp = datei.with_suffix(".tmp")
+        tmp.write_text(json.dumps(alle, ensure_ascii=False, indent=0), encoding="utf-8")
+        os.replace(tmp, datei)
+    return markierungen(code, kap, datei)
+
+
 def glaubensfrage(text):
     return bool(GLAUBE.search(text or ""))
 

@@ -151,3 +151,22 @@ def test_leser_inhalt_kapitel_springen():
     assert bibel.springen("joh 3:16") == {"code": "JOH", "kapitel": 3, "vers": 16}
     assert bibel.springen("Psalm") == {"code": "PSA", "kapitel": 1, "vers": 1}
     assert bibel.springen("xyz 1") is None
+
+
+def test_markierungen(tmp_path):
+    d = tmp_path / "m.json"
+    assert bibel.markierungen("JOH", 3, d) == []
+    bibel.markieren("JOH", 3, 16, "gelb", datei=d)
+    bibel.markieren("JOH", 3, 16, "blau", w=[4, 2], ue="walter", datei=d)
+    m = bibel.markierungen("JOH", 3, d)
+    assert {(x["farbe"], tuple(x["w"]) if x["w"] else None) for x in m} == {("gelb", None), ("blau", (2, 4))}
+    bibel.markieren("JOH", 3, 16, "gruen", datei=d)                 # Vers neu einfärben ersetzt
+    bibel.markieren("JOH", 3, 16, "rosa", w=[3, 3], ue="walter", datei=d)   # überlappende Wörter ersetzen
+    m = bibel.markierungen("JOH", 3, d)
+    assert sorted(x["farbe"] for x in m) == ["gruen", "rosa"]
+    bibel.markieren("JOH", 3, 16, None, datei=d)
+    bibel.markieren("JOH", 3, 16, None, w=[3, 3], ue="walter", datei=d)
+    assert bibel.markierungen("JOH", 3, d) == []
+    import pytest
+    with pytest.raises(ValueError):
+        bibel.markieren("JOH", 3, 16, "schwarz", datei=d)

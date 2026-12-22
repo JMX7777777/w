@@ -582,7 +582,16 @@ class Handler(BaseHTTPRequestHandler):
                 if code not in bibel.BUCHNAME:
                     return {"error": "Unbekanntes Buch."}
                 return {"code": code, "name": bibel.BUCHNAME[code], "kapitel": int(d.get("kapitel") or 1),
-                        "verse": bibel.kapitel(code, int(d.get("kapitel") or 1), ue), "uebersetzung": ue}
+                        "verse": bibel.kapitel(code, int(d.get("kapitel") or 1), ue), "uebersetzung": ue,
+                        "markierungen": bibel.markierungen(code, int(d.get("kapitel") or 1))}
+            if aktion == "bibel_markieren":
+                try:
+                    w = d.get("w")
+                    return {"markierungen": bibel.markieren(str(d.get("code") or ""), d.get("kapitel") or 1,
+                                                            d.get("vers") or 1, d.get("farbe") or None,
+                                                            w=w if isinstance(w, list) and len(w) == 2 else None, ue=ue)}
+                except (ValueError, TypeError) as e:
+                    return {"error": str(e)}
             if aktion == "bibel_springen":
                 return bibel.springen(str(d.get("text") or "")) or {"error": "Diese Stelle kenne ich nicht."}
         if aktion == "gespraeche":
