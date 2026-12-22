@@ -176,7 +176,7 @@ footer.hatText #gBtn{display:none}
 #bbFassung{width:auto;max-width:36%;font-size:13px}
 #bbWahl{display:none;flex-direction:column;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);max-height:62vh;overflow-y:auto}
 #bbWahl.offen{display:flex}
-#bbReiter{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#bbReiter{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #bbReiter button{padding:10px 4px;border-radius:12px;font-weight:600;font-size:14px}
 #bbReiter button.an{background:var(--accentSoft);border-color:rgba(109,139,255,.65)}
 #bbSuche{display:flex;gap:6px}#bbSuche input{flex:1}
@@ -205,6 +205,13 @@ footer.hatText #gBtn{display:none}
 #bbFarben .punkt.gelb{background:#ffd54a}#bbFarben .punkt.gruen{background:#6ed65a}#bbFarben .punkt.blau{background:#60b8ff}
 #bbFarben .punkt.rosa{background:#ff80be}#bbFarben .punkt.orange{background:#ffa046}#bbFarben .punkt.lila{background:#aa8cff}
 #bbFarben .weg{margin-left:auto;padding:9px 12px;border-radius:12px;font-size:13px}
+.bbReg{display:flex;flex-direction:column;gap:6px}
+.bbReg button{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:14px;font-weight:400}
+.bbReg .punkt{flex:none;width:14px;height:14px;border-radius:50%;margin-top:4px}
+.bbReg .punkt.gelb{background:#ffd54a}.bbReg .punkt.gruen{background:#6ed65a}.bbReg .punkt.blau{background:#60b8ff}
+.bbReg .punkt.rosa{background:#ff80be}.bbReg .punkt.orange{background:#ffa046}.bbReg .punkt.lila{background:#aa8cff}
+.bbReg .rk{display:flex;gap:8px;align-items:baseline}#bbGitter .bbReg .rk b{font-size:14px;display:inline;margin:0;text-transform:none;letter-spacing:0;color:var(--text)}.bbReg .rk span{font-size:12px;color:var(--muted)}
+.bbReg .rt{font-family:Georgia,serif;font-size:14px;line-height:1.4;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #bbText .weiter{display:flex;gap:10px;justify-content:center;margin-top:26px;font-family:system-ui,sans-serif}
 #menuInhalt:empty{display:none}
 #menuInhalt{display:flex;flex-direction:column;gap:10px}
@@ -394,7 +401,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
     <select id="bbFassung" title="Übersetzung"></select>
   </div>
   <div id="bbWahl">
-    <div id="bbReiter"><button data-r="buch">Buch</button><button data-r="kapitel">Kapitel</button><button data-r="vers">Vers</button></div>
+    <div id="bbReiter"><button data-r="buch">Buch</button><button data-r="kapitel">Kapitel</button><button data-r="vers">Vers</button><button data-r="markiert">Markiert</button></div>
     <div id="bbSuche"><input id="bbEingabe" placeholder="z. B. Hos 1,8 oder Psalm 23" autocomplete="off"><button id="bbGehe">Gehe</button></div>
     <div id="bbGitter"></div>
   </div>
@@ -1278,6 +1285,7 @@ function bbWahl(reiter) {
   $("#bbWahl").classList.add("offen");
   document.querySelectorAll("#bbReiter button").forEach(x => x.classList.toggle("an", x.dataset.r === reiter));
   const g = $("#bbGitter"), b = bbBuch(BB.wahlCode);
+  if (reiter === "markiert") return bbRegister(g);
   if (reiter === "buch") {
     const at = BB.inhalt.slice(0, BB.inhalt.findIndex(x => x.code === "MAT")), nt = BB.inhalt.filter(x => !at.includes(x));
     const knopf = x => `<button data-c="${x.code}" class="${x.code === BB.wahlCode ? "an" : ""}">${esc(x.name)}</button>`;
@@ -1296,6 +1304,34 @@ function bbWahl(reiter) {
     g.querySelectorAll("[data-v]").forEach(x => x.onclick = () => { const c = BB.wahlCode, k = BB.wahlKap; BB.wahlCode = ""; bbLese(c, k, +x.dataset.v); });
   }
   g.scrollIntoView({block: "nearest"});
+}
+// Register der Markierungen (Wunsch Jim, 22.12.2026): was wurde wann markiert, neueste zuerst, nach Tagen
+async function bbRegister(g) {
+  g.innerHTML = '<div class="muted small">Lade …</div>';
+  const r = await hx("bibel_register", {uebersetzung: BB.ue});
+  if (!r || r.error) { g.textContent = (r && r.error) || "Keine Verbindung zu Watson."; return; }
+  const liste = r.markierungen || [];
+  if (!liste.length) { g.innerHTML = '<div class="muted small">Noch nichts markiert. Tippe im Text auf ein Wort, um einen Vers oder Wörter zu markieren.</div>'; return; }
+  const tag = z => { if (!z) return "Früher"; const d = new Date(z * 1000), h = new Date(); const g0 = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((g0(h) - g0(d)) / 864e5); return diff === 0 ? "Heute" : diff === 1 ? "Gestern" : d.toLocaleDateString("de-DE", {weekday: "long", day: "numeric", month: "long", year: "numeric"}); };
+  const kurz = {walter: "Walter", menge: "Menge", luther: "Luther"};
+  let html = "", letzter = null;
+  liste.forEach((m, i) => {
+    const t = tag(m.zeit);
+    if (t !== letzter) { html += (letzter !== null ? "</div>" : "") + `<b>${esc(t)}</b><div class="bbReg">`; letzter = t; }
+    const uhr = m.zeit ? new Date(m.zeit * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}) + " Uhr" : "";
+    const art = m.w ? `Wörter · ${kurz[m.ue] || m.ue}` : "ganzer Vers";
+    html += `<button data-i="${i}"><span class="punkt ${m.farbe}"></span><span><span class="rk"><b>${esc(m.stelle)}</b><span>${esc(uhr)} · ${esc(art)}</span></span>
+      <span class="rt">${m.w ? "„" + esc(m.text) + "“" : esc(m.text)}</span></span></button>`;
+  });
+  g.innerHTML = html + "</div>";
+  g.querySelectorAll("[data-i]").forEach(x => x.onclick = async () => {
+    const m = liste[+x.dataset.i]; BB.wahlCode = "";
+    if (m.w && m.ue && m.ue !== BB.ue && [...$("#bbFassung").options].some(o => o.value === m.ue)) {
+      BB.ue = m.ue; localStorage.setItem("bbUe", BB.ue); BB.inhalt = null; await bbInhaltLaden();
+    }
+    bbLese(m.code, m.kap, m.vers);
+  });
 }
 async function bbGehe() {
   const text = $("#bbEingabe").value.trim(); if (!text) return;

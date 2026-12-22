@@ -584,6 +584,8 @@ class Handler(BaseHTTPRequestHandler):
                 return {"code": code, "name": bibel.BUCHNAME[code], "kapitel": int(d.get("kapitel") or 1),
                         "verse": bibel.kapitel(code, int(d.get("kapitel") or 1), ue), "uebersetzung": ue,
                         "markierungen": bibel.markierungen(code, int(d.get("kapitel") or 1))}
+            if aktion == "bibel_register":
+                return {"markierungen": bibel.register(ue)}
             if aktion == "bibel_markieren":
                 try:
                     w = d.get("w")

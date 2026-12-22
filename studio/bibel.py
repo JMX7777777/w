@@ -258,12 +258,36 @@ def markieren(code, kap, vers, farbe, w=None, ue=None, datei=None):
             return m.get("w") is not None and m.get("ue") == ue and not (m["w"][1] < w[0] or m["w"][0] > w[1])
         alle = [m for m in alle if not gleich(m)]
         if farbe:
-            alle.append({"code": code, "kap": kap, "vers": vers, "farbe": farbe, "w": w, "ue": ue if w else None})
+            alle.append({"code": code, "kap": kap, "vers": vers, "farbe": farbe, "w": w, "ue": ue if w else None,
+                         "zeit": __import__("time").time()})
         datei.parent.mkdir(parents=True, exist_ok=True)
         tmp = datei.with_suffix(".tmp")
         tmp.write_text(json.dumps(alle, ensure_ascii=False, indent=0), encoding="utf-8")
         os.replace(tmp, datei)
     return markierungen(code, kap, datei)
+
+
+def register(uebersetzung=None, datei=None):
+    """Alle Markierungen, neueste zuerst, mit Stelle und markiertem Text (Wunsch Jim, 22.12.2026: sehen, was ich wann
+    markiert habe). Ganze Verse zeigen den Text der gewählten Übersetzung, Wörter den Text ihrer eigenen Übersetzung."""
+    texte = {}
+
+    def vers_text(ue, code, kap, vers):
+        if ue not in texte:
+            try:
+                texte[ue] = {(v["buch"], v["kapitel"], v["vers"]): v["text"] for v in laden(uebersetzung=ue)}
+            except Exception:
+                texte[ue] = {}
+        return texte[ue].get((code, kap, vers), "")
+    out = []
+    for m in sorted(_mark_laden(datei), key=lambda m: -(m.get("zeit") or 0)):
+        ue = m.get("ue") or uebersetzung or STANDARD
+        t = vers_text(ue, m["code"], m["kap"], m["vers"])
+        if m.get("w"):
+            t = " ".join(t.split()[m["w"][0] - 1:m["w"][1]])
+        out.append({**m, "stelle": f"{BUCHNAME[m['code']]} {m['kap']},{m['vers']}", "text": t, "zeit": m.get("zeit")})
+    return out
+
 
 
 def glaubensfrage(text):

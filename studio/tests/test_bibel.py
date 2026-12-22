@@ -170,3 +170,15 @@ def test_markierungen(tmp_path):
     import pytest
     with pytest.raises(ValueError):
         bibel.markieren("JOH", 3, 16, "schwarz", datei=d)
+
+
+def test_register(tmp_path):
+    import time
+    d = tmp_path / "m.json"
+    bibel.markieren("PSA", 23, 1, "gelb", datei=d)
+    time.sleep(0.01)
+    bibel.markieren("JOH", 3, 16, "blau", w=[1, 3], ue="menge", datei=d)
+    r = bibel.register("menge", datei=d)
+    assert [x["stelle"] for x in r] == ["Johannes 3,16", "Psalm 23,1"]        # neueste zuerst
+    assert r[0]["text"] == " ".join(bibel.stelle("Johannes 3,16", uebersetzung="menge")[0]["text"].split()[:3])
+    assert r[1]["text"].startswith("Ein Psalm") and r[0]["zeit"] > r[1]["zeit"] > 0
