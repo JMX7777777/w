@@ -176,8 +176,8 @@ footer.hatText #gBtn{display:none}
 #bbFassung{width:auto;max-width:30%;flex:none;font-size:13px;padding-left:10px}
 #bbWahl{display:none;flex-direction:column;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);max-height:62vh;overflow-y:auto}
 #bbWahl.offen{display:flex}
-#bbReiter{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
-#bbReiter button{padding:10px 2px;border-radius:12px;font-weight:600;font-size:12.5px}
+#bbReiter{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+#bbReiter button{padding:10px 1px;border-radius:12px;font-weight:600;font-size:11.5px}
 #bbReiter button.an{background:var(--accentSoft);border-color:rgba(109,139,255,.65)}
 #bbSuche{display:flex;gap:6px}#bbSuche input{flex:1}
 #bbGitter b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:8px 2px 6px}
@@ -240,7 +240,26 @@ footer.hatText #gBtn{display:none}
 .kmBox summary small{font-weight:400;color:var(--muted);font-size:12px}
 .kmText{white-space:pre-wrap;font-family:Georgia,serif;font-size:15px;line-height:1.55;padding-bottom:10px}
 .kmFuss{font-size:11.5px;color:var(--muted);padding-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.lxKopf b{font-size:19px}.lxKopf .kl{font-size:13px;color:var(--muted)}
+.lxTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.lxTabs button{padding:8px 4px;border-radius:10px;font-size:13px;font-weight:600}
+.lxTabs button.an{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.zlEpo{position:sticky;top:0;background:var(--bg2,#11131a);padding:8px 0 4px;font-weight:700;font-size:14px;z-index:1}
+.zlRow{display:grid;grid-template-columns:92px 1fr;gap:8px;text-align:left;padding:8px 6px;border-radius:10px;border:0;background:none;width:100%;color:inherit}
+.zlRow:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.zlRow .j{font-size:12px;color:var(--muted);padding-top:2px}.zlRow .t{font-size:14.5px}.zlRow .t small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+#kaBox{position:relative;height:62vh;border-radius:14px;overflow:hidden;border:1px solid var(--line2);touch-action:none;background:#9cc3dd}
+#bbExtra #kaBox{height:38vh}
+#kaBox svg{width:100%;height:100%;display:block}
+#kaBox .zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+#kaBox .zoom button{width:38px;height:38px;border-radius:10px;font-size:20px;padding:0}
+.skForm{display:flex;flex-direction:column;gap:8px}.skForm input,.skForm select{width:100%;padding:10px;border-radius:10px;font-size:15px}
+.skReihe{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.skKarte{border:1px solid var(--line2);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.skKarte .tt{font-weight:700;font-size:15px}.skKarte .kl{font-size:12px;color:var(--muted)}
+.skKn{display:flex;flex-wrap:wrap;gap:6px}.skKn button{padding:7px 10px;border-radius:10px;font-size:13px}
+.lpTag{display:grid;grid-template-columns:34px 64px 1fr;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px solid var(--line)}
+.lpTag.heute{background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:10px}
+.lpTag input{width:22px;height:22px}.lpTag .t{font-size:12px;color:var(--muted)}.lpTag button{text-align:left;background:none;border:0;color:inherit;padding:0;font-size:14px}
+.lxKopf b,#bbGitter .lxKopf b{font-size:19px;text-transform:none;letter-spacing:0;color:inherit;margin:0;display:inline}.lxKopf .kl{font-size:13px;color:var(--muted)}
 #bbText .weiter{display:flex;gap:10px;justify-content:center;margin-top:26px;font-family:system-ui,sans-serif}
 #menuInhalt:empty{display:none}
 #menuInhalt{display:flex;flex-direction:column;gap:10px}
@@ -431,7 +450,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
     <button class="ghost" id="bbPar" title="Übersetzungen nebeneinander">⇆</button>
   </div>
   <div id="bbWahl">
-    <div id="bbReiter"><button data-r="buch">Buch</button><button data-r="kapitel">Kapitel</button><button data-r="vers">Vers</button><button data-r="markiert">Markiert</button><button data-r="lexikon">Lexikon</button></div>
+    <div id="bbReiter"><button data-r="buch">Buch</button><button data-r="kapitel">Kapitel</button><button data-r="vers">Vers</button><button data-r="markiert">Markiert</button><button data-r="lexikon">Lexikon</button><button data-r="schule">Schule</button></div>
     <div id="bbSuche"><input id="bbEingabe" placeholder="z. B. Hos 1,8 oder Psalm 23" autocomplete="off"><button id="bbGehe">Gehe</button></div>
     <div id="bbGitter"></div>
   </div>
@@ -1419,9 +1438,10 @@ async function bbEintrag(art, id, x, zurueck) {
   if (r.englisch && r.englisch !== r.name) info.push("engl.: " + r.englisch);
   if (r.auch) info.push("auch: " + r.auch);
   if (r.geboren || r.gestorben) info.push((r.geboren ? "geb. um " + r.geboren : "") + (r.gestorben ? (r.geboren ? ", " : "") + "gest. um " + r.gestorben : ""));
-  if (r.ortsart) info.push(r.ortsart === "Settlement" ? "Ortschaft" : r.ortsart === "Water" ? "Gewässer" : r.ortsart === "Mountain" ? "Berg" : r.ortsart === "Region" ? "Gegend" : r.ortsart);
+  const ARTEN = {City: "Stadt", Settlement: "Ortschaft", Water: "Gewässer", Mountain: "Berg", Region: "Gegend", Landmark: "Wegmarke / Bauwerk", Valley: "Tal", Island: "Insel", Path: "Weg"};
+  if (r.ortsart) info.push(ARTEN[r.ortsart] || r.ortsart);
   if (r.hinweis) info.push(r.hinweis);
-  const karte = r.lat != null ? `<a class="small" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lon}#map=9/${r.lat}/${r.lon}">📍 Auf der Karte zeigen (OpenStreetMap, braucht Internet)</a>` : "";
+  const karte = r.lat != null ? `<button class="ghost small" id="lxKarte" style="align-self:flex-start">🗺 Auf der Karte zeigen</button>` : "";
   x.innerHTML = `${zurueck ? '<button class="ghost small" id="lxZur" style="align-self:flex-start">‹ zurück</button>' : ""}
     <div class="lxKopf"><b>${r.art === "p" ? "👤" : r.art === "o" ? "📍" : "📘"} ${esc(r.name)}</b><div class="kl">${esc(info.join(" · "))}</div></div>
     ${(r.verwandt || []).length ? `<div class="kmChips">${r.verwandt.map((v, i) => `<button class="ghost" data-v="${i}">${esc(v.rolle)}: ${esc(v.name)}</button>`).join("")}</div>` : ""}
@@ -1431,6 +1451,7 @@ async function bbEintrag(art, id, x, zurueck) {
     ${r.stellen && r.stellen.length ? `<div class="small muted">Kommt in ${r.anzahl} Versen vor${r.anzahl > r.stellen.length ? `, die ersten ${r.stellen.length}` : ""}. Tippe eine Stelle an, um hinzuspringen.</div>` +
       r.stellen.map((q, i) => `<button class="bbQv" data-q="${i}"><b>${esc(q.stelle)}</b><span>${esc(q.text)}</span></button>`).join("") : ""}`;
   if (zurueck) $("#lxZur").onclick = () => zurueck(x);
+  const kk = x.querySelector("#lxKarte"); if (kk) kk.onclick = () => bbKarte(x, id);
   x.querySelectorAll("[data-v]").forEach(k => k.onclick = () => bbEintrag("p", r.verwandt[+k.dataset.v].id, x, () => bbEintrag(art, id, x, zurueck)));
   const u = x.querySelector("#lxU"); if (u) { if (r.laeuft) kmUebersetzen(r.schluessel, u, x.querySelector("#lxText")); else u.onclick = () => kmUebersetzen(r.schluessel, u, x.querySelector("#lxText")); }
   x.querySelectorAll("[data-q]").forEach(k => k.onclick = () => {
@@ -1438,6 +1459,177 @@ async function bbEintrag(art, id, x, zurueck) {
     if (BB.sel) { const b = bbBuch(BB.code); BB.zurueck = {code: BB.code, kap: BB.kap, vers: BB.sel.vers, name: `${b.name} ${BB.kap},${BB.sel.vers}`}; }
     BB.wahlCode = ""; bbLese(q.code, q.kap, q.vers);
   });
+}
+function toast(text) {                       // kurzer Hinweis unten (verschwindet von selbst)
+  let t = document.getElementById("bbToast");
+  if (!t) { t = document.createElement("div"); t.id = "bbToast"; t.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:90vw;padding:10px 16px;border-radius:12px;background:rgba(20,24,34,.95);color:#fff;font-size:14px;z-index:9999;box-shadow:0 6px 24px rgba(0,0,0,.35);transition:opacity .3s"; document.body.append(t); }
+  t.textContent = text; t.style.opacity = "1"; clearTimeout(t._u); t._u = setTimeout(() => t.style.opacity = "0", 3500);
+}
+// Stufe 4: Bibelschule – Lektionen (Lehrer-Seite, Arbeitsblatt, Folien) und Lesepläne
+function skOeffnen(aktion, daten) {
+  const w = window.open("", "_blank");            // sofort öffnen (sonst blockt das Handy das Fenster)
+  if (w) w.document.write('<p style="font:16px system-ui;padding:20px">Walter baut die Seite …</p>');
+  hx(aktion, daten).then(r => {
+    if (!r || r.error) { if (w) w.close(); toast((r && r.error) || "Keine Verbindung zu Watson."); return; }
+    const url = URL.createObjectURL(new Blob([r.html], {type: "text/html"}));
+    if (w) w.location.href = url; else location.href = url;
+  });
+}
+function skHerunterladen(aktion, daten) {
+  hx(aktion, daten).then(r => {
+    if (!r || r.error) { toast((r && r.error) || "Keine Verbindung zu Watson."); return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([r.html], {type: "text/html"})); a.download = r.dateiname; a.click();
+  });
+}
+function bbSchuleTabs(g, an) {
+  const t = document.createElement("div"); t.className = "lxTabs"; t.style.gridTemplateColumns = "1fr 1fr";
+  t.innerHTML = [["lek", "🎓 Lektionen"], ["plan", "📅 Lesepläne"]].map(([k, n]) => `<button class="ghost ${k === an ? "an" : ""}" data-s="${k}">${n}</button>`).join("");
+  t.querySelectorAll("button").forEach(k => k.onclick = () => k.dataset.s === "lek" ? bbSchule(g) : bbLeseplaene(g));
+  g.prepend(t);
+}
+let skUhr = null;
+async function bbSchule(g) {
+  clearTimeout(skUhr);
+  if (BB.reiter !== "schule" || !$("#bbWahl").classList.contains("offen")) return;
+  const r = await hx("schule_lektionen", {});
+  if (BB.reiter !== "schule") return;
+  const alt = g.querySelector("#skEin");
+  const eingabe = alt ? alt.value : (BB.skEingabe || (BB.code ? `${bbBuch(BB.code).name} ${BB.kap}` : ""));
+  const laeuft = (r && r.laufend || []).filter(j => j.stand === "laeuft");
+  const fehler = (r && r.laufend || []).filter(j => j.stand === "fehler");
+  g.innerHTML = `<div class="skForm"><b>Neue Lektion vorbereiten</b>
+    <input id="skEin" placeholder="Bibelstelle oder Thema, z. B. Johannes 3,1-21 oder Vergebung" value="${esc(eingabe)}">
+    <div class="skReihe"><select id="skZiel"><option>Erwachsene in der Bibelschule</option><option>Jugendliche</option><option>Kinder (8–12 Jahre)</option><option>Neue im Glauben</option><option>Hauskreis</option></select>
+    <select id="skDauer"><option value="45">45 Minuten</option><option value="60" selected>60 Minuten</option><option value="90">90 Minuten</option></select></div>
+    <button id="skLos" ${laeuft.length ? "disabled" : ""}>${laeuft.length ? `Walter bereitet „${esc(laeuft[0].eingabe)}“ vor … (${laeuft[0].sekunden} s, meist 1–2 Minuten)` : "🎓 Lektion vorbereiten"}</button>
+    ${fehler.map(f => `<div class="small" style="color:#e66">Fehler bei „${esc(f.eingabe)}“: ${esc(f.text)}</div>`).join("")}
+    <div class="small muted">Walter sammelt Bibeltext, Grundtext, Querverweise, Personen und gemeinfreie Kommentare und schreibt daraus eine Lektion für dich, ein Arbeitsblatt für die Schüler und Folien.</div></div>
+    <b>Meine Lektionen</b><div id="skListe" style="display:flex;flex-direction:column;gap:8px"></div>`;
+  bbSchuleTabs(g, "lek");
+  if (BB.skZiel) $("#skZiel").value = BB.skZiel;
+  if (BB.skDauer) $("#skDauer").value = BB.skDauer;
+  $("#skLos").onclick = async () => {
+    BB.skEingabe = $("#skEin").value; BB.skZiel = $("#skZiel").value; BB.skDauer = $("#skDauer").value;
+    const x = await hx("schule_neu", {eingabe: BB.skEingabe, zielgruppe: BB.skZiel, dauer: +BB.skDauer});
+    if (x && x.error) toast(x.error);
+    bbSchule(g);
+  };
+  const liste = (r && r.lektionen) || [];
+  $("#skListe").innerHTML = liste.length ? liste.map((l, i) => `<div class="skKarte"><span class="tt">${esc(l.titel)}</span>
+      <span class="kl">${esc(l.bibelstelle)} · ${esc(l.zielgruppe)} · ${esc(String(l.dauer || ""))} Min. · ${esc((l.erstellt || "").replace(/^(\d+)-(\d+)-(\d+)T?/, "$3.$2.$1 "))}</span>
+      <div class="skKn"><button class="ghost" data-o="lektion" data-i="${i}">📘 Lektion</button><button class="ghost" data-o="arbeitsblatt" data-i="${i}">📝 Arbeitsblatt</button><button class="ghost" data-o="folien" data-i="${i}">🖥 Folien</button>
+      <button class="ghost" data-d="${i}">⬇ Speichern</button><button class="ghost" data-x="${i}">🗑</button></div></div>`).join("")
+    : '<div class="muted small">Noch keine Lektion. Gib oben eine Bibelstelle oder ein Thema ein.</div>';
+  $("#skListe").querySelectorAll("[data-o]").forEach(k => k.onclick = () => skOeffnen("schule_datei", {id: liste[+k.dataset.i].id, art: k.dataset.o}));
+  $("#skListe").querySelectorAll("[data-d]").forEach(k => k.onclick = () => ["lektion", "arbeitsblatt", "folien"].forEach(a => skHerunterladen("schule_datei", {id: liste[+k.dataset.d].id, art: a})));
+  $("#skListe").querySelectorAll("[data-x]").forEach(k => k.onclick = async () => {
+    if (k.dataset.sicher !== "1") { k.dataset.sicher = "1"; k.textContent = "Wirklich löschen?"; return; }
+    await hx("schule_loeschen", {id: liste[+k.dataset.x].id}); bbSchule(g);
+  });
+  if (laeuft.length) skUhr = setTimeout(() => bbSchule(g), 4000);
+}
+async function bbLeseplaene(g, offen) {
+  clearTimeout(skUhr);
+  const r = await hx("schule_plaene", {});
+  const p = (r && r.plaene) || [];
+  g.innerHTML = `<b>Lesepläne</b>` + p.map((x, i) => `<div class="skKarte"><span class="tt">${esc(x.name)}</span>
+    ${x.aktiv ? `<span class="kl">Begonnen am ${esc(x.start.split("-").reverse().join("."))} · heute Tag ${x.heute} von ${x.tage} · ${x.erledigt} Tage gelesen${x.rueckstand ? ` · ${x.rueckstand} Tage nachzuholen` : ""}</span>
+      <div class="lpHeute">${(() => { const t = x.tage_liste[x.heute - 1]; return `<b style="text-transform:none;letter-spacing:0;color:inherit;font-size:14px;margin:4px 0">Heute: ${esc(t.lesen)}</b>`; })()}</div>
+      <div class="skKn"><button class="ghost" data-lesen="${i}">📖 Heute lesen</button><button class="ghost" data-alle="${i}">${offen === x.id ? "Tage ausblenden" : "Alle Tage"}</button><button class="ghost" data-druck="${i}">🖨 Zum Austeilen</button><button class="ghost" data-ende="${i}">Beenden</button></div>
+      ${offen === x.id ? `<div>${x.tage_liste.map(t => `<div class="lpTag ${t.tag === x.heute ? "heute" : ""}" id="lp${x.id}${t.tag}"><input type="checkbox" data-plan="${x.id}" data-tag="${t.tag}" ${t.fertig ? "checked" : ""}><span class="t">Tag ${t.tag}</span><button data-sprung="${i}" data-tag="${t.tag}">${esc(t.lesen)}</button></div>`).join("")}</div>` : ""}`
+    : `<span class="kl">${x.tage} Tage</span><div class="skKn"><button class="ghost" data-start="${i}">▶ Beginnen</button><button class="ghost" data-druck="${i}">🖨 Zum Austeilen</button></div>`}</div>`).join("");
+  bbSchuleTabs(g, "plan");
+  const sprung = (x, tag) => { const t = x.tage_liste[tag - 1]; BB.leseplan = {plan: x.id, tag, kapitel: t.kapitel, i: 0}; BB.wahlCode = ""; bbWahlZu(); bbLese(t.kapitel[0][0], t.kapitel[0][1], 1);
+    toast(`${x.name}, Tag ${tag}: ${t.lesen}`); };
+  g.querySelectorAll("[data-start]").forEach(k => k.onclick = async () => { await hx("schule_plan_start", {plan: p[+k.dataset.start].id}); bbLeseplaene(g, p[+k.dataset.start].id); });
+  g.querySelectorAll("[data-ende]").forEach(k => k.onclick = async () => {
+    if (k.dataset.sicher !== "1") { k.dataset.sicher = "1"; k.textContent = "Wirklich beenden?"; return; }
+    await hx("schule_plan_ende", {plan: p[+k.dataset.ende].id}); bbLeseplaene(g); });
+  g.querySelectorAll("[data-druck]").forEach(k => k.onclick = () => skOeffnen("schule_plan_druck", {plan: p[+k.dataset.druck].id}));
+  g.querySelectorAll("[data-alle]").forEach(k => k.onclick = () => { const id = p[+k.dataset.alle].id; bbLeseplaene(g, offen === id ? null : id).then(() => { const e = document.getElementById("lp" + id + p[+k.dataset.alle].heute); if (e) e.scrollIntoView({block: "center"}); }); });
+  g.querySelectorAll("[data-lesen]").forEach(k => k.onclick = () => { const x = p[+k.dataset.lesen]; sprung(x, x.heute); });
+  g.querySelectorAll("[data-sprung]").forEach(k => k.onclick = () => sprung(p[+k.dataset.sprung], +k.dataset.tag));
+  g.querySelectorAll("input[data-plan]").forEach(k => k.onchange = () => hx("schule_plan_haken", {plan: k.dataset.plan, tag: +k.dataset.tag, fertig: k.checked}));
+}
+function bbLexTabs(g, an) {
+  const t = document.createElement("div"); t.className = "lxTabs";
+  t.innerHTML = [["suche", "🔎 Suche"], ["zeit", "🕰 Zeitleiste"], ["karte", "🗺 Karte"]].map(([k, n]) => `<button class="ghost ${k === an ? "an" : ""}" data-l="${k}">${n}</button>`).join("");
+  t.querySelectorAll("button").forEach(k => k.onclick = () => (k.dataset.l === "suche" ? bbLexSuche : k.dataset.l === "zeit" ? bbZeitleiste : bbKarte)(g));
+  g.prepend(t);
+}
+async function bbZeitleiste(g) {
+  g.innerHTML = '<div class="muted small">Lade Zeitleiste …</div>'; bbLexTabs(g, "zeit");
+  if (!BB.zeit) { const r = await hx("bibel_zeitleiste", {uebersetzung: BB.ue}); BB.zeit = (r && r.ereignisse) || []; }
+  const z = BB.zeit; let epo = "", html = "";
+  const epochen = [...new Set(z.map(e => e.epoche))];
+  html += `<div class="kmChips">${epochen.map((e, i) => `<button class="ghost" data-e="${i}">${esc(e)}</button>`).join("")}</div>`;
+  z.forEach((e, i) => {
+    if (e.epoche !== epo) { epo = e.epoche; html += `<div class="zlEpo" id="zlE${epochen.indexOf(epo)}">${esc(epo)}</div>`; }
+    html += `<button class="zlRow" data-z="${i}"><span class="j">${esc(e.jahr)}</span><span class="t">${esc(e.titel)}<small>${e.stelle ? esc(e.stelle.stelle) : ""}${e.personen.length ? " · " + e.personen.map(p => esc(p.name)).join(", ") : ""}</small></span></button>`;
+  });
+  html += '<div class="small muted" style="opacity:.7;padding-top:8px">Jahreszahlen sind ungefähr und folgen der überlieferten Zeitrechnung (nach Ussher). Daten: Theographic Bible Metadata, CC BY-SA 4.0.</div>';
+  g.querySelector(".muted").outerHTML = `<div id="zlListe" style="display:flex;flex-direction:column">${html}</div>`;
+  g.querySelectorAll("[data-e]").forEach(k => k.onclick = () => document.getElementById("zlE" + k.dataset.e).scrollIntoView({behavior: "smooth", block: "start"}));
+  g.querySelectorAll("[data-z]").forEach(k => k.onclick = () => { const e = z[+k.dataset.z]; if (!e.stelle) return; BB.wahlCode = ""; bbWahlZu(); bbLese(e.stelle.code, e.stelle.kap, e.stelle.vers); });
+}
+async function bbKarte(g, fokus) {
+  g.innerHTML = '<div class="muted small">Lade Karte …</div>'; bbLexTabs(g, "karte");
+  if (!BB.karte) BB.karte = await hx("bibel_karte", {});
+  const K = BB.karte; if (!K || !K.land) { g.querySelector(".muted").textContent = "Karte nicht verfügbar."; return; }
+  const [x0, y0, x1, y1] = K.box, cx = Math.cos(32 * Math.PI / 180);
+  const X = lon => (lon - x0) * cx * 100, Y = lat => (y1 - lat) * 100;
+  const pfad = (f, zu) => { let d = ""; for (let i = 0; i < f.length; i += 2) d += (i ? "L" : "M") + X(f[i]).toFixed(1) + " " + Y(f[i + 1]).toFixed(1); return d + (zu ? "Z" : ""); };
+  const W = (x1 - x0) * cx * 100, H = (y1 - y0) * 100;
+  const land = K.land.map(f => pfad(f, true)).join(""), seen = K.seen.map(f => pfad(f, true)).join(""), fl = K.fluesse.map(f => pfad(f.p)).join("");
+  const box = document.createElement("div"); box.id = "kaBox";
+  box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg"><rect x="-99999" y="-99999" width="199999" height="199999" fill="#9cc3dd"/><path d="${land}" fill="#efe6d2" stroke="#b9a988" stroke-width="0.6" vector-effect="non-scaling-stroke"/><path d="${seen}" fill="#9cc3dd" stroke="#7aa6c4" stroke-width="0.6" vector-effect="non-scaling-stroke"/><path d="${fl}" fill="none" stroke="#6fa0c8" stroke-width="1" vector-effect="non-scaling-stroke"/><g id="kaOrte"></g></svg>
+    <div class="zoom"><button class="ghost" data-z="1">+</button><button class="ghost" data-z="-1">−</button></div>`;
+  g.querySelector(".muted").replaceWith(box);
+  const info = document.createElement("div"); info.className = "small muted";
+  info.textContent = "Tippe einen Ort an. Ziehen zum Verschieben, zwei Finger oder +/− zum Zoomen. Umrisse: Natural Earth (gemeinfrei), Orte: Theographic/OpenBible.info.";
+  g.append(info);
+  const svg = box.querySelector("svg"), og = box.querySelector("#kaOrte");
+  // Start: Israel/Palästina
+  let v = {x: X(33.4), y: Y(34.2), w: X(37) - X(33.4)};
+  const fo = fokus && K.orte.find(o => o.id === fokus);
+  if (fo) v = {x: X(fo.lon) - 60, y: Y(fo.lat) - 80, w: 120};
+  const zeichne = () => {
+    const r = box.getBoundingClientRect(), h = v.w * r.height / r.width;
+    svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${h}`);
+    const s = v.w / r.width, belegt = [];
+    let html = "", punkte = "";
+    for (const o of K.orte) {
+      const px = X(o.lon), py = Y(o.lat);
+      if (px < v.x - 20 || px > v.x + v.w + 20 || py < v.y - 20 || py > v.y + h + 20) continue;
+      const sx = (px - v.x) / s, sy = (py - v.y) / s, breite = o.name.length * 7.2 + 10;
+      const fokusOrt = fo && o.id === fo.id;
+      const frei = fokusOrt || !belegt.some(b => sx < b[2] && sx + breite > b[0] && sy - 9 < b[3] && sy + 9 > b[1]);
+      const mitName = frei && (fokusOrt || belegt.length < 45);
+      if (mitName) belegt.push([sx - 6, sy - 9, sx + breite, sy + 9]);
+      const farbe = fokusOrt ? "#d9302c" : o.art === "Water" ? "#2f6fa8" : "#7a2e1e";
+      const teil = `<g data-o="${o.id}" style="cursor:pointer"><circle cx="${px}" cy="${py}" r="${(mitName ? 4.5 : 2.6) * s}" fill="${farbe}" stroke="#fff" stroke-width="${1.1 * s}"/>` +
+        (mitName ? `<text x="${px + 6 * s}" y="${py + 4 * s}" font-size="${13 * s}" font-family="system-ui,sans-serif" fill="#2b2118" stroke="#efe6d2" stroke-width="${3 * s}" paint-order="stroke">${esc(o.name)}</text>` : "") +
+        `<circle cx="${px}" cy="${py}" r="${11 * s}" fill="transparent"/></g>`;
+      if (mitName) html += teil; else punkte += teil;
+    }
+    html = punkte + html;
+    og.innerHTML = html;
+  };
+  const zoom = (f, mx, my) => { const r = box.getBoundingClientRect(); mx = mx ?? r.width / 2; my = my ?? r.height / 2;
+    const s = v.w / r.width, nw = Math.min(W * 1.2, Math.max(15, v.w / f)); v.x += mx * s - mx * nw / r.width; v.y += my * s - my * nw / r.width; v.w = nw; zeichne(); };
+  box.querySelectorAll("[data-z]").forEach(k => k.onclick = e => { e.stopPropagation(); zoom(k.dataset.z === "1" ? 1.6 : 1 / 1.6); });
+  box.addEventListener("wheel", e => { e.preventDefault(); const r = box.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+  const zeiger = new Map(); let bewegt = 0, startAbst = 0;
+  box.addEventListener("pointerdown", e => { if (e.target.closest(".zoom")) return; box.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, {x: e.clientX, y: e.clientY}); bewegt = 0;
+    if (zeiger.size === 2) { const [a, b] = [...zeiger.values()]; startAbst = Math.hypot(a.x - b.x, a.y - b.y); } });
+  box.addEventListener("pointermove", e => { const alt = zeiger.get(e.pointerId); if (!alt) return; const r = box.getBoundingClientRect();
+    if (zeiger.size === 1) { const s = v.w / r.width; v.x -= (e.clientX - alt.x) * s; v.y -= (e.clientY - alt.y) * s; bewegt += Math.abs(e.clientX - alt.x) + Math.abs(e.clientY - alt.y); zeiger.set(e.pointerId, {x: e.clientX, y: e.clientY}); zeichne(); }
+    else { zeiger.set(e.pointerId, {x: e.clientX, y: e.clientY}); const [a, b] = [...zeiger.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (startAbst) { zoom(d / startAbst, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); } startAbst = d; bewegt = 99; } });
+  const los = e => { zeiger.delete(e.pointerId); if (zeiger.size < 2) startAbst = 0; };
+  box.addEventListener("pointerup", e => { const war = bewegt; los(e);
+    if (war < 6) { const t = document.elementFromPoint(e.clientX, e.clientY); const o = t && t.closest("[data-o]"); if (o) bbEintrag("o", o.dataset.o, g, x => bbKarte(x, o.dataset.o)); } });
+  box.addEventListener("pointercancel", los);
+  requestAnimationFrame(zeichne);
 }
 function bbLexSuche(g) {
   g.innerHTML = `<b>Personen, Orte und Begriffe</b><div style="display:flex;gap:6px"><input id="lxEin" style="flex:1" placeholder="z. B. Abraham, Bethlehem, Versöhnung" autocomplete="off" value="${esc(BB.lexQ || "")}"></div><div id="lxListe" class="bbReg"></div>`;
@@ -1452,6 +1644,7 @@ function bbLexSuche(g) {
   };
   let warte; $("#lxEin").oninput = () => { clearTimeout(warte); warte = setTimeout(suchen, 300); };
   if (BB.lexQ) suchen(); else $("#lxListe").innerHTML = '<div class="muted small">Über 3.000 Personen, 1.300 Orte und 4.000 Begriffe aus dem Easton-Bibellexikon.</div>';
+  bbLexTabs(g, "suche");
   setTimeout(() => $("#lxEin").focus(), 50);
 }
 document.querySelectorAll("#bbAktionen button").forEach(k => k.onclick = () => k.dataset.a === "qv" ? bbQuerverweise() : k.dataset.a === "grund" ? bbGrundtext() : k.dataset.a === "komm" ? bbKommentar() : bbNotiz());
@@ -1483,6 +1676,7 @@ function bbWahl(reiter) {
   const g = $("#bbGitter"), b = bbBuch(BB.wahlCode);
   if (reiter === "markiert") return bbRegister(g);
   if (reiter === "lexikon") return bbLexSuche(g);
+  if (reiter === "schule") return bbSchule(g);
   if (reiter === "buch") {
     const at = BB.inhalt.slice(0, BB.inhalt.findIndex(x => x.code === "MAT")), nt = BB.inhalt.filter(x => !at.includes(x));
     const knopf = x => `<button data-c="${x.code}" class="${x.code === BB.wahlCode ? "an" : ""}">${esc(x.name)}</button>`;

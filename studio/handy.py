@@ -567,6 +567,28 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(m, dict):
                 return m
             return {"gehirne": [{"id": x.get("id"), "name": x.get("name"), "free": x.get("free")} for x in m]}
+        if aktion.startswith("schule_"):
+            import schule
+            if aktion == "schule_lektionen":
+                return schule.lektionen()
+            if aktion == "schule_neu":
+                return schule.lektion_starten(str(d.get("eingabe") or ""), str(d.get("zielgruppe") or "Erwachsene in der Bibelschule"),
+                                              int(d.get("dauer") or 60))
+            if aktion == "schule_datei":
+                return schule.datei(str(d.get("id") or ""), str(d.get("art") or ""))
+            if aktion == "schule_loeschen":
+                return schule.lektion_loeschen(str(d.get("id") or ""))
+            if aktion == "schule_plaene":
+                return {"plaene": schule.plaene()}
+            if aktion == "schule_plan_start":
+                return schule.plan_starten(str(d.get("plan") or ""))
+            if aktion == "schule_plan_ende":
+                return schule.plan_beenden(str(d.get("plan") or ""))
+            if aktion == "schule_plan_haken":
+                return schule.plan_haken(str(d.get("plan") or ""), int(d.get("tag") or 0), bool(d.get("fertig")))
+            if aktion == "schule_plan_druck":
+                return schule.plan_html(str(d.get("plan") or ""))
+            return {"error": "Unbekannte Aktion."}
         if aktion.startswith("bibel_"):                 # Bibel-Leser (Wählregister Buch -> Kapitel -> Vers)
             import bibel
             hat_walter = bibel.WALTER_ORDNER.is_dir() and any(bibel.WALTER_ORDNER.glob("*.txt"))
@@ -595,8 +617,13 @@ class Handler(BaseHTTPRequestHandler):
                 return bibel.grundtext(str(d.get("code") or ""), int(d.get("kapitel") or 1), int(d.get("vers") or 1), ue)
             if aktion == "bibel_lexikon":
                 return bibel.lexikon(str(d.get("strong") or ""), ue, int(d.get("anzahl") or 60))
-            if aktion in ("bibel_kommentare", "bibel_uebersetzen", "bibel_uebersetzung", "bibel_eintrag", "bibel_lexsuche"):
+            if aktion in ("bibel_kommentare", "bibel_uebersetzen", "bibel_uebersetzung", "bibel_eintrag", "bibel_lexsuche",
+                          "bibel_zeitleiste", "bibel_karte"):
                 import bibliothek
+                if aktion == "bibel_zeitleiste":
+                    return {"ereignisse": bibliothek.zeitleiste(ue)}
+                if aktion == "bibel_karte":
+                    return bibliothek.karte()
                 if aktion == "bibel_kommentare":
                     c, k, v = str(d.get("code") or ""), int(d.get("kapitel") or 1), int(d.get("vers") or 1)
                     return {"kommentare": bibliothek.kommentare(c, k, v, ue), "im_vers": bibliothek.im_vers(c, k, v, ue)}

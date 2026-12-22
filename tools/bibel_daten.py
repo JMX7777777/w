@@ -325,6 +325,98 @@ def bibliothek(ordner):
     print(len(personen), "Personen,", len(orte), "Orte,", len(ereignisse), "Ereignisse,", len(lexikon), "Lexikon-Begriffe")
 
 
+
+# ---- Karte ohne Internet: Natural Earth 1:10m (gemeinfrei), zugeschnitten auf die Bibel-Länder ----
+KARTE_BOX = (8.0, 12.0, 62.0, 46.0)     # Länge von, Breite von, Länge bis, Breite bis
+
+
+def _clip(ring, box):
+    """Sutherland-Hodgman: Polygon-Ring auf Rechteck zuschneiden."""
+    x0, y0, x1, y1 = box
+    kanten = [(lambda p: p[0] >= x0, lambda a, b: (x0, a[1] + (b[1] - a[1]) * (x0 - a[0]) / (b[0] - a[0]))),
+              (lambda p: p[0] <= x1, lambda a, b: (x1, a[1] + (b[1] - a[1]) * (x1 - a[0]) / (b[0] - a[0]))),
+              (lambda p: p[1] >= y0, lambda a, b: (a[0] + (b[0] - a[0]) * (y0 - a[1]) / (b[1] - a[1]), y0)),
+              (lambda p: p[1] <= y1, lambda a, b: (a[0] + (b[0] - a[0]) * (y1 - a[1]) / (b[1] - a[1]), y1))]
+    for innen, schnitt in kanten:
+        if not ring:
+            break
+        neu, vorher = [], ring[-1]
+        for p in ring:
+            if innen(p):
+                if not innen(vorher):
+                    neu.append(schnitt(vorher, p))
+                neu.append(p)
+            elif innen(vorher):
+                neu.append(schnitt(vorher, p))
+            vorher = p
+        ring = neu
+    return ring
+
+
+def _vereinfachen(pts, tol):
+    if len(pts) < 3:
+        return pts
+    behalten = [False] * len(pts)
+    behalten[0] = behalten[-1] = True
+    stapel = [(0, len(pts) - 1)]
+    while stapel:
+        a, b = stapel.pop()
+        (ax, ay), (bx, by) = pts[a], pts[b]
+        dx, dy = bx - ax, by - ay
+        n = (dx * dx + dy * dy) ** 0.5
+        best, idx = 0, None
+        for i in range(a + 1, b):
+            if n < 1e-12:            # geschlossener Ring: Abstand zum Punkt
+                d = ((pts[i][0] - ax) ** 2 + (pts[i][1] - ay) ** 2) ** 0.5
+            else:
+                d = abs(dy * pts[i][0] - dx * pts[i][1] + bx * ay - by * ax) / n
+            if d > best:
+                best, idx = d, i
+        if idx is not None and best > tol:
+            behalten[idx] = True
+            stapel += [(a, idx), (idx, b)]
+    return [p for p, k in zip(pts, behalten) if k]
+
+
+def karte(ordner):
+    import json
+    ordner = Path(ordner)
+    x0, y0, x1, y1 = KARTE_BOX
+    def flach(pts):
+        return [v for p in pts for v in (round(p[0], 3), round(p[1], 3))]
+    def flaechen(datei, tol, min_groesse=0.0):
+        out = []
+        for f in json.loads((ordner / datei).read_text(encoding="utf-8"))["features"]:
+            g = f["geometry"]
+            polys = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+            for poly in polys:
+                for ring in poly[:1]:
+                    r = _clip([tuple(p[:2]) for p in ring], KARTE_BOX)
+                    if len(r) < 3:
+                        continue
+                    xs, ys = [p[0] for p in r], [p[1] for p in r]
+                    if (max(xs) - min(xs)) * (max(ys) - min(ys)) < min_groesse:
+                        continue
+                    r = _vereinfachen(r, tol)
+                    if len(r) >= 3:
+                        out.append(flach(r))
+        return out
+    land = flaechen("ne_10m_land.geojson", 0.004, 0.0004)
+    seen = flaechen("ne_10m_lakes.geojson", 0.003, 0.0)
+    fluesse = []
+    for f in json.loads((ordner / "ne_10m_rivers_lake_centerlines.geojson").read_text(encoding="utf-8"))["features"]:
+        g = f["geometry"]
+        linien = [g["coordinates"]] if g["type"] == "LineString" else g["coordinates"]
+        for l in linien:
+            l = [tuple(p[:2]) for p in l if x0 <= p[0] <= x1 and y0 <= p[1] <= y1]
+            if len(l) >= 2:
+                fluesse.append({"name": f["properties"].get("name") or "", "p": flach(_vereinfachen(l, 0.003))})
+    daten = {"box": KARTE_BOX, "land": land, "seen": seen, "fluesse": fluesse}
+    (ZIEL / "karte.json.gz").write_bytes(gzip.compress(json.dumps(daten, separators=(",", ":")).encode("utf-8")))
+    print(len(land), "Landflächen,", len(seen), "Seen,", len(fluesse), "Flüsse,",
+          sum(len(r) for r in land) // 2, "Punkte Land")
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "zuordnung":
         zuordnung()
@@ -335,3 +427,5 @@ if __name__ == "__main__":
         lexikon(sys.argv[2])
     elif sys.argv[1] == "bibliothek":      # Ordner mit <kommentar>.json (helloao) und theo_*.json (Theographic)
         bibliothek(sys.argv[2])
+    elif sys.argv[1] == "karte":           # Ordner mit ne_10m_land/lakes/rivers_lake_centerlines.geojson (Natural Earth)
+        karte(sys.argv[2])

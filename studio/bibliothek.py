@@ -194,8 +194,8 @@ def im_vers(code, kap, vers, ue=None):
     return out
 
 
-def _stellen(refs, ue, anzahl=40):
-    texte = bibel._versmap(ue)
+def _stellen(refs, ue, anzahl=40, mit_text=True):
+    texte = bibel._versmap(ue) if mit_text else {}
     out = []
     for r in refs[:anzahl]:
         c, kv = r.split(" ")
@@ -262,3 +262,52 @@ def suche(text, anzahl=40):
                             {"art": "l", "id": begriff, "name": de, "anzahl": 0, "englisch": begriff}))
     treffer.sort(key=lambda t: (t[0], t[1]))
     return [t[2] for t in treffer[:anzahl]]
+
+
+# ---- Zeitleiste und Karte (Stufe 3b) ----
+EPOCHEN = [(-2000, "Urgeschichte"), (-1570.5, "Erzväter"), (-1450.5, "Mose, Auszug und Wüste"),
+           (-1050.5, "Landnahme und Richter"), (-605.5, "Königszeit und Propheten"), (-400, "Exil und Rückkehr"),
+           (-4.5, "Zwischen den Testamenten"), (30.3, "Leben Jesu"), (9999, "Urgemeinde und Apostel")]
+
+
+def _jahr_text(j):
+    m = re.match(r"^(-?)0*(\d+)", str(j or ""))
+    if not m:
+        return ""
+    n = int(m.group(2))
+    return f"um {n} v. Chr." if m.group(1) else f"um {n} n. Chr."
+
+
+def zeitleiste(ue=None):
+    """Alle Ereignisse in biblischer Reihenfolge, mit Epoche, Jahr (überlieferte Zeitrechnung, ungefähr),
+    deutschem Titel, beteiligten Personen und der ersten Bibelstelle."""
+    ue = ue or bibel.STANDARD
+    if ("zeit", ue) in _C:
+        return _C[("zeit", ue)]
+    po = _json("personen_orte.json.gz")
+    ev = sorted(po.get("ereignisse", {}).items(), key=lambda kv: float(kv[1].get("sort") or 0))
+    out = []
+    for i, e in ev:
+        s = float(e.get("sort") or 0)
+        epoche = next(n for grenze, n in EPOCHEN if s < grenze)
+        stelle = _stellen(e.get("verse", [])[:1], ue, mit_text=False)[0] if e.get("verse") else None
+        personen = [{"id": p, "name": _name("p", p, po["personen"][p]["name"])}
+                    for p in e.get("personen", []) if p in po["personen"]][:6]
+        out.append({"id": i, "titel": _name("e", i, e["titel"]), "jahr": _jahr_text(e.get("jahr")), "epoche": epoche,
+                    "stelle": stelle and {k: stelle[k] for k in ("stelle", "code", "kap", "vers")},
+                    "verse": len(e.get("verse", [])), "personen": personen})
+    _C[("zeit", ue)] = out
+    return out
+
+
+def karte():
+    """Umrisse (Natural Earth, gemeinfrei) und alle Orte mit Koordinaten für die Karte ohne Internet."""
+    if "karte" not in _C:
+        umriss = _json("karte.json.gz")
+        po = _json("personen_orte.json.gz")
+        orte = [{"id": i, "name": _name("o", i, e["name"]), "lat": e["lat"], "lon": e["lon"], "n": len(e.get("verse", [])),
+                 "art": e.get("art", "")}
+                for i, e in po.get("orte", {}).items() if e.get("lat") is not None]
+        orte.sort(key=lambda o: -o["n"])
+        _C["karte"] = dict(umriss, orte=orte)
+    return _C["karte"]

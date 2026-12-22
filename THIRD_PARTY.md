@@ -33,6 +33,7 @@ official sources. Their own licenses apply. This list was checked carefully, but
 | Free Use Bible API commentaries (`studio/bibel/kommentare/`) | Rieger, Ansorg, Matthew Henry, Jamieson-Fausset-Brown, Keil-Delitzsch | **Public domain** (via bible.helloao.org / CrossWire) |
 | Tyndale Open Study Notes (`studio/bibel/kommentare/tyndale.json.gz`) | study notes | **CC-BY-SA-4.0** (credit: Tyndale House Publishers) |
 | Theographic Bible Metadata (`studio/bibel/personen_orte.json.gz`, `namen_de.json.gz`) | people, places, events, Easton's Bible Dictionary | **CC-BY-SA-4.0** (credit: Robert Rouse; Easton 1897 public domain) |
+| Natural Earth 1:10m (studio/bibel/karte.json.gz) | offline map outlines (land, lakes, rivers) | **Public domain** (naturalearthdata.com) |
 
 ## Optional components (only if you install them yourself)
 
