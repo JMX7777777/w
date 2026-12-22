@@ -584,6 +584,19 @@ class Handler(BaseHTTPRequestHandler):
                                               int(d.get("dauer") or 60))
             if aktion == "schule_datei":
                 return schule.datei(str(d.get("id") or ""), str(d.get("art") or ""))
+            if aktion == "schule_omega":
+                import omega
+                return omega.liste(str(d.get("stand") or "offen"))
+            if aktion == "schule_omega_entscheiden":
+                import omega
+                return omega.entscheiden(str(d.get("schluessel") or ""), bool(d.get("annehmen")), d.get("text"))
+            if aktion == "schule_nacht":
+                try:
+                    st = json.loads((Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "nacht_uebersetzen.json").read_text(encoding="utf-8"))
+                except Exception:
+                    st = {}
+                st.pop("omega_fertig", None)
+                return st
             if aktion == "schule_laden":
                 return schule.lektion_laden(str(d.get("id") or ""))
             if aktion == "schule_speichern":

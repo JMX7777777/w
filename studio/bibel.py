@@ -7,6 +7,7 @@ bekommt es die passenden Verse mitgeliefert und antwortet aus der Schrift. Auch 
 Werkzeug „bibel_nachschlagen“ Bibelstellen lesen oder suchen – ohne Internet.
 """
 import gzip
+import json
 import math
 import os
 import re
@@ -631,6 +632,24 @@ def grundtext(code, kap, vers, ue=None):
     return {"sprache": "griech" if [c for c, _ in BUECHER].index(code) >= 39 else "hebr", "woerter": out}
 
 
+_LEX_DE = {"t": 0, "d": {}}
+
+
+def _lex_de():
+    """Deutsche Lexikon-Erklärungen (nachts von Walter übersetzt, tools/nacht_uebersetzen.py)."""
+    p = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_lexikon_de.json"
+    try:
+        t = p.stat().st_mtime
+    except OSError:
+        return {}
+    if t != _LEX_DE["t"]:
+        try:
+            _LEX_DE.update(t=t, d=json.loads(p.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+    return _LEX_DE["d"]
+
+
 def lexikon(strong, ue=None, anzahl=60):
     """Ein Grundwort: Lexikon-Eintrag + Konkordanz (alle Stellen mit diesem Wort, Text in ue).
     -> {"strong", "grundform", "umschrift", "bedeutung", "englisch", "erklaerung", "anzahl", "stellen": [...]}"""
@@ -652,7 +671,8 @@ def lexikon(strong, ue=None, anzahl=60):
     import unicodedata
     return {"strong": s, "grundform": unicodedata.normalize("NFC", lex[0]), "umschrift": lex[1], "wortart": grammatik(lex[2].split(":")[-1]
             if not lex[2].startswith("H") else lex[2].replace(":", "")) if lex[2] else "",
-            "bedeutung": g["de"].get(s, ""), "englisch": lex[3], "erklaerung": lex[4], "anzahl": len(alle),
+            "bedeutung": g["de"].get(s, ""), "englisch": lex[3], "erklaerung": _lex_de().get(s) or lex[4],
+            "erklaerung_deutsch": bool(_lex_de().get(s)), "anzahl": len(alle),
             "stellen": stellen}
 
 

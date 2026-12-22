@@ -1390,7 +1390,7 @@ async function bbLexikon(w, hebr) {
     <div class="gtKopf"><span class="ur ${hebr ? "hebr" : ""}">${esc(r.grundform || w.wort)}</span><b>${esc(r.bedeutung || r.englisch)}</b>
     <span class="kl">${esc(r.umschrift)} · ${esc(r.strong)}${r.wortart ? " · " + esc(r.wortart) : ""}${r.bedeutung && r.englisch ? " · engl.: " + esc(r.englisch) : ""}</span>
     <span class="kl">In dieser Form im Vers: ${esc(w.wort)} (${esc(w.umschrift)}) – ${esc(w.grammatik)}</span></div>
-    ${r.erklaerung ? `<details class="gtErkl"><summary>Ausführliche Erklärung (englisch)</summary><div>${esc(r.erklaerung)}</div></details>` : ""}
+    ${r.erklaerung ? `<details class="gtErkl"><summary>Ausführliche Erklärung (${r.erklaerung_deutsch ? "von Walter übersetzt" : "englisch – Walter übersetzt nachts"})</summary><div>${esc(r.erklaerung)}</div></details>` : ""}
     <div class="small muted">Kommt ${r.anzahl}-mal in der Bibel vor${r.anzahl > r.stellen.length ? `, die ersten ${r.stellen.length}` : ""}. Tippe eine Stelle an, um hinzuspringen.</div>` +
     r.stellen.map((q, i) => `<button class="bbQv" data-q="${i}"><b>${esc(q.stelle)}</b><span>${esc(q.text)}</span></button>`).join("");
   $("#gtZurueck").onclick = bbGrundtext;
@@ -1486,9 +1486,9 @@ function skHerunterladen(aktion, daten) {
   });
 }
 function bbSchuleTabs(g, an) {
-  const t = document.createElement("div"); t.className = "lxTabs"; t.style.gridTemplateColumns = "1fr 1fr";
-  t.innerHTML = [["lek", "🎓 Lektionen"], ["plan", "📅 Lesepläne"]].map(([k, n]) => `<button class="ghost ${k === an ? "an" : ""}" data-s="${k}">${n}</button>`).join("");
-  t.querySelectorAll("button").forEach(k => k.onclick = () => k.dataset.s === "lek" ? bbSchule(g) : bbLeseplaene(g));
+  const t = document.createElement("div"); t.className = "lxTabs";
+  t.innerHTML = [["lek", "🎓 Lektionen"], ["plan", "📅 Lesepläne"], ["omega", "✨ Omega"]].map(([k, n]) => `<button class="ghost ${k === an ? "an" : ""}" data-s="${k}">${n}</button>`).join("");
+  t.querySelectorAll("button").forEach(k => k.onclick = () => k.dataset.s === "lek" ? bbSchule(g) : k.dataset.s === "plan" ? bbLeseplaene(g) : bbOmega(g));
   g.prepend(t);
 }
 let skUhr = null;
@@ -1589,6 +1589,33 @@ async function bbLektionBearbeiten(g, id) {
     if (x && x.error) { toast(x.error); return; }
     toast("Walter ändert die Lektion … (meist 1–2 Minuten)"); bbSchule(g);
   };
+}
+async function bbOmega(g) {
+  clearTimeout(skUhr);
+  const [r, n] = await Promise.all([hx("schule_omega", {}), hx("schule_nacht", {})]);
+  if (!r || r.error) { g.textContent = (r && r.error) || "Keine Verbindung zu Watson."; return; }
+  const z = x => x ? `${x.fertig}${x.offen ? " von " + x.offen : ""} (zuletzt ${esc(x.zuletzt || "")})` : "noch nicht begonnen";
+  const pause = n && n.pause_bis > Date.now() / 1000 ? ` · ⏸ Pause bis ${new Date(n.pause_bis * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"})} (Kontingent schonen)` : "";
+  g.innerHTML = `<b>Omega-Bibel verbessern</b>
+    <div class="small muted">Walter liest nachts Omega neben Luther 1912 und schlägt bessere Fassungen für holprige Verse vor. Nichts wird ohne dein Ja geändert. Du kannst den Vorschlag auch selbst umschreiben.</div>
+    <div class="small muted">Nachtarbeit: Lexikon übersetzt ${z(n && n.lexikon)} · Omega geprüft ${n && n.omega ? n.omega.fertig + " Kapitel" : "noch nicht begonnen"} · Easton ${z(n && n.easton)}${pause}</div>
+    <div class="small"><b style="text-transform:none;letter-spacing:0;color:inherit">${r.offen} Vorschläge offen</b> · ${r.angenommen} angenommen · ${r.abgelehnt} abgelehnt</div>
+    <div id="omListe" style="display:flex;flex-direction:column;gap:8px">${r.vorschlaege.map((v, i) => `<div class="skKarte" data-k="${i}">
+      <span class="tt">${esc(v.stelle)}</span>
+      <span class="kl">Luther 1912: ${esc(v.luther)}</span>
+      <span style="font-size:14px"><span class="muted small">Omega jetzt:</span> ${esc(v.alt)}</span>
+      <span class="muted small">Vorschlag (du kannst ihn ändern):</span>
+      <textarea style="width:100%;min-height:70px;padding:8px;border-radius:10px;font-size:14.5px;font-family:Georgia,serif">${esc(v.neu)}</textarea>
+      <span class="kl">Grund: ${esc(v.grund)}</span>
+      <div class="skKn"><button class="ghost" data-ja="${i}">✓ Annehmen</button><button class="ghost" data-nein="${i}">✕ Ablehnen</button><button class="ghost" data-zu="${i}">📖 Zum Vers</button></div></div>`).join("")
+      || '<div class="muted small">Gerade keine offenen Vorschläge.</div>'}</div>`;
+  bbSchuleTabs(g, "omega");
+  const ent = async (i, ja) => { const k = g.querySelector(`[data-k="${i}"]`), v = r.vorschlaege[i];
+    const x = await hx("schule_omega_entscheiden", {schluessel: v.schluessel, annehmen: ja, text: k.querySelector("textarea").value});
+    if (x && x.error) { toast(x.error); return; } k.remove(); toast(ja ? "✓ In die Omega-Bibel übernommen" : "Abgelehnt"); };
+  g.querySelectorAll("[data-ja]").forEach(b => b.onclick = () => ent(+b.dataset.ja, true));
+  g.querySelectorAll("[data-nein]").forEach(b => b.onclick = () => ent(+b.dataset.nein, false));
+  g.querySelectorAll("[data-zu]").forEach(b => b.onclick = () => { const v = r.vorschlaege[+b.dataset.zu]; BB.wahlCode = ""; bbWahlZu(); bbLese(v.code, v.kap, v.vers); });
 }
 async function bbLeseplaene(g, offen) {
   clearTimeout(skUhr);
