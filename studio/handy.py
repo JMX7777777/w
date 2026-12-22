@@ -591,6 +591,10 @@ class Handler(BaseHTTPRequestHandler):
             if aktion == "bibel_parallel":
                 return bibel.parallel(str(d.get("code") or ""), int(d.get("kapitel") or 1), ue,
                                       [u for u in ("walter", "menge", "luther") if u != "walter" or hat_walter])
+            if aktion == "bibel_grundtext":
+                return bibel.grundtext(str(d.get("code") or ""), int(d.get("kapitel") or 1), int(d.get("vers") or 1), ue)
+            if aktion == "bibel_lexikon":
+                return bibel.lexikon(str(d.get("strong") or ""), ue, int(d.get("anzahl") or 60))
             if aktion == "bibel_notiz":
                 try:
                     return {"notizen": bibel.notiz_setzen(str(d.get("code") or ""), int(d.get("kapitel") or 1),

@@ -481,6 +481,181 @@ def parallel(code, kap, basis=None, andere=("walter", "menge", "luther")):
     return {"fassungen": fassungen, "zeilen": zeilen}
 
 
+# ---- Stufe 2: Grundtext (STEPBible-Data, Tyndale House Cambridge, CC BY 4.0) ----
+# grundtext.txt.gz: je Vers (Luther-Zählung) die hebräischen/griechischen Wörter „Wort~Umschrift~Englisch~Strong~Grammatik“.
+# lexikon.json.gz: Strong -> [Grundform, Umschrift, Wortart, engl. Kurzbedeutung, Erklärung (engl.)]
+# lexikon_de.json.gz: Strong -> deutsche Kurzbedeutung (tools/lexikon_deutsch.py)
+_GT = {}
+
+
+def _gt_laden():
+    if not _GT:
+        import json
+        verse, index = {}, {}
+        try:
+            text = gzip.decompress((ORDNER / "grundtext.txt.gz").read_bytes()).decode("utf-8")
+        except OSError:
+            text = ""
+        for z in text.splitlines():
+            stelle, _, woerter = z.partition("\t")
+            c, r = stelle.split(" ")
+            k, v = map(int, r.split(":"))
+            liste = [w.split("~") for w in woerter.split("|") if w]
+            verse[(c, k, v)] = liste
+            for w in liste:
+                if len(w) > 3 and w[3]:
+                    index.setdefault(w[3], []).append((c, k, v))
+        _GT["verse"], _GT["index"] = verse, index
+        for name, schluessel in (("lexikon.json.gz", "lex"), ("lexikon_de.json.gz", "de")):
+            try:
+                _GT[schluessel] = json.loads(gzip.decompress((ORDNER / name).read_bytes()))
+            except OSError:
+                _GT[schluessel] = {}
+    return _GT
+
+
+def _grundform(strong):
+    """Strong-Nummer im Lexikon finden (Text hat z. B. G3588, Lexikon evtl. G3588 oder G3588G)."""
+    lex = _gt_laden()["lex"]
+    if strong in lex:
+        return strong
+    roh = re.sub(r"[A-Z]$", "", strong)
+    if roh in lex:
+        return roh
+    for endung in "GABCDEFH":
+        if roh + endung in lex:
+            return roh + endung
+    return strong
+
+
+def grammatik(code):
+    """Grammatik-Kürzel (griechisch Robinson, hebräisch OSHB) -> deutscher Klartext (so gut es geht)."""
+    if not code:
+        return ""
+    if code.startswith("H"):
+        return _grammatik_hebr(code[1:])
+    return _grammatik_griech(code)
+
+
+_GR_ART = {"N": "Nomen", "V": "Verb", "A": "Adjektiv", "T": "Artikel", "P": "Personalpronomen", "R": "Relativpronomen",
+           "C": "Reziprokpronomen", "D": "Demonstrativpronomen", "K": "Korrelativpronomen", "I": "Fragepronomen",
+           "X": "Indefinitpronomen", "Q": "Korrelativ", "F": "Reflexivpronomen", "S": "Possessivpronomen",
+           "ADV": "Adverb", "CONJ": "Konjunktion", "PREP": "Präposition", "PRT": "Partikel", "INJ": "Interjektion",
+           "COND": "Bedingungspartikel", "ARAM": "aramäisches Wort", "HEB": "hebräisches Wort"}
+_KASUS = {"N": "Nominativ", "G": "Genitiv", "D": "Dativ", "A": "Akkusativ", "V": "Vokativ"}
+_ZAHL = {"S": "Singular", "P": "Plural"}
+_GESCHL = {"M": "maskulin", "F": "feminin", "N": "neutrum"}
+_ZEIT = {"P": "Präsens", "I": "Imperfekt", "F": "Futur", "A": "Aorist", "R": "Perfekt", "L": "Plusquamperfekt",
+         "2A": "Aorist", "2R": "Perfekt", "2F": "Futur", "2L": "Plusquamperfekt"}
+_GENUS_V = {"A": "Aktiv", "M": "Medium", "P": "Passiv", "E": "Medium/Passiv", "D": "Deponens", "O": "Passiv-Deponens",
+            "N": "Medium-Deponens"}
+_MODUS = {"I": "Indikativ", "S": "Konjunktiv", "O": "Optativ", "M": "Imperativ", "N": "Infinitiv", "P": "Partizip"}
+
+
+def _grammatik_griech(code):
+    teile = code.split("-")
+    art = _GR_ART.get(teile[0], teile[0])
+    out = [art]
+    if teile[0] == "V" and len(teile) > 1:
+        m = re.match(r"^(2?[PIFARL])([AMPEDON])([ISOMNP])", teile[1])
+        if m:
+            out += [_ZEIT[m.group(1)], _GENUS_V[m.group(2)], _MODUS[m.group(3)]]
+        rest = teile[2] if len(teile) > 2 else ""
+        if re.match(r"^[123][SP]$", rest):
+            out.append(f"{rest[0]}. Person {_ZAHL[rest[1]]}")
+        elif re.match(r"^[NGDAV][SP][MFN]$", rest):
+            out += [_KASUS[rest[0]], _ZAHL[rest[1]], _GESCHL[rest[2]]]
+    elif len(teile) > 1:
+        rest = teile[1]
+        m = re.match(r"^([123])?([NGDAV])([SP])([MFN])?$", rest)
+        if m:
+            if m.group(1):
+                out.append(f"{m.group(1)}. Person")
+            out += [_KASUS[m.group(2)], _ZAHL[m.group(3)]] + ([_GESCHL[m.group(4)]] if m.group(4) else [])
+    return ", ".join(out)
+
+
+_HE_ART = {"N": "Nomen", "V": "Verb", "A": "Adjektiv", "R": "Präposition", "C": "Konjunktion", "D": "Adverb",
+           "T": "Partikel", "P": "Pronomen", "S": "Suffix"}
+_HE_STAMM = {"q": "Qal", "N": "Nifal", "p": "Piel", "P": "Pual", "h": "Hifil", "H": "Hofal", "t": "Hitpael",
+             "o": "Polel", "O": "Polal", "r": "Hitpolel", "m": "Poel", "M": "Poal", "k": "Palel", "K": "Pulal",
+             "Q": "Qal Passiv", "l": "Pilpel", "L": "Polpal", "f": "Hitpalpel", "D": "Nitpael", "j": "Pealal",
+             "i": "Pilel", "u": "Hotpaal", "c": "Tifil", "v": "Hishtafel", "w": "Nitpael", "y": "Hitpoel", "z": "Hotpael"}
+_HE_FORM = {"p": "Perfekt", "q": "Perfekt mit Waw", "i": "Imperfekt", "w": "Imperfekt mit Waw", "h": "Kohortativ",
+            "j": "Jussiv", "v": "Imperativ", "r": "Partizip aktiv", "s": "Partizip passiv", "a": "Infinitiv absolutus",
+            "c": "Infinitiv constructus"}
+_HE_NART = {"c": "", "p": "Eigenname", "g": "Volksname", "t": "Titel"}
+
+
+def _grammatik_hebr(code):
+    out = []
+    for teil in code.split("/"):
+        if not teil:
+            continue
+        a = teil[0]
+        if a == "V" and len(teil) >= 3:
+            s = f"Verb {_HE_STAMM.get(teil[1], '')} {_HE_FORM.get(teil[2], '')}".split()
+            rest = teil[3:]
+            m = re.match(r"^([123])?([mfbc])?([spd])?", rest)
+            if m and m.group(1):
+                s.append(f"{m.group(1)}. Person")
+            if m and m.group(2) in ("m", "f"):
+                s.append({"m": "maskulin", "f": "feminin"}[m.group(2)])
+            if m and m.group(3):
+                s.append({"s": "Singular", "p": "Plural", "d": "Dual"}[m.group(3)])
+            out.append(" ".join(s))
+        elif a == "N":
+            out.append("Nomen" + (f" ({_HE_NART.get(teil[1:2])})" if _HE_NART.get(teil[1:2]) else ""))
+        elif a == "S":
+            out.append("Suffix")
+        elif a == "T" and teil[1:2] == "d":
+            out.append("Artikel")
+        else:
+            out.append(_HE_ART.get(a, teil))
+    return " + ".join(x for x in out if x)
+
+
+def grundtext(code, kap, vers, ue=None):
+    """Hebräische/griechische Wörter eines Verses (Stelle in der Zählung von ue).
+    -> {"sprache": "hebr"|"griech", "woerter": [{"wort", "umschrift", "bedeutung", "englisch", "strong", "grammatik"}]}"""
+    g = _gt_laden()
+    c, k, v = nach_luther(ue or STANDARD, code, kap, vers)
+    liste = g["verse"].get((c, k, v), [])
+    out = []
+    for w in liste:
+        w = (w + ["", "", "", "", ""])[:5]
+        s = _grundform(w[3]) if w[3] else ""
+        lex = g["lex"].get(s, [])
+        out.append({"wort": w[0], "umschrift": w[1], "englisch": w[2], "strong": s,
+                    "bedeutung": g["de"].get(s) or (lex[3] if len(lex) > 3 else ""), "grammatik": grammatik(w[4])})
+    return {"sprache": "griech" if [c for c, _ in BUECHER].index(code) >= 39 else "hebr", "woerter": out}
+
+
+def lexikon(strong, ue=None, anzahl=60):
+    """Ein Grundwort: Lexikon-Eintrag + Konkordanz (alle Stellen mit diesem Wort, Text in ue).
+    -> {"strong", "grundform", "umschrift", "bedeutung", "englisch", "erklaerung", "anzahl", "stellen": [...]}"""
+    g = _gt_laden()
+    s = _grundform(strong)
+    lex = (g["lex"].get(s) or ["", "", "", "", ""])
+    alle = []
+    for st in g["index"].get(strong, []) + ([] if s == strong else g["index"].get(s, [])):
+        if st not in alle:
+            alle.append(st)
+    ue = ue or STANDARD
+    texte = _versmap(ue)
+    stellen = []
+    for c, k, v in alle[:anzahl]:
+        ziel = von_luther(ue, c, k, v) or [(c, k, v)]
+        a = ziel[0]
+        stellen.append({"stelle": f"{BUCHNAME[c]} {a[1]},{a[2]}", "code": c, "kap": a[1], "vers": a[2],
+                        "text": " ".join(texte.get(z, "") for z in ziel)})
+    import unicodedata
+    return {"strong": s, "grundform": unicodedata.normalize("NFC", lex[0]), "umschrift": lex[1], "wortart": grammatik(lex[2].split(":")[-1]
+            if not lex[2].startswith("H") else lex[2].replace(":", "")) if lex[2] else "",
+            "bedeutung": g["de"].get(s, ""), "englisch": lex[3], "erklaerung": lex[4], "anzahl": len(alle),
+            "stellen": stellen}
+
+
 def glaubensfrage(text):
     return bool(GLAUBE.search(text or ""))
 

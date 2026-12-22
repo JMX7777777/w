@@ -223,3 +223,15 @@ def test_parallel():
     assert p["fassungen"][:2] == ["walter", "menge"]
     z = p["zeilen"][0]
     assert z["vers"] == 1 and z["texte"]["menge"].startswith("Denn wisset") and "[3:19]" not in z["texte"]["luther"]
+
+
+def test_grundtext_und_lexikon():
+    g = bibel.grundtext("JOH", 3, 16, "walter")
+    assert g["sprache"] == "griech" and g["woerter"][2]["strong"] == "G0025"
+    assert g["woerter"][2]["grammatik"].startswith("Verb, Aorist, Aktiv, Indikativ")
+    h = bibel.grundtext("GEN", 1, 1)
+    assert h["sprache"] == "hebr" and h["woerter"][1]["strong"].startswith("H1254")
+    assert bibel.grundtext("MAL", 3, 19, "menge")["woerter"][1]["strong"] == bibel.grundtext("MAL", 4, 1)["woerter"][1]["strong"]
+    lx = bibel.lexikon("G0025", "walter", 5)
+    assert lx["grundform"] == "ἀγαπάω" and lx["anzahl"] > 100 and len(lx["stellen"]) == 5 and lx["stellen"][0]["text"]
+    assert bibel.grammatik("HVqp3ms") == "Verb Qal Perfekt 3. Person maskulin Singular"

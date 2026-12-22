@@ -8,6 +8,10 @@
    Treasury of Scripture Knowledge). Format je Zeile: „VON<TAB>ZIEL<TAB>Stimmen“, Stellen in Luther-Zählung,
    ZIEL auch als Bereich „PRO 8:22-8:30“. Nur Verweise mit Stimmen >= 0.
 
+3. grundtext.txt.gz + lexikon.json.gz – STEPBible-Data (Tyndale House Cambridge, CC BY 4.0): hebräisches AT (TAHOT)
+   und griechisches NT (TAGNT) Wort für Wort mit Umschrift, englischer Kurzbedeutung, Strong-Nummer und Grammatik;
+   Kurz-Lexika TBESH/TBESG. NT nach dem Textus Receptus (wie Luther 1912), wo vorhanden, sonst Nestle-Aland.
+
 Aufruf: python tools/bibel_daten.py zuordnung
         python tools/bibel_daten.py querverweise <Pfad zu cross_references.txt>
 """
@@ -126,8 +130,100 @@ def querverweise(quelle):
     print(len(zeilen), "Querverweise,", fehler, "nicht lesbar")
 
 
+# ---- Stufe 2: Grundtext (STEPBible-Data, Tyndale House Cambridge, CC BY 4.0) ----
+STEP = {"Gen": "GEN", "Exo": "EXO", "Lev": "LEV", "Num": "NUM", "Deu": "DEU", "Jos": "JOS", "Jdg": "JDG", "Rut": "RUT",
+        "1Sa": "1SA", "2Sa": "2SA", "1Ki": "1KI", "2Ki": "2KI", "1Ch": "1CH", "2Ch": "2CH", "Ezr": "EZR", "Neh": "NEH",
+        "Est": "EST", "Job": "JOB", "Psa": "PSA", "Pro": "PRO", "Ecc": "ECC", "Sng": "SOL", "Isa": "ISA", "Jer": "JER",
+        "Lam": "LAM", "Ezk": "EZE", "Dan": "DAN", "Hos": "HOS", "Jol": "JOE", "Amo": "AMO", "Oba": "OBA", "Jon": "JON",
+        "Mic": "MIC", "Nam": "NAH", "Hab": "HAB", "Zep": "ZEP", "Hag": "HAG", "Zec": "ZEC", "Mal": "MAL", "Mat": "MAT",
+        "Mrk": "MAR", "Luk": "LUK", "Jhn": "JOH", "Act": "ACT", "Rom": "ROM", "1Co": "1CO", "2Co": "2CO", "Gal": "GAL",
+        "Eph": "EPH", "Php": "PHI", "Col": "COL", "1Th": "1TH", "2Th": "2TH", "1Ti": "1TI", "2Ti": "2TI", "Tit": "TIT",
+        "Phm": "PHM", "Heb": "HEB", "Jas": "JAM", "1Pe": "1PE", "2Pe": "2PE", "1Jn": "1JO", "2Jn": "2JO", "3Jn": "3JO",
+        "Jud": "JUD", "Rev": "REV"}
+REF = re.compile(r"^([1-3][A-Z][a-z]|[A-Z][a-z]{2})\.(\d+)\.(\d+)(?:\((\d+)\.(\d+)\)|\[(\d+)\.(\d+)\])?#(\d+)=(\S+)")
+
+
+def _ref(m, nt):
+    """-> (code, kap, vers) in englischer Zählung (= Luther 1912). AT: erste Angabe; NT: Angabe in [..] falls da."""
+    code = STEP[m.group(1)]
+    if nt and m.group(6):
+        return code, int(m.group(6)), int(m.group(7))
+    return code, int(m.group(2)), int(m.group(3))
+
+
+def grundtext(ordner):
+    ordner = Path(ordner)
+    verse = {}
+    gruppen = {}                       # NT: je Vers Wörter nach Text-Art getrennt (TR = K/k bevorzugt, sonst NA = N)
+    for datei in sorted(ordner.glob("TAHOT_*.txt")) + sorted(ordner.glob("TAGNT_*.txt")):
+        nt = datei.name.startswith("TAGNT")
+        for z in datei.read_text(encoding="utf-8").splitlines():
+            m = REF.match(z)
+            if not m:
+                continue
+            t = z.split("\t")
+            art = m.group(9)
+            stelle = _ref(m, nt)
+            if nt:
+                gr, _, tr = t[1].partition(" (")
+                strong, _, morph = t[3].partition("=")
+                lemma_gl = t[4].split("=", 1)
+                wort = [gr.strip(), tr.rstrip(")").strip(), t[2].strip(), strong.strip(), morph.strip()]
+                g = gruppen.setdefault(stelle, {"tr": [], "na": []})
+                if "K" in art or "k" in art:
+                    g["tr"].append(wort)
+                elif "N" in art:
+                    g["na"].append(wort)
+            else:
+                if art[0] not in "LQ":
+                    continue
+                strongs = re.findall(r"\{?(H\d+[A-Z]?)\}?", t[4])
+                haupt = re.search(r"\{(H\d+[A-Z]?)\}", t[4])
+                haupt = haupt.group(1) if haupt else (strongs[-1] if strongs else "")
+                wort = [t[1].replace("/", "").replace("\\", ""), t[2].replace("/", "").replace("\\", ""),
+                        t[3].replace("/ ", " ").replace("/", " ").strip(), haupt, t[5].strip()]
+                verse.setdefault(stelle, []).append(wort)
+    for stelle, g in gruppen.items():
+        verse[stelle] = g["tr"] or g["na"]
+    for (c, k, v) in [s for s in verse if s[2] == 0]:     # Psalm-Überschrift (Vers 0) gehört bei Luther zu Vers 1
+        verse[(c, k, 1)] = verse.pop((c, k, 0)) + verse.get((c, k, 1), [])
+    reihen = [c for c, _ in bibel.BUECHER]
+    zeilen = []
+    for (c, k, v) in sorted(verse, key=lambda s: (reihen.index(s[0]), s[1], s[2])):
+        zeilen.append(f"{c} {k}:{v}\t" + "|".join("~".join(x.replace("|", "/").replace("~", "-") for x in w)
+                                                for w in verse[(c, k, v)]))
+    (ZIEL / "grundtext.txt.gz").write_bytes(gzip.compress(("\n".join(zeilen) + "\n").encode("utf-8")))
+    print(len(zeilen), "Verse im Grundtext,", sum(len(w) for w in verse.values()), "Wörter")
+
+
+def _html_zu_text(h):
+    h = re.sub(r"<br\s*/?>", "\n", h, flags=re.I)
+    h = re.sub(r"<[^>]+>", "", h)
+    h = h.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    return re.sub(r"\n\s*\n+", "\n", h).strip()
+
+
+def lexikon(ordner):
+    import json
+    lex = {}
+    for name in ("TBESG_-.txt", "TBESH_-.txt"):
+        for z in (Path(ordner) / name).read_text(encoding="utf-8").splitlines():
+            t = z.split("\t")
+            if len(t) < 8 or not re.match(r"^[GH]\d{4}", t[0]):
+                continue
+            d = t[1].split()[0]
+            if d in lex:
+                continue
+            lex[d] = [t[3].strip(), t[4].strip(), t[5].strip(), t[6].strip(), _html_zu_text(t[7])]
+    (ZIEL / "lexikon.json.gz").write_bytes(gzip.compress(json.dumps(lex, ensure_ascii=False).encode("utf-8")))
+    print(len(lex), "Lexikon-Einträge")
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "zuordnung":
         zuordnung()
     elif sys.argv[1] == "querverweise":
         querverweise(sys.argv[2])
+    elif sys.argv[1] == "grundtext":       # Ordner mit TAHOT_*.txt, TAGNT_*.txt, TBESG_-.txt, TBESH_-.txt
+        grundtext(sys.argv[2])
+        lexikon(sys.argv[2])

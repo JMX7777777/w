@@ -28,6 +28,7 @@ official sources. Their own licenses apply. This list was checked carefully, but
 | mcp, mcp-server-fetch, mcp-server-time | tool socket (Model Context Protocol) | MIT |
 | Tabler Icons | icons | MIT (`studio/assets/TABLER-LICENSE.txt`) |
 | Lutherbibel 1912, Menge-Bibel 1939 (`studio/bibel/`) | Bible texts | public domain (Menge source file CC0, see `studio/bibel/QUELLE.txt`) |
+| STEPBible-Data TAHOT/TAGNT/TBESH/TBESG (`studio/bibel/grundtext.txt.gz`, `lexikon.json.gz`) | Hebrew/Greek original text, Strong numbers, lexicon | **CC-BY-4.0** (credit: Tyndale House, Cambridge – www.STEPBible.org) |
 | OpenBible.info Bible Cross References (`studio/bibel/querverweise.txt.gz`) | cross references | **CC-BY** (credit: OpenBible.info; mostly Treasury of Scripture Knowledge, public domain) |
 
 ## Optional components (only if you install them yourself)

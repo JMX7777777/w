@@ -212,7 +212,7 @@ footer.hatText #gBtn{display:none}
 .bbReg .punkt.rosa{background:#ff80be}.bbReg .punkt.orange{background:#ffa046}.bbReg .punkt.lila{background:#aa8cff}
 .bbReg .rk{display:flex;gap:8px;align-items:baseline}#bbGitter .bbReg .rk b{font-size:14px;display:inline;margin:0;text-transform:none;letter-spacing:0;color:var(--text)}.bbReg .rk span{font-size:12px;color:var(--muted)}
 .bbReg .rt{font-family:Georgia,serif;font-size:14px;line-height:1.4;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#bbAktionen{display:grid;grid-template-columns:1fr 1fr;gap:6px}#bbAktionen button{padding:10px 4px;border-radius:12px;font-size:14px;font-weight:600}
+#bbAktionen{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}#bbAktionen button{padding:10px 4px;border-radius:12px;font-size:14px;font-weight:600}
 #bbAktionen button.an{background:var(--accentSoft);border-color:rgba(109,139,255,.65)}
 #bbExtra:empty{display:none}#bbExtra{max-height:42vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
 #bbExtra textarea{width:100%;min-height:110px;font-size:15px;line-height:1.45;padding:10px;border-radius:12px;resize:vertical}
@@ -226,6 +226,14 @@ footer.hatText #gBtn{display:none}
 .parZeile div{text-align:left}.parZeile small{display:block;font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 @media(min-width:700px){.parZeile{grid-template-columns:repeat(var(--n),1fr)}}
 #bbText.par{font-size:16px;line-height:1.55}
+.gtWort{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:baseline;text-align:left;padding:9px 11px;border-radius:12px;font-weight:400}
+.gtWort .ur{grid-row:span 2;font-size:24px;line-height:1.2;min-width:3.2em;text-align:center;font-family:"SBL Hebrew","Ezra SIL","Times New Roman",serif}
+.gtWort .ur.hebr{direction:rtl}.gtWort b{font-size:15px}.gtWort .kl{font-size:12px;color:var(--muted)}
+.gtKopf{display:flex;flex-direction:column;gap:4px;padding:4px 2px 8px}
+.gtKopf .ur{font-size:30px;font-family:"SBL Hebrew","Ezra SIL","Times New Roman",serif}.gtKopf .ur.hebr{direction:rtl;text-align:right}
+.gtKopf b{font-size:17px}.gtKopf .kl{font-size:12.5px;color:var(--muted)}
+.gtErkl summary{cursor:pointer;font-size:13px;color:var(--muted);padding:4px 0}
+.gtErkl div{white-space:pre-wrap;font-size:13px;line-height:1.45;color:var(--muted);max-height:30vh;overflow-y:auto}
 #bbText .weiter{display:flex;gap:10px;justify-content:center;margin-top:26px;font-family:system-ui,sans-serif}
 #menuInhalt:empty{display:none}
 #menuInhalt{display:flex;flex-direction:column;gap:10px}
@@ -426,7 +434,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
     <div id="bbModus"><button data-m="vers">Ganzer Vers</button><button data-m="wort">Nur Wörter</button></div>
     <div class="small muted" id="bbMarkTipp"></div>
     <div id="bbFarben"><button class="punkt gelb" data-f="gelb" title="Gelb"></button><button class="punkt gruen" data-f="gruen" title="Grün"></button><button class="punkt blau" data-f="blau" title="Blau"></button><button class="punkt rosa" data-f="rosa" title="Rosa"></button><button class="punkt orange" data-f="orange" title="Orange"></button><button class="punkt lila" data-f="lila" title="Lila"></button><button class="ghost weg" id="bbMarkWeg">Entfernen</button></div>
-    <div id="bbAktionen"><button data-a="qv">🔗 Querverweise</button><button data-a="notiz">✎ Notiz</button></div>
+    <div id="bbAktionen"><button data-a="qv">🔗 Querverweise</button><button data-a="notiz">✎ Notiz</button><button data-a="grund">א Ω Grundtext</button></div>
     <div id="bbExtra"></div>
   </div>
 </div>
@@ -1329,7 +1337,40 @@ function bbNotiz() {
   if (alt) $("#bbNotizWeg").onclick = () => speichern("");
   setTimeout(() => $("#bbNotizText").focus(), 50);
 }
-document.querySelectorAll("#bbAktionen button").forEach(k => k.onclick = () => k.dataset.a === "qv" ? bbQuerverweise() : bbNotiz());
+// Stufe 2: Grundtext – die hebräischen/griechischen Wörter des Verses; antippen -> Lexikon + Konkordanz
+async function bbGrundtext() {
+  const s = BB.sel; if (!s) return;
+  const x = $("#bbExtra"); x.innerHTML = '<div class="muted small">Lade …</div>';
+  document.querySelectorAll("#bbAktionen button").forEach(k => k.classList.toggle("an", k.dataset.a === "grund"));
+  const r = await hx("bibel_grundtext", {code: BB.code, kapitel: BB.kap, vers: s.vers, uebersetzung: BB.ue});
+  if (!r || r.error) { x.textContent = (r && r.error) || "Keine Verbindung zu Watson."; return; }
+  if (!r.woerter.length) { x.innerHTML = '<div class="muted small">Zu diesem Vers gibt es keinen Grundtext.</div>'; return; }
+  const hebr = r.sprache === "hebr";
+  x.innerHTML = `<div class="small muted">${hebr ? "Hebräisch – von rechts nach links gelesen, hier Wort für Wort untereinander" : "Griechisch (Textus Receptus, wie Luther 1912)"}. Tippe ein Wort an für Bedeutung und alle Stellen. <span style="opacity:.7">Quelle: STEPBible.org (Tyndale House), CC BY.</span></div>` +
+    r.woerter.map((w, i) => `<button class="gtWort" data-g="${i}"><span class="ur ${hebr ? "hebr" : ""}">${esc(w.wort)}</span><b>${esc(w.bedeutung || w.englisch)}</b>
+      <span class="kl">${esc(w.umschrift)}${w.strong ? " · " + esc(w.strong) : ""}${w.grammatik ? " · " + esc(w.grammatik) : ""}</span></button>`).join("");
+  x.querySelectorAll("[data-g]").forEach(k => k.onclick = () => { const w = r.woerter[+k.dataset.g]; if (w.strong) bbLexikon(w, hebr); });
+}
+async function bbLexikon(w, hebr) {
+  const x = $("#bbExtra"); x.innerHTML = '<div class="muted small">Lade …</div>';
+  const r = await hx("bibel_lexikon", {strong: w.strong, uebersetzung: BB.ue, anzahl: 80});
+  if (!r || r.error) { x.textContent = (r && r.error) || "Keine Verbindung zu Watson."; return; }
+  const s = BB.sel;
+  x.innerHTML = `<button class="ghost small" id="gtZurueck" style="align-self:flex-start">‹ alle Wörter des Verses</button>
+    <div class="gtKopf"><span class="ur ${hebr ? "hebr" : ""}">${esc(r.grundform || w.wort)}</span><b>${esc(r.bedeutung || r.englisch)}</b>
+    <span class="kl">${esc(r.umschrift)} · ${esc(r.strong)}${r.wortart ? " · " + esc(r.wortart) : ""}${r.bedeutung && r.englisch ? " · engl.: " + esc(r.englisch) : ""}</span>
+    <span class="kl">In dieser Form im Vers: ${esc(w.wort)} (${esc(w.umschrift)}) – ${esc(w.grammatik)}</span></div>
+    ${r.erklaerung ? `<details class="gtErkl"><summary>Ausführliche Erklärung (englisch)</summary><div>${esc(r.erklaerung)}</div></details>` : ""}
+    <div class="small muted">Kommt ${r.anzahl}-mal in der Bibel vor${r.anzahl > r.stellen.length ? `, die ersten ${r.stellen.length}` : ""}. Tippe eine Stelle an, um hinzuspringen.</div>` +
+    r.stellen.map((q, i) => `<button class="bbQv" data-q="${i}"><b>${esc(q.stelle)}</b><span>${esc(q.text)}</span></button>`).join("");
+  $("#gtZurueck").onclick = bbGrundtext;
+  x.querySelectorAll("[data-q]").forEach(k => k.onclick = () => {
+    const q = r.stellen[+k.dataset.q], b = bbBuch(BB.code);
+    BB.zurueck = {code: BB.code, kap: BB.kap, vers: s.vers, name: `${b.name} ${BB.kap},${s.vers}`};
+    bbLese(q.code, q.kap, q.vers);
+  });
+}
+document.querySelectorAll("#bbAktionen button").forEach(k => k.onclick = () => k.dataset.a === "qv" ? bbQuerverweise() : k.dataset.a === "grund" ? bbGrundtext() : bbNotiz());
 async function bbMarkSetzen(farbe) {
   const s = BB.sel; if (!s) return;
   const r = await hx("bibel_markieren", {code: BB.code, kapitel: BB.kap, vers: s.vers, farbe, w: s.modus === "wort" ? s.w : null, uebersetzung: BB.ue});

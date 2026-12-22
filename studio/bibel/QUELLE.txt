@@ -14,3 +14,9 @@ Verszählung Menge -> Luther (menge_zuordnung.txt.gz) – selbst berechnet (tool
 Verse beider gemeinfreien Bibeln.
 
 Omega-Bibel – eigene Übertragung der Lutherbibel 1912 in heutiges Deutsch (bibel_modern.py), liegt in den Daten.
+
+Grundtext (grundtext.txt.gz) und Lexikon (lexikon.json.gz) – STEPBible-Data von Tyndale House, Cambridge
+(www.STEPBible.org), Creative Commons Attribution 4.0 (CC BY 4.0), github.com/STEPBible/STEPBible-Data (Stand 22.12.2026):
+TAHOT (hebräisches AT, Leningrad-Kodex) und TAGNT (griechisches NT; hier nach dem Textus Receptus wie Luther 1912,
+wo vorhanden, sonst Nestle-Aland), Kurz-Lexika TBESH/TBESG. Umgewandelt mit tools/bibel_daten.py (Psalm-Überschriften
+in Vers 1 wie bei Luther). Deutsche Kurzbedeutungen (lexikon_de.json.gz) von Walter übersetzt (tools/lexikon_deutsch.py).
