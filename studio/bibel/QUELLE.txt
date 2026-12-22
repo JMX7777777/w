@@ -35,3 +35,4 @@ Umgewandelt mit tools/bibel_daten.py bibliothek. Änderungen an CC-BY-SA-Daten (
 
 Karte (karte.json.gz): Natural Earth 1:10m Land, Seen, Flüsse – gemeinfrei (naturalearthdata.com), zugeschnitten mit tools/bibel_daten.py karte.
 Zeitleiste: Ereignisse aus Theographic Bible Metadata (CC BY-SA 4.0), Jahreszahlen nach überlieferter Zeitrechnung (Ussher).
+- eBible.org eng-kjv2006 (King James Version, Public Domain): Kennzeichnung der Worte Jesu (\wj) -> jesus_kjv.json.gz; Übertragung auf Menge/Luther/Omega durch Walter.

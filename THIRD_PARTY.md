@@ -44,3 +44,5 @@ official sources. Their own licenses apply. This list was checked carefully, but
 | **FFmpeg** (Video Studio) | downloaded only when you choose it, from the official BtbN builds (GitHub), checked with SHA-256; GPL-3.0 build. You can also point Watson to your own FFmpeg. |
 | **Tailscale** (phone access) | proprietary client, free for personal use |
 | **OpenRouter** | online AI service – its terms of service apply; questions you ask Watson are sent there |
+
+- **Worte Jesu (Red-Letter)** – Vorlage: King James Version (eng-kjv2006) von eBible.org, gemeinfrei (Public Domain). Daraus nur die Kennzeichnung, welche Worte Jesus spricht (`studio/bibel/jesus_kjv.json.gz`).
