@@ -542,7 +542,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._antwort(404, {"error": "Nicht gefunden"})
 
     # Was das Handy darf (bewusst begrenzt: keine Schlüssel, kein Tresor, keine Vertrauensstufe)
-    HANDY_EINSTELLUNGEN = ("model", "piper_voice", "tts_engine", "voice")
+    HANDY_EINSTELLUNGEN = ("model", "piper_voice", "tts_engine", "voice", "rangliste")
 
     def _handy_aktion(self, aktion, d):
         api = H["api"]
@@ -553,6 +553,10 @@ class Handler(BaseHTTPRequestHandler):
             teil = {k: d[k] for k in self.HANDY_EINSTELLUNGEN if k in d}
             if "voice" in teil:
                 teil["voice"] = bool(teil["voice"])
+            if "rangliste" in teil:                     # Ersatz-Rangliste vom Handy (Wunsch Jim, 22.12.2026)
+                rl = teil["rangliste"] if isinstance(teil["rangliste"], list) else []
+                teil["rangliste"] = [{"rang": i + 1, "model": str(r.get("model") or "")[:120]}
+                                     for i, r in enumerate(rl[:20]) if isinstance(r, dict) and r.get("model")]
             api.save_config(teil)
             return {"ok": True}
         if aktion == "lokal_status":                    # eigenes Gehirn: wie gut gemessen, geladen, zuerst an/aus

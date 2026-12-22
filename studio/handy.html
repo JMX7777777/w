@@ -1775,7 +1775,12 @@ async function menuZeige(t) {
       m.innerHTML = `<b>Darstellung</b><div class="bar" id="mDesign">${[["handy", "Wie Handy"], ["hell", "Hell"], ["dunkel", "Dunkel"]].map(([v, n]) => `<button data-d="${v}" class="${design === v ? "an" : ""}">${n}</button>`).join("")}</div>
         <b>Stimme</b><select id="mStimme">${STIMMEN.map(([v, n]) => `<option value="${v}" ${c.piper_voice === v ? "selected" : ""}>${n}</option>`).join("")}</select>
         <label class="zeile"><input type="checkbox" id="mVorlesen" style="width:auto" ${c.voice ? "checked" : ""}> Antworten am Laptop laut vorlesen</label>
-        <b>Gehirn</b><select id="mGehirn"><option>${esc(c.model || "")}</option></select><div class="small muted" id="mInfo" style="margin-top:8px"></div>
+        <b>Gehirn</b><select id="mGehirn"><option>${esc(c.model || "")}</option></select><div class="small muted" id="mGehirnZahl" style="margin-top:6px">Lade die Gehirn-Liste …</div>
+        <b>Rangliste</b><div class="small muted">Diese Gehirne fragt Walter der Reihe nach, wenn „Rangliste“ gewählt ist oder ein Gehirn ausfällt. Oben = zuerst.</div>
+        <div id="mRang" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
+        <div style="display:flex;gap:6px;margin-top:6px"><input id="mRangSuch" placeholder="+ Gehirn hinzufügen: Name eintippen, z. B. claude, gemma" style="flex:1"></div>
+        <div id="mRangTreffer" style="display:flex;flex-direction:column;gap:4px"></div>
+        <div class="small muted" id="mInfo" style="margin-top:8px"></div>
         <b>Eigenes Gehirn (auf dem Laptop, ohne Internet)</b><div class="small muted" id="mLokal">Lade …</div>
         <label class="zeile"><input type="checkbox" id="lokal_zuerst" style="width:auto"> Einfache Fragen zuerst selbst beantworten</label>
         <button class="small" id="mLokalMessen">Jetzt neu messen</button>`;
@@ -1798,13 +1803,39 @@ async function menuZeige(t) {
       $("#mLokalMessen").onclick = async () => { const r = await hx("lokal_messen"); $("#mInfo").textContent = r.error || r.hinweis || "✓"; setTimeout(lokalZeigen, 1500); };
       $("#mStimme").onchange = async e => { await hx("einstellungen_setzen", {piper_voice: e.target.value, tts_engine: "piper"}); $("#mInfo").textContent = "✓ Stimme gespeichert"; };
       $("#mVorlesen").onchange = async e => { await hx("einstellungen_setzen", {voice: e.target.checked}); $("#mInfo").textContent = "✓ gespeichert"; };
+      let rang = (c.rangliste || []).slice().sort((a, b) => a.rang - b.rang).map(r => r.model), namen = {};
+      const rangZeigen = () => {
+        $("#mRang").innerHTML = rang.length ? rang.map((m, i) => `<div style="display:grid;grid-template-columns:26px 1fr auto auto auto;gap:6px;align-items:center;border:1px solid var(--line2);border-radius:10px;padding:6px 8px">
+          <b style="color:var(--muted)">${i + 1}.</b><span style="font-size:14px;overflow:hidden;text-overflow:ellipsis">${esc(namen[m] || m)}</span>
+          <button class="ghost small" data-hoch="${i}" ${i ? "" : "disabled"}>↑</button><button class="ghost small" data-runter="${i}" ${i < rang.length - 1 ? "" : "disabled"}>↓</button><button class="ghost small" data-weg="${i}">✕</button></div>`).join("")
+          : '<div class="muted small">Noch leer – füge unten ein Gehirn hinzu.</div>';
+        const speichern = async () => { await hx("einstellungen_setzen", {rangliste: rang.map((m, i) => ({rang: i + 1, model: m}))}); $("#mInfo").textContent = "✓ Rangliste gespeichert"; rangZeigen(); };
+        $("#mRang").querySelectorAll("[data-hoch]").forEach(b => b.onclick = () => { const i = +b.dataset.hoch; [rang[i - 1], rang[i]] = [rang[i], rang[i - 1]]; speichern(); });
+        $("#mRang").querySelectorAll("[data-runter]").forEach(b => b.onclick = () => { const i = +b.dataset.runter; [rang[i + 1], rang[i]] = [rang[i], rang[i + 1]]; speichern(); });
+        $("#mRang").querySelectorAll("[data-weg]").forEach(b => b.onclick = () => { rang.splice(+b.dataset.weg, 1); speichern(); });
+        rangZeigen.speichern = speichern;
+      };
+      rangZeigen();
       hx("gehirne").then(g => {
-        if (g.error) { $("#mInfo").textContent = g.error; return; }
-        const eigene = [["watson/dirigent", "Dirigent (wählt selbst das passende Gehirn)"]];
-        const alle = eigene.concat((g.gehirne || []).map(x => [x.id, (x.name || x.id) + (x.free ? " — gratis" : "")]));
-        if (!alle.some(([v]) => v === c.model)) alle.unshift([c.model, c.model]);
-        $("#mGehirn").innerHTML = alle.map(([v, n]) => `<option value="${esc(v)}" ${v === c.model ? "selected" : ""}>${esc(n)}</option>`).join("");
-        $("#mGehirn").onchange = async e => { await hx("einstellungen_setzen", {model: e.target.value}); $("#mInfo").textContent = "✓ Gehirn gespeichert"; };
+        if (g.error) { $("#mGehirnZahl").textContent = g.error; return; }
+        const liste = g.gehirne || [];
+        liste.forEach(x => namen[x.id] = (x.name || x.id) + (x.free ? " — gratis" : ""));
+        const opt = (v, n) => `<option value="${esc(v)}" ${v === c.model ? "selected" : ""}>${esc(n)}</option>`;
+        const gratis = liste.filter(x => x.free), bezahlt = liste.filter(x => !x.free);
+        let html = opt("watson/dirigent", "🎼 Dirigent (wählt selbst das passende Gehirn)") + opt("watson/rangliste", "🏆 Rangliste (der Reihe nach, siehe unten)");
+        if (c.model && c.model !== "watson/dirigent" && c.model !== "watson/rangliste" && !namen[c.model]) html += opt(c.model, c.model);
+        html += `<optgroup label="Gratis (${gratis.length})">${gratis.map(x => opt(x.id, x.name || x.id)).join("")}</optgroup>`;
+        html += `<optgroup label="Kostet Guthaben (${bezahlt.length})">${bezahlt.map(x => opt(x.id, x.name || x.id)).join("")}</optgroup>`;
+        $("#mGehirn").innerHTML = html;
+        $("#mGehirnZahl").textContent = `${liste.length} Gehirne zur Auswahl (${gratis.length} gratis) – tippe auf das Feld oben.`;
+        $("#mGehirn").onchange = async e => { c.model = e.target.value; await hx("einstellungen_setzen", {model: e.target.value}); $("#mInfo").textContent = "✓ Gehirn gespeichert"; };
+        rangZeigen();
+        $("#mRangSuch").oninput = () => {
+          const q = $("#mRangSuch").value.trim().toLowerCase();
+          const t = q.length < 2 ? [] : liste.filter(x => !rang.includes(x.id) && ((x.name || "").toLowerCase().includes(q) || x.id.toLowerCase().includes(q))).slice(0, 12);
+          $("#mRangTreffer").innerHTML = t.map(x => `<button class="ghost small" style="text-align:left" data-neu="${esc(x.id)}">+ ${esc(namen[x.id])}</button>`).join("");
+          $("#mRangTreffer").querySelectorAll("[data-neu]").forEach(b => b.onclick = () => { rang.push(b.dataset.neu); $("#mRangSuch").value = ""; $("#mRangTreffer").innerHTML = ""; rangZeigen.speichern(); });
+        };
       });
     } else if (t === "skills") {
       m.innerHTML = `<b>Watsons Wünsche</b><div class="small muted">Werkzeuge, die er sich selbst ausgesucht hat – du sagst Ja oder Nein.</div><div class="liste" id="wzListe"><div class="muted small">Lade …</div></div>
