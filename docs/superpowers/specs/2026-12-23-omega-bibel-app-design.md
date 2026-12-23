@@ -1,6 +1,6 @@
 # Omega-Bibel – eigenständige Bibel-App (Entwurf)
 
-Stand: 23.12.2026 · Wunsch von Jim · Status: Entwurf, wartet auf Jims Freigabe
+Stand: 23.12.2026 · Wunsch von Jim · Status: von Jim freigegeben (23.12.2026)
 
 ## Wozu
 
@@ -78,6 +78,8 @@ Jim hat **B** gewählt (23.12.2026): eine einfache, unabhängige Kopie, die man 
 - Copy-Paste für beliebige KI, in der App und in Walter (in Walter am 23.12. schon eingebaut, Commit 701b5cd).
 - KingComments und Strong-Lexikon nur als Selbst-Download durch den Nutzer.
 - Alles im Projekt muss frei verwendbar sein.
+- Beim ersten Start übernimmt die App **einmal alles** aus Walter: Markierungen, Notizen, Register, Lektionen,
+  Lesepläne, eingefügte/übersetzte Texte (Jim, 23.12.2026). Danach getrennte Daten.
 
 ## Dem Bauenden überlassen (Vorschläge von James)
 
