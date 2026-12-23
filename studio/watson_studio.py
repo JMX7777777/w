@@ -2347,6 +2347,13 @@ class Api:
     def selbst_ablehnen(self, nr):
         return selbstverbesserung.ablehnen(nr)
 
+    def bibel_fenster(self):
+        """Bibel am Laptop (23.12.2026, Wunsch Jim): dieselbe Bibel wie am Handy, in einem eigenen Fenster."""
+        if not handy._server and not handy_starten():
+            return {"error": "Die Bibel konnte nicht gestartet werden (Port belegt?)."}
+        webview.create_window("W – Bibel", handy.laptop_eintritt(), width=900, height=950)
+        return {"ok": True}
+
     # ---------- Watson auf dem Handy ----------
     def handy_status(self):
         return {"pin_gesetzt": handy.pin_gesetzt(), "server": bool(handy._server), "port": handy.PORT,

@@ -593,6 +593,7 @@ function meldungenStarten() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) holen(); });
 }
 let status0 = {};
+const LAPTOP_BIBEL = new URLSearchParams(location.search).has("bibel");   // Bibel-Fenster am Laptop (23.12.2026)
 async function start() {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   let s;
@@ -611,6 +612,7 @@ async function start() {
   name = s.name || "Watson"; if (window.watsonName) window.watsonName(name); $("#loginName").textContent = name; $("#kopfName").textContent = name; document.title = name;
   $("#fingerBtn").style.display = s.fingerabdruck_eingerichtet && window.PublicKeyCredential ? "" : "none";
   $("#anmeldenTeil").style.display = "contents"; $("#erstPinTeil").style.display = "none";
+  if (s.angemeldet && LAPTOP_BIBEL) { zeigeApp(); $("#bibelZu").style.display = "none"; document.title = name + " – Bibel"; bibelOeffnen(); return; }
   if (!s.pin_gesetzt && s.erst_pin_moeglich) { zeigeLogin(); $("#anmeldenTeil").style.display = "none"; $("#erstPinTeil").style.display = "flex"; setTimeout(() => $("#pinNeu").focus(), 100); return; }
   if (!s.pin_gesetzt) { zeigeLogin(); $("#pinMsg").textContent = "Es ist noch kein Passwort festgelegt – bitte in Watson unter Einstellungen → Watson auf dem Handy."; return; }
   if (s.angemeldet) { zeigeApp(); begruessen(); fingerAnbieten(); } else zeigeLogin();

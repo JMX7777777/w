@@ -45,6 +45,8 @@ self.addEventListener("fetch", e => {
 });
 """
 SITZUNGEN = {}                    # sha256(token) -> ablauf (nur Hashes werden gespeichert)
+LAPTOP_SITZUNGEN = set()          # Sitzungen des Bibel-Fensters am Laptop (zählen nicht als Handy-Nutzung)
+EINTRITTE = {}                    # sha256(einmal-schlüssel) -> ablauf, für das Bibel-Fenster am Laptop (23.12.2026)
 SITZUNGS_DATEI = pfade.DATEN / "handy_sitzungen.json"
 
 
@@ -351,7 +353,7 @@ class Handler(BaseHTTPRequestHandler):
         for teil in (self.headers.get("Cookie") or "").split(";"):
             k, _, v = teil.strip().partition("=")
             if k == "watson_sitzung" and v and SITZUNGEN.get(_h(v), 0) > time.time():
-                if self.command == "POST":           # echte Handlung am Handy -> Laptop still
+                if self.command == "POST" and _h(v) not in LAPTOP_SITZUNGEN:   # echte Handlung am Handy -> Laptop still
                     _benutzt()                       # (Nachfragen einer offenen Seite im Hintergrund zählen nicht)
                 return True
         return False
@@ -370,6 +372,23 @@ class Handler(BaseHTTPRequestHandler):
             return None, None
         origin = f"http://{host}" if rp == "localhost" else f"https://{rp}"
         return rp, origin
+
+    def _laptop_eintritt(self):
+        """Nur direkt auf diesem Computer (nicht über den Tunnel), Schlüssel gilt einmal und 60 Sekunden."""
+        from urllib.parse import parse_qs, urlparse
+        t = (parse_qs(urlparse(self.path).query).get("t") or [""])[0]
+        host = self.headers.get("Host") or ""
+        direkt = not self.headers.get("X-Forwarded-Host") and not self.headers.get("X-Forwarded-For") \
+            and host.split(":")[0] in ("127.0.0.1", "localhost")
+        with DATEN_SPERRE:
+            ablauf = EINTRITTE.pop(_h(t), 0) if t else 0
+        if not direkt or ablauf < time.time():
+            return self._antwort(403, {"error": "Dieser Link gilt nur einmal, direkt am Laptop."})
+        token = secrets.token_urlsafe(32)
+        SITZUNGEN[_h(token)] = time.time() + 12 * 3600
+        LAPTOP_SITZUNGEN.add(_h(token))
+        return self._antwort(302, b"", "text/plain", {"Location": "/?bibel=1",
+            "Set-Cookie": f"watson_sitzung={token}; Path=/; Max-Age={12 * 3600}; HttpOnly; Secure; SameSite=Strict"})
 
     def _neue_sitzung(self):
         token = secrets.token_urlsafe(32)
@@ -510,6 +529,8 @@ class Handler(BaseHTTPRequestHandler):
         if pfad == "/logo.png":
             return self._antwort(200, (HIER / "assets" / "watson-logo.png").read_bytes(), "image/png",
                                  {"Cache-Control": "max-age=86400"})
+        if pfad == "/laptop":                       # Bibel-Fenster am Laptop: einmaliger Schlüssel statt PIN
+            return self._laptop_eintritt()
         if pfad == "/api/status":
             rp, _ = self._rp_origin()
             return self._antwort(200, {"angemeldet": self._angemeldet(), "pin_gesetzt": pin_gesetzt(), "passwort": ist_passwort(),
@@ -1366,6 +1387,16 @@ def _benutzt():
     LETZTE_NUTZUNG[0] = time.time()
     if LETZTE_NUTZUNG[0] - alt > 60:      # höchstens einmal pro Minute auf die Platte schreiben
         _zuletzt_merken()
+
+
+def laptop_eintritt():
+    """Einmal-Adresse für das Bibel-Fenster am Laptop (gilt 60 Sekunden, nur von diesem Computer aus)."""
+    t = secrets.token_urlsafe(32)
+    with DATEN_SPERRE:
+        for k in [k for k, v in list(EINTRITTE.items()) if v < time.time()]:
+            EINTRITTE.pop(k, None)
+        EINTRITTE[_h(t)] = time.time() + 60
+    return f"http://127.0.0.1:{PORT}/laptop?t={t}"
 
 
 def laptop_benutzt():
