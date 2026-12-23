@@ -1493,6 +1493,35 @@ function kmUebersetzen(schluessel, knopf, ziel) {
     }, 4000);
   });
 }
+// Eigene KI (23.12.2026, Wunsch Jim): Text + Anweisung kopieren, Übersetzung wieder einfügen und für immer speichern
+async function kiKopieren(schluessel, knopf) {
+  const r = await hx("bibel_kopiervorlage", {schluessel});
+  if (!r || r.error) { knopf.textContent = (r && r.error) || "Fehler"; return; }
+  let ok = false;
+  try { await navigator.clipboard.writeText(r.text); ok = true; } catch (e) {
+    const t = document.createElement("textarea"); t.value = r.text; t.style.position = "fixed"; t.style.opacity = "0";
+    document.body.appendChild(t); t.select(); try { ok = document.execCommand("copy"); } catch (e2) {} t.remove();
+  }
+  const alt = knopf.textContent;
+  knopf.textContent = ok ? "✓ Kopiert – jetzt in deine KI einfügen" : "Kopieren ging nicht";
+  setTimeout(() => { knopf.textContent = alt; }, 3500);
+}
+function kiEinfuegen(schluessel, box, nachher) {
+  if (box.querySelector(".kiFeld")) return;
+  const f = document.createElement("div"); f.className = "kiFeld";
+  f.innerHTML = `<textarea placeholder="Hier die deutsche Übersetzung aus deiner KI einfügen" style="width:100%;min-height:120px"></textarea>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="ghost small" data-k="weg">Abbrechen</button><button class="primary small" data-k="ok">Speichern</button></div><div class="small muted" data-k="msg"></div>`;
+  box.appendChild(f);
+  f.querySelector("textarea").focus();
+  f.querySelector('[data-k="weg"]').onclick = () => f.remove();
+  f.querySelector('[data-k="ok"]').onclick = async () => {
+    const r = await hx("bibel_eigene_uebersetzung", {schluessel, text: f.querySelector("textarea").value});
+    if (!r || r.error) { f.querySelector('[data-k="msg"]').textContent = (r && r.error) || "Fehler"; return; }
+    nachher();
+  };
+}
+const kiKnoepfe = i => `<button class="small ghost" data-kk="${i}" title="Text mit Anweisung kopieren – in ChatGPT, Gemini, Claude … einfügen">📋 Für eigene KI kopieren</button><button class="small ghost" data-ke="${i}" title="Antwort deiner KI hier einfügen und speichern">📥 Übersetzung einfügen</button>`;
+const herkunftText = k => k.sprache === "de" ? "deutsch" : k.selbst ? "selbst übersetzt" : k.deutsch ? "von Walter übersetzt" : "englisch";
 async function bbKommentar() {
   const s = BB.sel; if (!s) return;
   const x = $("#bbExtra"); x.innerHTML = '<div class="muted small">Lade …</div>';
@@ -1503,11 +1532,13 @@ async function bbKommentar() {
   let html = "";
   if (r.im_vers.length) html += `<div class="small muted">In diesem Vers:</div><div class="kmChips">${r.im_vers.map((p, i) => `<button class="ghost" data-p="${i}">${p.art === "p" ? "👤" : "📍"} ${esc(p.name)}</button>`).join("")}</div>`;
   if (!r.kommentare.length) html += '<div class="muted small">Zu diesem Vers gibt es keinen Kommentar.</div>';
-  html += r.kommentare.map((k, i) => `<details class="kmBox" ${i === 0 ? "open" : ""}><summary>${esc(k.name)} <small>${k.ab > 1 ? "ab Vers " + k.ab + " · " : ""}${k.sprache === "de" ? "deutsch" : k.deutsch ? "von Walter übersetzt" : "englisch"}</small></summary>
+  html += r.kommentare.map((k, i) => `<details class="kmBox" ${i === 0 ? "open" : ""}><summary>${esc(k.name)} <small>${k.ab > 1 ? "ab Vers " + k.ab + " · " : ""}${herkunftText(k)}</small></summary>
     <div class="kmText" data-t="${i}">${esc(k.text)}</div>
-    <div class="kmFuss">${k.deutsch ? "" : `<button class="small" data-u="${i}">${k.laeuft ? "Walter übersetzt … (ca. 1 Minute)" : "Auf Deutsch übersetzen"}</button>`}<span>${esc(k.lizenz)}</span></div></details>`).join("");
+    <div class="kmFuss">${k.deutsch ? "" : kiKnoepfe(i) + `<button class="small" data-u="${i}">${k.laeuft ? "Walter übersetzt … (ca. 1 Minute)" : "Walter übersetzt"}</button>`}<span>${esc(k.lizenz)}</span></div></details>`).join("");
   x.innerHTML = html + '<div class="small muted" style="opacity:.7">Quellen: bible.helloao.org (Kommentare), Theographic Bible Metadata (Personen und Orte, CC BY-SA 4.0).</div>';
   x.querySelectorAll("[data-p]").forEach(k => k.onclick = () => { const p = r.im_vers[+k.dataset.p]; bbEintrag(p.art, p.id, x, bbKommentar); });
+  x.querySelectorAll("[data-kk]").forEach(k => k.onclick = () => kiKopieren(r.kommentare[+k.dataset.kk].schluessel, k));
+  x.querySelectorAll("[data-ke]").forEach(k => k.onclick = () => kiEinfuegen(r.kommentare[+k.dataset.ke].schluessel, k.closest(".kmBox"), bbKommentar));
   x.querySelectorAll("[data-u]").forEach(k => { const i = +k.dataset.u; const ziel = x.querySelector(`[data-t="${i}"]`);
     if (r.kommentare[i].laeuft) kmUebersetzen(r.kommentare[i].schluessel, k, ziel); else k.onclick = () => kmUebersetzen(r.kommentare[i].schluessel, k, ziel); });
 }
@@ -1527,13 +1558,15 @@ async function bbEintrag(art, id, x, zurueck) {
     <div class="lxKopf"><b>${r.art === "p" ? "👤" : r.art === "o" ? "📍" : "📘"} ${esc(r.name)}</b><div class="kl">${esc(info.join(" · "))}</div></div>
     ${(r.verwandt || []).length ? `<div class="kmChips">${r.verwandt.map((v, i) => `<button class="ghost" data-v="${i}">${esc(v.rolle)}: ${esc(v.name)}</button>`).join("")}</div>` : ""}
     ${karte}
-    ${r.text ? `<details class="kmBox" open><summary>Easton-Bibellexikon <small>${r.deutsch ? "von Walter übersetzt" : "englisch"}</small></summary><div class="kmText" id="lxText">${esc(r.text)}</div>
-      <div class="kmFuss">${r.deutsch ? "" : `<button class="small" id="lxU">${r.laeuft ? "Walter übersetzt … (ca. 1 Minute)" : "Auf Deutsch übersetzen"}</button>`}<span>gemeinfrei (1897)</span></div></details>` : ""}
+    ${r.text ? `<details class="kmBox" open><summary>Easton-Bibellexikon <small>${r.selbst ? "selbst übersetzt" : r.deutsch ? "von Walter übersetzt" : "englisch"}</small></summary><div class="kmText" id="lxText">${esc(r.text)}</div>
+      <div class="kmFuss">${r.deutsch ? "" : kiKnoepfe("lx") + `<button class="small" id="lxU">${r.laeuft ? "Walter übersetzt … (ca. 1 Minute)" : "Walter übersetzt"}</button>`}<span>gemeinfrei (1897)</span></div></details>` : ""}
     ${r.stellen && r.stellen.length ? `<div class="small muted">Kommt in ${r.anzahl} Versen vor${r.anzahl > r.stellen.length ? `, die ersten ${r.stellen.length}` : ""}. Tippe eine Stelle an, um hinzuspringen.</div>` +
       r.stellen.map((q, i) => `<button class="bbQv" data-q="${i}"><b>${esc(q.stelle)}</b><span>${esc(q.text)}</span></button>`).join("") : ""}`;
   if (zurueck) $("#lxZur").onclick = () => zurueck(x);
   const kk = x.querySelector("#lxKarte"); if (kk) kk.onclick = () => bbKarte(x, id);
   x.querySelectorAll("[data-v]").forEach(k => k.onclick = () => bbEintrag("p", r.verwandt[+k.dataset.v].id, x, () => bbEintrag(art, id, x, zurueck)));
+  const kiK = x.querySelector('[data-kk="lx"]'); if (kiK) kiK.onclick = () => kiKopieren(r.schluessel, kiK);
+  const ke = x.querySelector('[data-ke="lx"]'); if (ke) ke.onclick = () => kiEinfuegen(r.schluessel, ke.closest(".kmBox"), () => bbEintrag(art, id, x, zurueck));
   const u = x.querySelector("#lxU"); if (u) { if (r.laeuft) kmUebersetzen(r.schluessel, u, x.querySelector("#lxText")); else u.onclick = () => kmUebersetzen(r.schluessel, u, x.querySelector("#lxText")); }
   x.querySelectorAll("[data-q]").forEach(k => k.onclick = () => {
     const q = r.stellen[+k.dataset.q];

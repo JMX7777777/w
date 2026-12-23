@@ -687,8 +687,12 @@ class Handler(BaseHTTPRequestHandler):
             if aktion == "bibel_lexikon":
                 return bibel.lexikon(str(d.get("strong") or ""), ue, int(d.get("anzahl") or 60))
             if aktion in ("bibel_kommentare", "bibel_uebersetzen", "bibel_uebersetzung", "bibel_eintrag", "bibel_lexsuche",
-                          "bibel_zeitleiste", "bibel_karte"):
+                          "bibel_zeitleiste", "bibel_karte", "bibel_kopiervorlage", "bibel_eigene_uebersetzung"):
                 import bibliothek
+                if aktion == "bibel_kopiervorlage":
+                    return bibliothek.kopiervorlage(str(d.get("schluessel") or ""))
+                if aktion == "bibel_eigene_uebersetzung":
+                    return bibliothek.eigene_uebersetzung(str(d.get("schluessel") or ""), str(d.get("text") or ""))
                 if aktion == "bibel_zeitleiste":
                     return {"ereignisse": bibliothek.zeitleiste(ue)}
                 if aktion == "bibel_karte":

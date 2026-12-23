@@ -18,6 +18,7 @@ import bibel
 
 KOMM_ORDNER = bibel.ORDNER / "kommentare"
 DE_DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibliothek_de.json"
+HERKUNFT_DATEI = DE_DATEI.with_name("bibliothek_de_herkunft.json")   # {schluessel: "selbst"} = mit eigener KI übersetzt
 _C = {}
 _SPERRE = threading.Lock()
 JOBS = {}          # Schlüssel -> "laeuft" | "fehler: …"
@@ -72,11 +73,58 @@ def _de_speichern(schluessel, text):
         os.replace(tmp, DE_DATEI)
 
 
+def _herkunft():
+    try:
+        return json.loads(HERKUNFT_DATEI.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+KOPIER_ANWEISUNG = """Übersetze den folgenden Abschnitt aus einem gemeinfreien christlichen Bibelkommentar bzw. Bibellexikon
+treu und vollständig vom Englischen ins Deutsche.
+- Nichts weglassen, nichts hinzufügen, keine eigene Meinung.
+- Verständliches, würdiges heutiges Deutsch; Gliederung (I., 1., (1) usw.) und Absätze beibehalten.
+- Bibelstellen in deutscher Schreibweise: „Joh 3,16“, „1Mo 12,1“, „Ps 23,1-4“.
+- Griechische und hebräische Wörter unverändert lassen.
+- Gib NUR die Übersetzung aus.
+
+Text:
+"""
+
+
+def kopiervorlage(schluessel):
+    """Text + Anweisung zum Kopieren in eine beliebige KI (23.12.2026, Wunsch Jim: Nutzer entscheidet selbst)."""
+    text = _originaltext(schluessel)
+    if not text:
+        return {"error": "Diesen Abschnitt finde ich nicht."}
+    return {"text": KOPIER_ANWEISUNG + text}
+
+
+def eigene_uebersetzung(schluessel, text):
+    """Übersetzung aus der eigenen KI einfügen -> für immer gespeichert (auch offline, auch für EN|DE)."""
+    text = (text or "").strip()
+    original = _originaltext(schluessel)
+    if not original:
+        return {"error": "Diesen Abschnitt finde ich nicht."}
+    if not text:
+        return {"error": "Bitte zuerst die Übersetzung einfügen."}
+    if len(text) > 4 * len(original) + 5000:
+        return {"error": "Der eingefügte Text ist viel länger als das Original – bitte nur die Übersetzung einfügen."}
+    _de_speichern(schluessel, text)
+    with _SPERRE:
+        h = _herkunft()
+        h[schluessel] = "selbst"
+        tmp = HERKUNFT_DATEI.with_suffix(".tmp")
+        tmp.write_text(json.dumps(h, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, HERKUNFT_DATEI)
+    return {"ok": True}
+
+
 def kommentare(code, kap, vers, ue=None):
     """Was die Kommentare zu diesem Vers sagen: je Kommentar der Abschnitt, der den Vers umfasst.
     -> [{"id", "name", "sprache", "lizenz", "ab", "schluessel", "text", "deutsch": bool, "laeuft": bool}]"""
     c, k, v = bibel.nach_luther(ue or bibel.STANDARD, code, kap, vers)
-    de = _de_laden()
+    de, herkunft = _de_laden(), _herkunft()
     out = []
     for m in verzeichnis():
         eintraege = _komm(m["id"]).get("kapitel", {}).get(f"{c} {k}", [])
@@ -90,7 +138,8 @@ def kommentare(code, kap, vers, ue=None):
         uebersetzt = de.get(schluessel)
         out.append({"id": m["id"], "name": m["name"], "sprache": m["sprache"], "lizenz": m["lizenz"], "ab": ab,
                     "schluessel": schluessel, "text": uebersetzt or text,
-                    "deutsch": m["sprache"] == "de" or bool(uebersetzt), "laeuft": JOBS.get(schluessel) == "laeuft",
+                    "deutsch": m["sprache"] == "de" or bool(uebersetzt), "selbst": herkunft.get(schluessel) == "selbst",
+                    "laeuft": JOBS.get(schluessel) == "laeuft",
                     "fehler": (JOBS.get(schluessel) or "")[7:] if (JOBS.get(schluessel) or "").startswith("fehler") else ""})
     return out
 
@@ -218,12 +267,14 @@ def eintrag(art, id_, ue=None):
         if text is None:
             return {"error": "Begriff nicht gefunden."}
         return {"art": "l", "id": id_, "name": _name("l", id_, id_), "englisch": id_, "schluessel": schluessel,
-                "text": de or text, "deutsch": bool(de), "laeuft": JOBS.get(schluessel) == "laeuft", "stellen": []}
+                "text": de or text, "deutsch": bool(de), "selbst": _herkunft().get(schluessel) == "selbst",
+                "laeuft": JOBS.get(schluessel) == "laeuft", "stellen": []}
     e = po.get("personen" if art == "p" else "orte", {}).get(id_)
     if not e:
         return {"error": "Eintrag nicht gefunden."}
     out = {"art": art, "id": id_, "name": _name(art, id_, e["name"]), "englisch": e["name"], "schluessel": schluessel,
-           "text": de or e.get("text", ""), "deutsch": bool(de), "laeuft": JOBS.get(schluessel) == "laeuft",
+           "text": de or e.get("text", ""), "deutsch": bool(de), "selbst": _herkunft().get(schluessel) == "selbst",
+           "laeuft": JOBS.get(schluessel) == "laeuft",
            "anzahl": len(e.get("verse", [])), "stellen": _stellen(e.get("verse", []), ue)}
     if art == "p":
         verwandt = []

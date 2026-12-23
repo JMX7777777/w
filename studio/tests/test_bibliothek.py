@@ -43,3 +43,26 @@ def test_uebersetzung_wird_gemerkt(tmp_path, monkeypatch):
     assert bibliothek.uebersetzung_stand(k["schluessel"])["text"].startswith("Deutsch: ")
     k2 = next(x for x in bibliothek.kommentare("JOH", 3, 16, "walter") if x["id"] == "tyndale")
     assert k2["deutsch"] and k2["text"].startswith("Deutsch: ")
+
+
+def test_kopiervorlage_fuer_eigene_ki():
+    k = next(x for x in bibliothek.kommentare("JOH", 3, 16, "walter") if x["id"] == "tyndale")
+    v = bibliothek.kopiervorlage(k["schluessel"])
+    assert "Übersetze" in v["text"] and "Joh 3,16" in v["text"]          # Anweisung dabei
+    assert k["text"][:40] in v["text"]                                  # englisches Original dabei
+    assert "error" in bibliothek.kopiervorlage("k:gibtsnicht:JHN 1:1")
+
+
+def test_eigene_uebersetzung_einfuegen(tmp_path, monkeypatch):
+    monkeypatch.setattr(bibliothek, "DE_DATEI", tmp_path / "de.json")
+    monkeypatch.setattr(bibliothek, "HERKUNFT_DATEI", tmp_path / "herkunft.json")
+    k = next(x for x in bibliothek.kommentare("JOH", 3, 16, "walter") if x["id"] == "tyndale")
+    assert "error" in bibliothek.eigene_uebersetzung(k["schluessel"], "   ")
+    assert "error" in bibliothek.eigene_uebersetzung("k:gibtsnicht:JHN 1:1", "Text")
+    assert bibliothek.eigene_uebersetzung(k["schluessel"], "  Gott hat die Welt so sehr geliebt …  ") == {"ok": True}
+    neu = next(x for x in bibliothek.kommentare("JOH", 3, 16, "walter") if x["id"] == "tyndale")
+    assert neu["deutsch"] and neu["selbst"] and neu["text"] == "Gott hat die Welt so sehr geliebt …"
+    p = bibliothek.suche("abraham")[0]
+    assert bibliothek.eigene_uebersetzung(f"p:{p['id']}", "Abraham war …") == {"ok": True}
+    e = bibliothek.eintrag("p", p["id"], "walter")
+    assert e["deutsch"] and e["selbst"] and e["text"] == "Abraham war …"
