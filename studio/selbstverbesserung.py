@@ -430,10 +430,12 @@ def aufraeumen_nach_start():
         return False
     try:
         m = json.loads(marke.read_text(encoding="utf-8"))
-        werkbank.zurueck(m["sicherung"], H["programm"], m["dateien"])
-        _setzen(m["nr"], status="zurueckgenommen", grund="Watson wurde während des Einbaus beendet – alter Stand zurück.")
-    finally:
-        marke.unlink(missing_ok=True)
+    except (OSError, ValueError):
+        marke.unlink(missing_ok=True)          # kaputte Marke: nichts zum Zurückholen
+        return False
+    werkbank.zurueck(m["sicherung"], H["programm"], m["dateien"])   # scheitert das, bleibt die Marke -> nächster Start versucht es neu
+    marke.unlink(missing_ok=True)
+    _setzen(m["nr"], status="zurueckgenommen", grund="Watson wurde während des Einbaus beendet – alter Stand zurück.")
     return True
 
 

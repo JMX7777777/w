@@ -81,6 +81,21 @@ def posten_easton():
     return out
 
 
+def omega_stapel_pruefen(st):
+    """Einen Stapel Kapitel prüfen lassen -> (vorschläge, info, als geprüft geltende Kapitel).
+    Nur eine echte Antwort (Vorschlagszeilen „k:v | … | …“ oder „KEINE“) zählt – Fehlertexte wie
+    „usage limit reached“ lassen die Kapitel offen (Fund 23.12.2026)."""
+    import omega
+    code = st[0][0]
+    prompt = f"Buch: {bibel.BUCHNAME.get(code, code)}\n\n" + "\n\n".join(t for _, _, t, _ in st)
+    text, info = bibel_modern._aufruf(prompt, "sonnet", timeout=1200, anweisung=omega.ANWEISUNG)
+    echt = bool(text) and not info.get("fehler") and (
+        re.search(r"^\s*\d+:\d+\s*\|", text, re.M) or re.fullmatch(r"\W*KEINE\W*", text.strip(), re.I))
+    if not echt:
+        return {}, info, []
+    return omega.antwort_lesen(code, text, {k: om for _, k, _, om in st}), info, [f"{c} {k}" for c, k, _, _ in st]
+
+
 def omega_lauf(protokoll=print, groesse=7000):
     """Omega-Bibel nachprüfen: Kapitel für Kapitel (NT zuerst), Vorschläge nach omega_vorschlaege.json."""
     import omega
@@ -100,16 +115,9 @@ def omega_lauf(protokoll=print, groesse=7000):
     if akt:
         stapel.append(akt)
 
-    def pruefe(st):
-        code = st[0][0]
-        prompt = f"Buch: {bibel.BUCHNAME.get(code, code)}\n\n" + "\n\n".join(t for _, _, t, _ in st)
-        text, info = bibel_modern._aufruf(prompt, "sonnet", timeout=1200, anweisung=omega.ANWEISUNG)
-        if not text:
-            return {}, info, []
-        return omega.antwort_lesen(code, text, {k: om for _, k, _, om in st}), info, [f"{c} {k}" for c, k, _, _ in st]
     for i in range(0, len(stapel), 3):
         with ThreadPoolExecutor(3) as pool:
-            ergebnisse = list(pool.map(pruefe, stapel[i:i + 3]))
+            ergebnisse = list(pool.map(omega_stapel_pruefen, stapel[i:i + 3]))
         info, fertig = {}, []
         for vorschl, inf, kap in ergebnisse:
             omega.hinzufuegen(vorschl)

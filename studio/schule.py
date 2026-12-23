@@ -516,8 +516,10 @@ def _kapitel_liste(auswahl, ue):
 
 
 def plan_tage(plan, ue=None):
-    """-> Liste von Tagen; jeder Tag = Liste von (code, kapitel). Gleichmäßig nach Versen aufgeteilt."""
-    ue = ue or _ue()
+    """-> Liste von Tagen; jeder Tag = Liste von (code, kapitel). Gleichmäßig nach Versen aufgeteilt.
+    Aufteilung immer nach der vollständigen Luther-Zählung (die Omega-Bibel folgt ihr): eine halbfertige Omega
+    würde sonst Pläne abstürzen lassen oder laufende Pläne verschieben (Fund 23.12.2026)."""
+    ue = ue or "luther"
     name, tage, auswahl = PLAENE[plan]
     if auswahl == "PS":
         return [[("PRO", d)] + [("PSA", d + 30 * j) for j in range(5) if d <= 30] for d in range(1, 32)]

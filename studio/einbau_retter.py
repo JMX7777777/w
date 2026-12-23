@@ -63,6 +63,8 @@ def retten(programm, daten):
 
 
 def retten_beim_start():
+    if os.environ.get("WATSON_PROBESTART"):   # Ladetest WÄHREND des Einbaus: die neuen Dateien sind gewollt (Fund 23.12.2026)
+        return False
     programm = Path(__file__).resolve().parent
     try:
         return retten(programm, _daten_ordner(programm))

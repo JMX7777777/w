@@ -39,7 +39,10 @@ def _tests(ordner, timeout):
         return {"bestanden": 0, "fehlgeschlagen": 1, "ausgabe": "Tests dauerten zu lange"}
     if r.returncode == 5:                                # Ordner tests/ da, aber kein einziger Test -> nicht grün
         return {"bestanden": 0, "fehlgeschlagen": 1, "ausgabe": "Keine Tests gefunden"}
-    zahl = lambda wort: sum(int(m) for m in re.findall(r"(\d+) " + wort, ausgabe.splitlines()[-1] if ausgabe.strip() else ""))
+    # Zusammenfassung von pytest suchen (letzte Zeile mit „passed/failed/error“) – nicht einfach die letzte Zeile:
+    # danach können noch Warnungen auf stderr kommen (Fund 23.12.2026)
+    zusammen = next((z for z in reversed((r.stdout or "").splitlines()) if re.search(r"\d+ (passed|failed|error)", z)), "")
+    zahl = lambda wort: sum(int(m) for m in re.findall(r"(\d+) " + wort, zusammen))
     bestanden, fehl = zahl("passed"), zahl("failed") + zahl("error")
     if r.returncode != 0 and not fehl:          # Abbruch beim Sammeln o. Ä.
         fehl = 1

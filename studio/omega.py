@@ -71,7 +71,10 @@ def entscheiden(schluessel, annehmen, text=None):
         if not v:
             return {"error": "Diesen Vorschlag gibt es nicht."}
         if annehmen:
-            neu = (text or v["neu"]).strip()
+            # eine Zeile pro Vers: Zeilenumbrüche/Mehrfach-Leerzeichen zusammenfassen, Nicht-Text umwandeln (Fund 23.12.2026)
+            neu = " ".join(str("" if text is None else text).split()) or " ".join(str(v["neu"]).split())  # leer -> Vorschlag
+            if not neu:
+                return {"error": "Der Vers wäre leer – bitte einen Text eingeben."}
             c = schluessel.split(" ")[0]
             pfad = bibel.WALTER_ORDNER / f"{c}.txt"
             zeilen = pfad.read_text(encoding="utf-8").splitlines()

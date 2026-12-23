@@ -13,7 +13,11 @@ import shutil
 import time
 from pathlib import Path
 
-ENDUNGEN = {".py", ".html", ".js", ".json", ".md", ".txt", ".css"}
+CODE = {".py", ".html", ".js", ".css"}
+# Andere Dateien der obersten Ebene nur, wenn sie zum Programm gehören – NICHT Walters Daten (mcp.json mit Schlüsseln,
+# selbstverbessert.json, Status-Dateien …), die in der Entwickler-Fassung im selben Ordner liegen (Fund 23.12.2026)
+PROGRAMM_DATEIEN = {"ANLEITUNG-HANDY.md", "i18n_en.json", "mcp-vorlage.json", "requirements.txt", "requirements-pocket.txt"}
+DATEN_ORDNER = ("bibel", "assets")     # Nur-Lese-Daten, die die Tests brauchen: werden mitkopiert, nie eingebaut
 WEG = {"__pycache__", ".pytest_cache"}
 NIE = {"installiert.txt"}             # sonst zeigen Tests in der Werkbank auf die echten Daten
 NEU_LISTE = "_neu_hinzugekommen.json"
@@ -22,7 +26,8 @@ NEU_LISTE = "_neu_hinzugekommen.json"
 def _dateien(ordner):
     """Relative Pfade (mit /) aller Programm-Dateien: oberste Ebene + tests/ (rekursiv)."""
     ordner = Path(ordner)
-    out = [p.name for p in ordner.iterdir() if p.is_file() and p.suffix.lower() in ENDUNGEN and p.name not in NIE]
+    out = [p.name for p in ordner.iterdir() if p.is_file() and p.name not in NIE
+           and (p.suffix.lower() in CODE or p.name in PROGRAMM_DATEIEN)]
     t = ordner / "tests"
     if t.is_dir():
         for p in t.rglob("*"):
@@ -41,6 +46,9 @@ def anlegen(quelle, ziel_ober):
         z = w / rel
         z.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(Path(quelle) / rel, z)
+    for d in DATEN_ORDNER:                      # sonst scheitern z. B. die Bibel-Tests in der Werkbank jede Nacht
+        if (Path(quelle) / d).is_dir():
+            shutil.copytree(Path(quelle) / d, w / d, ignore=shutil.ignore_patterns(*WEG))
     w.mkdir(parents=True, exist_ok=True)
     return w
 
@@ -57,6 +65,7 @@ def unbekannte(werkbank):
     bekannt = set(_dateien(werkbank))
     return sorted(p.relative_to(werkbank).as_posix() for p in werkbank.rglob("*")
                   if p.is_file() and not WEG.intersection(p.relative_to(werkbank).parts)
+                  and p.relative_to(werkbank).parts[0] not in DATEN_ORDNER
                   and p.suffix not in LAUFZEIT and p.relative_to(werkbank).as_posix() not in bekannt)
 
 

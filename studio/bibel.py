@@ -85,6 +85,8 @@ def _pfad(pfad=None, uebersetzung=None):
 
 
 def _rohtext(pfad):
+    if pfad == WALTER_ORDNER and not pfad.exists():      # Omega-Fassung noch nicht angelegt -> leer statt Absturz
+        return ""
     if pfad.is_dir():
         return "\n".join(f.read_text(encoding="utf-8") for f in sorted(pfad.glob("*.txt")))
     return gzip.decompress(pfad.read_bytes()).decode("utf-8")
