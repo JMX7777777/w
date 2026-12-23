@@ -16,6 +16,8 @@ def test_mit_installation_startet_ohne_claude_variablen(monkeypatch, tmp_path):
     (o / "omega.py").write_text("", encoding="utf-8")
     monkeypatch.setattr(ws, "OMEGA_ORDNER", o)
     monkeypatch.setenv("CLAUDE_CODE_TEST", "1")
+    monkeypatch.setenv("PYTHONHOME", "C:/falsch")
+    monkeypatch.setenv("VIRTUAL_ENV", "C:/falsch")
     gestartet = {}
 
     def popen(args, **kw):
@@ -25,7 +27,7 @@ def test_mit_installation_startet_ohne_claude_variablen(monkeypatch, tmp_path):
     assert api.omega_status() == {"installiert": True}
     assert api.omega_oeffnen() == {"ok": True}
     assert gestartet["args"][0].endswith("pythonw.exe") and gestartet["args"][1].endswith("omega.py")
-    assert not any(k.upper().startswith("CLAUDE") for k in gestartet["env"])
+    assert not any(k.upper().startswith(("CLAUDE", "PYTHON")) or k.upper() == "VIRTUAL_ENV" for k in gestartet["env"])
     assert gestartet["cwd"] == str(o)
 
 

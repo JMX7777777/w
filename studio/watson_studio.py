@@ -2367,7 +2367,8 @@ class Api:
         if not self.omega_status()["installiert"]:
             return {"error": "Die Omega-Bibel-App ist nicht installiert."}
         import os
-        env = {k: v for k, v in os.environ.items() if not k.upper().startswith("CLAUDE")}
+        env = {k: v for k, v in os.environ.items()       # Omega hat ein eigenes Python: Walters Python-Einstellungen nicht mitgeben
+               if not k.upper().startswith(("CLAUDE", "PYTHON")) and k.upper() != "VIRTUAL_ENV"}
         try:
             subprocess.Popen([str(OMEGA_ORDNER / ".venv" / "Scripts" / "pythonw.exe"), str(OMEGA_ORDNER / "omega.py")],
                              cwd=str(OMEGA_ORDNER), env=env, close_fds=True,
