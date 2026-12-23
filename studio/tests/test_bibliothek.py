@@ -66,3 +66,10 @@ def test_eigene_uebersetzung_einfuegen(tmp_path, monkeypatch):
     assert bibliothek.eigene_uebersetzung(f"p:{p['id']}", "Abraham war …") == {"ok": True}
     e = bibliothek.eintrag("p", p["id"], "walter")
     assert e["deutsch"] and e["selbst"] and e["text"] == "Abraham war …"
+
+
+def test_kopiervorlage_nennt_tyndale_nicht_gemeinfrei():
+    # Tyndale-Notizen sind CC BY-SA 4.0, nicht gemeinfrei (Fund 23.12.2026)
+    k = next(x for x in bibliothek.kommentare("JOH", 3, 16, "walter") if x["id"] == "tyndale")
+    v = bibliothek.kopiervorlage(k["schluessel"])
+    assert "gemeinfrei" not in v["text"]

@@ -166,3 +166,24 @@ def test_versfeld_scrollbar_und_einfuegefeld_sichtbar():
     regel = s.split("#bbMark.offen{", 1)[1].split("}", 1)[0]
     assert "overflow-y:auto" in regel and "max-height" in regel
     assert "scrollIntoView" in s.split("function kiEinfuegen", 1)[1].split("\n}", 1)[0]
+
+
+def test_bibel_wischen_laedt_seite_nicht_neu():
+    # Jim 23.12.2026: schnelles Wischen in der Bibel landete im Chat (Ziehen-zum-Aktualisieren lud die Seite neu)
+    s = (Path(__file__).resolve().parents[1] / "handy.html").read_text(encoding="utf-8")
+    regel = s.split("#bibelSeite{", 1)[1].split("}", 1)[0]
+    assert "overscroll-behavior:contain" in regel
+    assert "overscroll-behavior:contain" in s.split("#bbText{", 1)[1].split("}", 1)[0]
+    oeffnen = s.split("async function bibelOeffnen", 1)[1].split("\n}", 1)[0]
+    assert "overscrollBehaviorY" in oeffnen
+
+
+def test_bibel_bleibt_offen_nach_neuladen():
+    # Falls die Seite doch neu lädt: Bibel wieder öffnen, nicht im Chat landen; nur „✕“ schließt sie
+    s = (Path(__file__).resolve().parents[1] / "handy.html").read_text(encoding="utf-8")
+    oeffnen = s.split("async function bibelOeffnen", 1)[1].split("\n}", 1)[0]
+    assert 'sessionStorage.setItem("bibelOffen"' in oeffnen
+    zu = s.split('$("#bibelZu").onclick', 1)[1].split("\n", 1)[0]
+    assert 'sessionStorage.removeItem("bibelOffen")' in zu
+    start = s.split("async function start()", 1)[1].split("\n}", 1)[0]
+    assert 'sessionStorage.getItem("bibelOffen")' in start

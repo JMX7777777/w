@@ -23,7 +23,7 @@ _C = {}
 _SPERRE = threading.Lock()
 JOBS = {}          # Schlüssel -> "laeuft" | "fehler: …"
 
-ANWEISUNG = """Du übersetzt einen Abschnitt aus einem gemeinfreien christlichen Bibelkommentar oder Bibellexikon
+ANWEISUNG = """Du übersetzt einen Abschnitt aus einem frei verfügbaren christlichen Bibelkommentar oder Bibellexikon
 (18./19. Jahrhundert oder modern, frei lizenziert) vom Englischen ins Deutsche, für einen Bibelschullehrer.
 
 Regeln:
@@ -80,7 +80,7 @@ def _herkunft():
         return {}
 
 
-KOPIER_ANWEISUNG = """Übersetze den folgenden Abschnitt aus einem gemeinfreien christlichen Bibelkommentar bzw. Bibellexikon
+KOPIER_ANWEISUNG = """Übersetze den folgenden Abschnitt aus einem frei verfügbaren christlichen Bibelkommentar bzw. Bibellexikon
 treu und vollständig vom Englischen ins Deutsche.
 - Nichts weglassen, nichts hinzufügen, keine eigene Meinung.
 - Verständliches, würdiges heutiges Deutsch; Gliederung (I., 1., (1) usw.) und Absätze beibehalten.
