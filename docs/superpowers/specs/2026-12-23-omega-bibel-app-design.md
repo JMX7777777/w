@@ -24,6 +24,16 @@ Bibellehrern hilft. Alles darin muss **frei von Urheberrechtsproblemen** sein.
 - **Zusatz-Module selbst herunterladen:** KingComments (deutsch) und Griechisch-Deutsch-Strong-Lexikon. Die App liefert
   sie **nicht** mit; der Nutzer lädt sie mit einem Knopf selbst von CrossWire, sieht vorher die Lizenz und bestätigt
   „nur für mich persönlich“.
+- **Weitere deutsche Bibeln (Jims Wunsch 23.12.):** gemeinfreie Fassungen von CrossWire werden **mitgeliefert**:
+  Elberfelder 1871, Elberfelder 1905 (unrevidiert), Textbibel 1906, Tafelbibel 1911, Zürcher 1931, Albrecht NT und
+  Psalmen, Luther 1545 (moderne Rechtschreibung), Reinhardt Evangelien, katholisch: Allioli 1839, Grünewald 1924;
+  dazu Offene Bibel Studienfassung (CC BY-SA 4.0, noch nicht vollständig). **Nur zum Selbst-Download** (wie
+  KingComments): Schlachter 1951 (nicht-kommerziell), Neue evangelistische Übersetzung (nur CrossWire darf verteilen),
+  Leonberger Bibel NT (CC BY-NC-ND).
+  Nicht übernommen: die modernisierten Fassungen aus github.com/dfoerder/free-bible-translations (dort noch keine
+  Lizenz festgelegt; Schlachter 1951 dort „Rechtelage ungeklärt“) – später aufnehmen, falls der Autor eine freie
+  Lizenz festlegt. Dächsel-Bibelwerk und Keil & Delitzsch im deutschen Original gibt es nur als Buch-Scans in
+  Frakturschrift – eigenes späteres Projekt.
 - Walter kann die App öffnen (Menüpunkt „Bibel“ bleibt, öffnet wahlweise die eingebaute Bibel wie bisher).
 
 ## Nicht-Ziele (jetzt nicht)
@@ -82,6 +92,10 @@ Jim hat **B** gewählt (23.12.2026): eine einfache, unabhängige Kopie, die man 
   (fester Textaufbau) wieder ein.
 - **EN | DE:** ein Schalter oben im Kommentar-/Lexikonbereich, merkt sich die Wahl; ohne deutsche Fassung zeigt DE den
   englischen Text mit den Copy-Paste-Knöpfen.
+- **Weitere Bibeln:** aus den CrossWire-Paketen (zText) einmalig ins App-Format umwandeln (wie tools/bibel_daten.py bei
+  Menge), Verszählung gegen Luther 1912 abgleichen, damit Nebeneinander, Querverweise und Grundtext passen; Fassungs-
+  Auswahl im Leser mit Gruppen (heute / klassisch / katholisch / selbst geladen). Prüf-Skript kennt die erlaubten
+  Fassungen.
 - **Zusatz-Module:** Seite „Zusatz-Module“ mit Lizenztext; Download der CrossWire-Pakete (raw zip), eigener Leser für
   die SWORD-Formate zCom (KingComments) und zLD (Strong-Lexikon); KingComments erscheint als weiterer Kommentar,
   Strong-Lexikon neben dem Grundtext-Lexikon; beide mit Hinweis „nur persönlich, nicht weitergeben“; keine
