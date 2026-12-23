@@ -158,3 +158,11 @@ def test_fehlender_omega_ordner_stuerzt_nicht_ab(tmp_path, monkeypatch):
     monkeypatch.setattr(bibel, "WALTER_ORDNER", tmp_path / "gibt-es-nicht")
     bibel._CACHE.clear() if hasattr(bibel, "_CACHE") else None
     assert bibel.laden(uebersetzung="walter") == []
+
+
+def test_versfeld_scrollbar_und_einfuegefeld_sichtbar():
+    # Nutzertest 23.12.2026 (Omega-App, gleiche Oberfläche): „Speichern“ lag unerreichbar unter dem Fensterrand
+    s = (Path(__file__).resolve().parents[1] / "handy.html").read_text(encoding="utf-8")
+    regel = s.split("#bbMark.offen{", 1)[1].split("}", 1)[0]
+    assert "overflow-y:auto" in regel and "max-height" in regel
+    assert "scrollIntoView" in s.split("function kiEinfuegen", 1)[1].split("\n}", 1)[0]
