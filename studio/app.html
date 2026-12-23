@@ -342,6 +342,7 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
     <nav id="tabs">
       <button data-tab="start" class="on" title="Mit Watson reden"><i class="ti ti-message-circle"></i>Gespräch</button>
       <button data-tab="bibel" title="Bibel lesen und studieren (eigenes Fenster)"><i class="ti ti-book"></i>Bibel</button>
+      <button data-tab="omega" title="Die eigenständige Omega-Bibel-App öffnen" style="display:none"><i class="ti ti-book-2"></i>Omega-App</button>
       <button data-tab="ablaeufe" title="Automatische Abläufe"><i class="ti ti-bolt"></i>Abläufe</button>
       <button data-tab="gehirne" title="Welche KI denkt – gratis oder bezahlt"><i class="ti ti-brain"></i>Gehirne</button>
       <button data-tab="gedaechtnis" title="Was Watson über dich weiß"><i class="ti ti-notebook"></i>Gedächtnis</button>
@@ -2598,7 +2599,9 @@ async function init() {
   if (window.watsonName) window.watsonName(botName());          // „Watson“ -> gewählter Name
   try { models = await api("/api/models"); } catch (e) { status("Gehirn-Liste nicht ladbar – Internet?"); }
   document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => b.dataset.tab === "bibel"
-    ? call("bibel_fenster").catch(e => { $("#status").textContent = e.message; }) : showTab(b.dataset.tab));
+    ? call("bibel_fenster").catch(e => { $("#status").textContent = e.message; })
+    : b.dataset.tab === "omega" ? call("omega_oeffnen").catch(e => { $("#status").textContent = e.message; }) : showTab(b.dataset.tab));
+  call("omega_status").then(r => { if (r && r.installiert) document.querySelector('#tabs [data-tab="omega"]').style.display = ""; }).catch(() => {});
   document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => showTab(b.dataset.go));
   $("#newChat").onclick = newChat;
   $("#openTools").onclick = () => showTab("werkzeuge");

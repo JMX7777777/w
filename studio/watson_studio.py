@@ -1089,6 +1089,10 @@ def stapel_waechter(datei=None, ziel=None, takt=2.0, einmal=False):
         time.sleep(takt)
 
 
+# Omega-Bibel als eigene App (23.12.2026, Wunsch Jim): installiert nach %LOCALAPPDATA%\Programs\OmegaBibel
+OMEGA_ORDNER = Path(__import__("os").environ.get("LOCALAPPDATA", ".")) / "Programs" / "OmegaBibel"
+
+
 class Api:
     """Alles, was die Oberfläche (app.html) bei Python anfragen kann."""
 
@@ -2352,6 +2356,24 @@ class Api:
         if not handy._server and not handy_starten():
             return {"error": "Die Bibel konnte nicht gestartet werden (Port belegt?)."}
         webview.create_window("W – Bibel", handy.laptop_eintritt(), width=900, height=950)
+        return {"ok": True}
+
+    def omega_status(self):
+        """Ist die Omega-Bibel-App installiert? (Dann zeigt die Seitenleiste den Knopf „Omega-App“.)"""
+        return {"installiert": (OMEGA_ORDNER / "omega.py").is_file() and (OMEGA_ORDNER / ".venv" / "Scripts" / "pythonw.exe").is_file()}
+
+    def omega_oeffnen(self):
+        """Omega-Bibel-App starten – unsichtbar im Hintergrund, ohne CLAUDE*-Umgebungsvariablen."""
+        if not self.omega_status()["installiert"]:
+            return {"error": "Die Omega-Bibel-App ist nicht installiert."}
+        import os
+        env = {k: v for k, v in os.environ.items() if not k.upper().startswith("CLAUDE")}
+        try:
+            subprocess.Popen([str(OMEGA_ORDNER / ".venv" / "Scripts" / "pythonw.exe"), str(OMEGA_ORDNER / "omega.py")],
+                             cwd=str(OMEGA_ORDNER), env=env, close_fds=True,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0))
+        except OSError as e:
+            return {"error": f"Die Omega-Bibel-App konnte nicht starten: {e}"}
         return {"ok": True}
 
     # ---------- Watson auf dem Handy ----------
