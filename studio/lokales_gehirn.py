@@ -196,11 +196,17 @@ def geladen(cfg=None):
         return False
 
 
-def aufwaermen(cfg=None, minuten=60):
-    """Gehirn im Hintergrund laden und eine Weile bereithalten (belegt dann gut 6 GB Arbeitsspeicher)."""
+def aufwaermen(cfg=None, minuten=None):
+    """Gehirn im Hintergrund laden und bereithalten. Standard seit 23.12.2026 (Wunsch Jim): dauerhaft geladen
+    (Einstellung "lokal_bereithalten" in Minuten, -1 = immer; vorher fiel es nach 60 Minuten aus dem Speicher
+    und kam bis zum nächsten Neustart nicht wieder). qwen3.5:4b belegt dabei etwa 4 GB Arbeitsspeicher."""
+    if minuten is None:
+        minuten = (cfg or {}).get("lokal_bereithalten", -1)
+    halten = -1 if minuten < 0 else f"{minuten}m"
+
     def lauf():
         try:
-            _holen("/api/generate", {"model": _name(cfg), "keep_alive": f"{minuten}m"}, timeout=600)
+            _holen("/api/generate", {"model": _name(cfg), "keep_alive": halten}, timeout=600)
         except Exception:
             pass
     _threading.Thread(target=lauf, daemon=True).start()
