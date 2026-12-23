@@ -118,6 +118,9 @@ def _nacht(monkeypatch, antwort, info):
     import importlib.util
     import sys
     p = Path(__file__).resolve().parents[2] / "tools" / "nacht_uebersetzen.py"
+    if not p.exists():                                    # installierter Walter hat keinen tools-Ordner
+        import pytest
+        pytest.skip("tools/nacht_uebersetzen.py nur im Code-Ordner")
     spec = importlib.util.spec_from_file_location("nacht_uebersetzen", p)
     m = importlib.util.module_from_spec(spec); sys.modules["nacht_uebersetzen"] = m; spec.loader.exec_module(m)
     import bibel_modern
