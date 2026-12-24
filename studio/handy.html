@@ -179,7 +179,7 @@ footer.hatText #gBtn{display:none}
 #bbReiter{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
 #bbReiter button{padding:10px 1px;border-radius:12px;font-weight:600;font-size:11.5px}
 #bbReiter button.an{background:var(--accentSoft);border-color:rgba(109,139,255,.65)}
-#bbSuche{display:flex;gap:6px}#bbSuche input{flex:1}
+#bbSuche{display:flex;gap:6px}#bbSuche input{flex:1;min-width:0}#bbSuche button{flex-shrink:0}
 #bbGitter b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:8px 2px 6px}
 .bbBuecher{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .bbBuecher button{padding:10px 6px;border-radius:12px;font-size:13px;line-height:1.2;text-align:center;word-break:break-word}
@@ -457,7 +457,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
   </div>
   <div id="bbWahl">
     <div id="bbReiter"><button data-r="buch">Buch</button><button data-r="kapitel">Kapitel</button><button data-r="vers">Vers</button><button data-r="markiert">Markiert</button><button data-r="lexikon">Lexikon</button><button data-r="schule">Schule</button></div>
-    <div id="bbSuche"><input id="bbEingabe" placeholder="Stelle (Hos 1,8) oder Wort (Gnade)" autocomplete="off"><button id="bbGehe">Gehe</button><button id="bbWortSuche" class="ghost" title="Wort in der ganzen Bibel suchen">🔎</button></div>
+    <div id="bbSuche"><input id="bbEingabe" placeholder="Stelle (Hos 1,8) oder Wort (Gnade)" autocomplete="off"><button id="bbGehe">Gehe</button><button id="bbWortSuche" class="ghost" title="Wort in der ganzen Bibel suchen">🔎</button><button id="bbThema" class="ghost" title="Bibelstellen zu einem Thema (z. B. Angst, Liebe, Müdigkeit)">Thema</button></div>
     <div id="bbGitter"></div>
   </div>
   <div id="bbText"></div>
@@ -1963,6 +1963,7 @@ async function bbRegister(g) {
   });
 }
 async function bbWortSuche(text, bereich) {
+  bbThemaAus();
   text = (text ?? $("#bbEingabe").value).trim(); if (!text) return;
   BB.vtText = text; BB.vtBereich = bereich || "";
   if (!$("#bbWahl").classList.contains("offen")) bbWahl("buch");
@@ -1983,17 +1984,55 @@ async function bbWortSuche(text, bereich) {
   g.querySelectorAll("[data-b]").forEach(k => k.onclick = () => bbWortSuche(BB.vtText, k.dataset.b));
   g.querySelectorAll("[data-t]").forEach(k => k.onclick = () => { const t = r.treffer[+k.dataset.t]; BB.wahlCode = ""; BB.zurueck = null; bbWahlZu(); bbLese(t.code, t.kap, t.vers); });
 }
+let bbThemaWarte;
+function bbThemaAus() { BB.themaModus = false; BB.thNr = (BB.thNr || 0) + 1; clearTimeout(bbThemaWarte); }
+async function bbThemaSuche(text) {
+  clearTimeout(bbThemaWarte);
+  text = (text ?? $("#bbEingabe").value).trim();
+  if (!$("#bbWahl").classList.contains("offen")) bbWahl("buch");
+  document.querySelectorAll("#bbReiter button").forEach(x => x.classList.remove("an"));
+  BB.themaModus = true;
+  const nr = BB.thNr = (BB.thNr || 0) + 1;
+  const g = $("#bbGitter");
+  if (!text) { g.innerHTML = '<div class="muted small">Gib oben ein Thema ein, z. B. Angst, Liebe, Müdigkeit, Trost, Einsamkeit – die passenden Bibelstellen erscheinen hier.</div>'; return; }
+  const r = await hx("bibel_themen", {text});
+  if (nr !== BB.thNr || !BB.themaModus) return;            // inzwischen neue Eingabe oder Ansicht verlassen
+  if (!r || r.error) { g.textContent = (r && r.error) || "Keine Verbindung."; return; }
+  if (!r.themen.length) { g.innerHTML = `<div class="muted small">Zu „${esc(text)}“ kenne ich kein Thema. Versuch ein anderes Wort oder die Wortsuche 🔎.</div>`; return; }
+  g.innerHTML = `<b style="text-transform:none;letter-spacing:0;color:inherit;font-size:15px">Themen zu „${esc(text)}“</b>
+    <div class="kmChips">${r.themen.map((t, i) => `<button class="ghost" data-th="${i}" data-id="${esc(t.id)}">${esc(t.name)} (${t.n})</button>`).join("")}</div><div id="thErg"></div>`;
+  g.querySelectorAll("[data-th]").forEach(k => k.onclick = () => bbThema(r.themen[+k.dataset.th].id));
+  bbThema(r.themen[0].id);
+}
+async function bbThema(id) {
+  const nr = BB.thNr = (BB.thNr || 0) + 1;
+  const r = await hx("bibel_thema", {id, uebersetzung: BB.ue});
+  const ziel = $("#thErg");
+  if (nr !== BB.thNr || !BB.themaModus || !ziel) return;   // veraltete Antwort: nichts überschreiben
+  if (!r || r.error) { ziel.textContent = (r && r.error) || "Keine Verbindung."; return; }
+  $("#bbGitter").querySelectorAll("[data-id]").forEach(k => k.classList.toggle("an", k.dataset.id === r.id));
+  ziel.innerHTML = `<b style="text-transform:none;letter-spacing:0;color:inherit;font-size:15px">Thema „${esc(r.name)}“: ${r.verse.length} Stellen</b>
+    <div class="vtTreffer">${r.verse.map((t, i) => `<button class="bbQv" data-t="${i}"><b>${esc(t.stelle)}</b><span>${esc(t.text)}</span></button>`).join("")}</div>
+    ${!r.verse.length ? '<div class="muted small">Diese Bibel enthält keine der Stellen zu diesem Thema. Wähle oben eine vollständige Bibel.</div>' : ""}
+    ${r.verwandt.length ? `<b style="text-transform:none;letter-spacing:0;color:inherit;font-size:14px">Verwandte Themen</b><div class="kmChips">${r.verwandt.map((v, i) => `<button class="ghost" data-vw="${i}">${esc(v.name)}</button>`).join("")}</div>` : ""}
+    <div class="small muted">Themen: OpenBible.info (CC BY)</div>`;
+  ziel.querySelectorAll("[data-t]").forEach(k => k.onclick = () => { const t = r.verse[+k.dataset.t]; bbThemaAus(); BB.wahlCode = ""; BB.zurueck = null; bbWahlZu(); bbLese(t.code, t.kap, t.vers); });
+  ziel.querySelectorAll("[data-vw]").forEach(k => k.onclick = () => bbThema(r.verwandt[+k.dataset.vw].id));
+}
 async function bbGehe() {
+  bbThemaAus();
   const text = $("#bbEingabe").value.trim(); if (!text) return;
   const r = await hx("bibel_springen", {text});
   if (!r || r.error || !bbBuch(r.code)) { return bbWortSuche(text); }
   $("#bbEingabe").value = ""; BB.wahlCode = ""; BB.zurueck = null; bbLese(r.code, r.kapitel, r.vers);
 }
-$("#bbOrt").onclick = () => { if (!BB.inhalt) return; if ($("#bbWahl").classList.contains("offen")) { bbWahlZu(); BB.wahlCode = ""; } else { BB.wahlCode = ""; bbWahl("buch"); } };
-document.querySelectorAll("#bbReiter button").forEach(x => x.onclick = () => bbWahl(x.dataset.r));
+$("#bbOrt").onclick = () => { if (!BB.inhalt) return; bbThemaAus(); if ($("#bbWahl").classList.contains("offen")) { bbWahlZu(); BB.wahlCode = ""; } else { BB.wahlCode = ""; bbWahl("buch"); } };
+document.querySelectorAll("#bbReiter button").forEach(x => x.onclick = () => { bbThemaAus(); bbWahl(x.dataset.r); });
 $("#bbGehe").onclick = bbGehe;
 $("#bbWortSuche").onclick = () => bbWortSuche();
-$("#bbEingabe").onkeydown = e => { if (e.key === "Enter") bbGehe(); };
+$("#bbThema").onclick = () => bbThemaSuche();
+$("#bbEingabe").addEventListener("input", () => { if (!BB.themaModus || !$("#bbWahl").classList.contains("offen")) return; clearTimeout(bbThemaWarte); bbThemaWarte = setTimeout(() => { if (BB.themaModus) bbThemaSuche(); }, 300); });
+$("#bbEingabe").onkeydown = e => { if (e.key === "Enter") { if (BB.themaModus) bbThemaSuche(); else bbGehe(); } };
 $("#bbVor").onclick = () => BB.inhalt && bbNaechstes();
 $("#bbZurueck").onclick = () => BB.inhalt && bbVoriges();
 $("#bbFassung").onchange = async e => { BB.ue = e.target.value; localStorage.setItem("bbUe", BB.ue); BB.inhalt = null; await bbInhaltLaden(); bbLese(BB.code, BB.kap, BB.vers); };

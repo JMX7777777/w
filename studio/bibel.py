@@ -11,6 +11,7 @@ import json
 import math
 import os
 import re
+import threading
 from pathlib import Path
 
 ORDNER = Path(__file__).resolve().parent / "bibel"
@@ -484,6 +485,92 @@ def querverweise(code, kap, vers, ue=None, anzahl=40):
         out.append({"stelle": name, "code": zc, "kap": a[1], "vers": a[2], "text": " ".join(texte.get(s, "") for s in stellen),
                     "stimmen": stimmen})
     return out
+
+
+# ---- Themen (25.12.2026): OpenBible.info Topical Bible, CC BY 4.0 – nur Thema→Stelle, deutsche Namen eigene Arbeit ----
+_TH = {}
+_TH_SPERRE = threading.Lock()
+
+
+def _th_norm(t):
+    """Vergleichsform: klein, Umlaute/ß gefaltet (ü = ue = u), nur Buchstaben/Ziffern/Leerzeichen."""
+    t = (t or "").lower().replace("ß", "ss").replace("ae", "a").replace("oe", "o").replace("ue", "u")
+    t = t.replace("ä", "a").replace("ö", "o").replace("ü", "u")
+    return " ".join(re.findall(r"[a-z0-9]+", t))
+
+
+def _th_laden():
+    with _TH_SPERRE:                               # Server beantwortet Anfragen parallel: erst ganz bauen, dann setzen
+        if not _TH:
+            try:
+                liste = json.loads(gzip.decompress((ORDNER / "themen.json.gz").read_bytes()).decode("utf-8"))
+            except (OSError, ValueError, EOFError):
+                liste = []
+            vers = {}
+            for x in liste:
+                for st in x["stellen"]:
+                    vers.setdefault(tuple(st[:3]), set()).add(x["id"])
+            _TH.update({"liste": liste, "id": {x["id"]: x for x in liste},
+                        # deutsche Namen (fehlt die Übersetzung, steht dort der englische Name – der zählt nur als englisch)
+                        "namen": [(x, [_th_norm(n) for n in x["de"] if n != x["id"]] + [_th_norm(x["id"])]) for x in liste],
+                        "vers": vers})
+        return _TH
+
+
+def themen_suche(text, anzahl=12):
+    """Themen zu einer Eingabe (deutsch oder englisch, Umlaute egal), beste zuerst.
+    -> [{"id", "name", "en", "n"}]  (n = Anzahl Stellen)"""
+    q = _th_norm(text)
+    if not q:
+        return []
+    treffer = []
+    for x, namen in _th_laden()["namen"]:
+        letzt = len(namen) - 1                     # der letzte Name ist der englische: nicht mitten im Wort suchen
+        rang = min((0 if n == q and i == 0 else 0.5 if n == q else 1 if n.startswith(q) else 2 if (" " + q) in (" " + n)
+                    else 3 if q in n and i < letzt and len(q) >= 3 else 9) for i, n in enumerate(namen))
+        if rang < 9:
+            treffer.append((rang, -x["stimmen"], x))
+    treffer.sort(key=lambda t: (t[0], t[1]))
+    return [{"id": x["id"], "name": x["de"][0], "en": x["id"], "n": len(x["stellen"])} for _, _, x in treffer[:anzahl]]
+
+
+def thema(tid, ue=None, anzahl=20):
+    """Ein Thema mit seinen Versen (beste zuerst, Text in ue) und verwandten Themen.
+    -> {"id", "name", "en", "verse": [{"stelle", "code", "kap", "vers", "text", "stimmen"}], "verwandt": [{"id", "name"}]}"""
+    th = _th_laden()
+    x = th["id"].get(tid)
+    if not x:
+        return {"error": "Dieses Thema kenne ich nicht."}
+    ue = ue or STANDARD
+    texte = _versmap(ue)
+    verse = []
+    gesehen = set()
+    for zc, k1, v1, k2, v2, stimmen in x["stellen"][:anzahl]:
+        if (zc, k1, v1) in gesehen:
+            continue                                  # gleicher Anfangsvers schon gezeigt (z. B. Ps 23,1-4 und 23,1)
+        gesehen.add((zc, k1, v1))
+        if k2 - k1 > 1:
+            k2, v2 = k1, v1                           # Riesenbereich (Daten-Unsinn wie Mk 7,32-16,20) -> nur Anfangsvers
+        verse_l = [(zc, k1, n) for n in range(v1, (v2 if k2 == k1 else v1 + 30) + 1)][:4]
+        stellen = [s for vl in verse_l for s in von_luther(ue, *vl)]
+        stellen = [s for s in stellen if texte.get(s, "").strip()]
+        if not stellen:
+            continue                                  # Teil-Bibel ohne diesen Vers
+        a, b = stellen[0], stellen[-1]
+        name = f"{BUCHNAME[zc]} {a[1]},{a[2]}" + (f"-{b[2]}" if b != a and b[1] == a[1] else "")
+        if k2 != k1:
+            ende = (von_luther(ue, zc, k2, v2) or [(zc, k2, v2)])[-1]
+            name = f"{BUCHNAME[zc]} {a[1]},{a[2]}-{ende[1]},{ende[2]}"
+        verse.append({"stelle": name, "code": zc, "kap": a[1], "vers": a[2],
+                      "text": " ".join(texte[s] for s in stellen), "stimmen": stimmen})
+    gemeinsam = {}
+    for st in x["stellen"]:
+        for andere in th["vers"].get(tuple(st[:3]), ()):
+            if andere != tid:
+                gemeinsam[andere] = gemeinsam.get(andere, 0) + 1
+    beste = sorted(gemeinsam, key=lambda a: (-gemeinsam[a], -th["id"][a]["stimmen"]))[:8]
+    return {"id": tid, "name": x["de"][0], "en": tid, "verse": verse,
+            "verwandt": [{"id": a, "name": th["id"][a]["de"][0]} for a in beste]}
 
 
 def parallel(code, kap, basis=None, andere=("walter", "menge", "luther")):

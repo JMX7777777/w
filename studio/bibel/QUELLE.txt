@@ -36,3 +36,10 @@ Umgewandelt mit tools/bibel_daten.py bibliothek. Änderungen an CC-BY-SA-Daten (
 Karte (karte.json.gz): Natural Earth 1:10m Land, Seen, Flüsse – gemeinfrei (naturalearthdata.com), zugeschnitten mit tools/bibel_daten.py karte.
 Zeitleiste: Ereignisse aus Theographic Bible Metadata (CC BY-SA 4.0), Jahreszahlen nach überlieferter Zeitrechnung (Ussher).
 - eBible.org eng-kjv2006 (King James Version, Public Domain): Kennzeichnung der Worte Jesu (\wj) -> jesus_kjv.json.gz; Übertragung auf Menge/Luther/Omega durch Walter.
+
+Themen (themen.json.gz) – OpenBible.info „Topical Bible“, Creative Commons Attribution 4.0 (CC BY 4.0),
+https://www.openbible.info/topics/ (Daten: topic-votes.txt, Stand 21.12.2026). Nur Thema→Bibelstelle und Stimmen,
+kein Bibeltext (die ESV-Texte der Webseite werden nicht übernommen). Die 2.500 Themen mit den meisten Stimmen,
+je höchstens 20 Stellen. Deutsche Themennamen: eigene Arbeit (CC BY-SA 4.0) – rund 170 von Hand übersetzt
+(im Omega-Bibel-Projekt: tools/themen_de_hand.tsv), der Rest mit einer lokalen KI (tools/themen_de_ki.tsv, ungeprüft). Gebaut mit
+tools/themen_holen.py im Omega-Bibel-Projekt.

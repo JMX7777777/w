@@ -725,6 +725,10 @@ class Handler(BaseHTTPRequestHandler):
                     return {"error": str(e)}
             if aktion == "bibel_volltext":
                 return bibel.volltext(str(d.get("text") or ""), ue, str(d.get("bereich") or ""))
+            if aktion == "bibel_themen":
+                return {"themen": bibel.themen_suche(str(d.get("text") or ""))}
+            if aktion == "bibel_thema":
+                return bibel.thema(str(d.get("id") or ""), ue)
             if aktion == "bibel_springen":
                 return bibel.springen(str(d.get("text") or "")) or {"error": "Diese Stelle kenne ich nicht."}
         if aktion == "gespraeche":
