@@ -8,7 +8,7 @@ Jede Nacht (nach der Selbst-Wartung, siehe wachstum.abendrunde) höchstens 2 Rep
      Auftrag, leere Antwort); dann ein offener Werkstatt-Wunsch, sonst Fehlerjagd in einer zuletzt geänderten Datei.
   2. Werkbank (Kopie) anlegen; Claude Code baut dort (programmierer.bauen) – zuerst ein Test, dann die Änderung.
   3. Prüfen: höchstens 6 Dateien / 400 Zeilen; Reparatur bringt einen Test mit; alle Tests grün, keine neuen Funde.
-  4. Zwei Ratgeber müssen JA sagen (programmierer.ratgeber_urteil, mit dem Maßstab in der Frage).
+  4. Alle drei Prüfer müssen JA sagen: Fehler-Sucher, Schutz-Prüfer, Aufräumer (programmierer.PRUEFER, mit Maßstab).
   5. Schutz-Einstufung (schutz.py): Schutz oder „nach außen“ -> Jim wird gefragt (ein Tipp, mit Fingerabdruck).
   6. Einbauen: Sicherung -> Dateien übertragen -> Probestart + Gesundheits-Check -> sonst automatisch zurück.
      Eine Marke (einbau-laeuft.json) sorgt dafür, dass ein Abbruch mittendrin beim nächsten Start repariert wird.
@@ -30,12 +30,13 @@ H = {}
 _lock = threading.Lock()
 _einbau_sperre = threading.Lock()      # nie zwei Einbauten/Rückgängig gleichzeitig (Nachtlauf, Handy, Doppeltipp)
 MAX_DATEIEN, MAX_ZEILEN, MAX_VERSUCHE = 6, 400, 3
+PRUEFER_NOETIG = len(programmierer.PRUEFER)
 ABBRUCH = ("Grenze", "nicht angemeldet", "Claude Code fehlt", "konnte nicht starten")
 BEOBACHTUNG_ORTE = ("Gesundheits-Check", "Hängender Auftrag", "Leere Antwort")
 
 
 def init(**helfer):
-    """programm, daten, bauen, gesundheit, probestart, melden, ratgeber() -> [fragen], massstab() -> str,
+    """programm, daten, bauen, gesundheit, probestart, melden, ratgeber(werkbank) -> [fragen], massstab() -> str,
     fehler_gruppen() -> [...], wuensche_datei, fehler_datei, werkstatt() -> Pfad der Werkstatt-Kopie oder None"""
     H.update(helfer)
 
@@ -226,10 +227,11 @@ def _bearbeiten(aufgabe):
         patch = werkbank.patch(programm, w)
         (_ordner() / f"{nr}.patch").write_text(patch, encoding="utf-8")
         rat = programmierer.ratgeber_urteil(patch, f"{aufgabe['art']}: {aufgabe['titel']}", H["massstab"](),
-                                            H["ratgeber"]())
+                                            H["ratgeber"](w))
         _setzen(nr, urteile=[{k: u[k] for k in ("wer", "urteil", "grund")} for u in rat["urteile"]])
-        if rat["ja"] < 2:
-            return _setzen(nr, status="abgelehnt", grund=f"Ratgeber nicht einig ({rat['ja']} Ja, nötig sind 2)")
+        if rat["ja"] < PRUEFER_NOETIG or len(rat["urteile"]) != rat["ja"]:
+            return _setzen(nr, status="abgelehnt", grund=f"Prüfer nicht einig ({rat['ja']} von {PRUEFER_NOETIG} Ja). "
+                                                         + programmierer.einwaende(rat["urteile"]))
         st = schutz.einstufen(aend, patch, rat["urteile"])
         if st["frag_jim"]:
             behalten = True
@@ -345,7 +347,7 @@ def werkstatt_uebernehmen(nr):
     for rel in e["dateien"]:
         if (programm / rel).exists():
             (studio / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(programm / rel, studio / rel)
+            shutil.copyfile(programm / rel, studio / rel)     # neuer Zeitstempel: sonst hält Git die Datei manchmal für unverändert
         elif (studio / rel).exists():
             (studio / rel).unlink()
     pfade = ["studio/" + rel for rel in e["dateien"]]

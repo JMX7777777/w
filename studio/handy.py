@@ -584,7 +584,15 @@ class Handler(BaseHTTPRequestHandler):
         api = H["api"]
         if aktion == "einstellungen":
             cfg = api.get_config()
-            return {k: cfg.get(k) for k in self.HANDY_EINSTELLUNGEN}
+            return {**{k: cfg.get(k) for k in self.HANDY_EINSTELLUNGEN},
+                    "assistent": (cfg.get("charakter") or {}).get("name") or "Watson"}
+        if aktion == "name_setzen":                     # Name des Assistenten (25.12.2026, Wunsch Jim)
+            roh = str(d.get("name") or "").strip(" ")
+            neu = re.sub(r" +", " ", roh)
+            if not re.fullmatch(r"[^\W\d_][\w .'’-]{0,29}", neu) or re.search(r"[\r\n\t]", neu):
+                return {"error": "Bitte einen Namen mit höchstens 30 Zeichen eingeben, der mit einem Buchstaben beginnt."}
+            api.save_config({"charakter": {"name": neu}})
+            return {"ok": True, "name": neu}
         if aktion == "einstellungen_setzen":
             teil = {k: d[k] for k in self.HANDY_EINSTELLUNGEN if k in d}
             if "voice" in teil:
@@ -805,8 +813,65 @@ class Handler(BaseHTTPRequestHandler):
                     "meinungen": api.meinungen_liste(), "fehler": api.fehler_liste(), "reparaturen": rep,
                     "wachstum": api.wachstum_status() if hasattr(api, "wachstum_status") else {},
                     "ideen": api.ideen_liste()}
+        if aktion.startswith("kg_"):     # Kundengespräche (kundengespraech.py)
+            import kundengespraech as kg
+            kid = str(d.get("id") or "")
+            try:
+                if aktion == "kg_liste":
+                    return kg.liste()
+                if aktion == "kg_neu":
+                    return kg.neu(d.get("titel"), d.get("art"), d.get("einverstanden"), kid or None)
+                if aktion == "kg_fertig":
+                    return kg.fertig(kid, d.get("stuecke"))
+                if aktion == "kg_zeigen":
+                    return kg.zeigen(kid)
+                if aktion == "kg_nochmal":
+                    return kg.nochmal(kid)
+                if aktion == "kg_loeschen":
+                    return kg.loeschen(kid)
+            except ValueError as e:
+                return {"error": str(e)}
+        if aktion.startswith("cw_"):     # Code-Werkstatt: Projekte und n8n-Abläufe (codewerkstatt.py)
+            import codewerkstatt as cw
+            if aktion == "cw_uebersicht":
+                return {**cw.uebersicht(), "ablaeufe": H["config_laden"]().get("ablaeufe") or []}
+            nr = int(d.get("nr") or 0)
+            if aktion == "cw_aufgabe":
+                return cw.aufgabe(nr)
+            if aktion == "cw_unterschied":
+                return cw.unterschied(nr, str(d.get("datei", ""))[:400])
+            if aktion == "cw_anhalten":
+                return cw.anhalten(nr)
+            # Ab hier arbeitet eine KI am Laptop oder ein Projekt ändert sich -> frischer Fingerabdruck (gilt 5 Minuten)
+            if not self._erhoeht():
+                return {"error": "Bitte mit Fingerabdruck bestätigen.", "bestaetigen": True}
+            if aktion == "cw_starten":
+                return cw.starten(str(d.get("projekt", ""))[:100], d.get("text"), str(d.get("ki", ""))[:40])
+            if aktion == "cw_schreiben":
+                return cw.schreiben(nr, d.get("text"), str(d.get("ki") or "")[:40])
+            if aktion == "cw_projekt":
+                return cw.neues_projekt(d.get("name"))
+            if aktion in ("cw_uebernehmen", "cw_rueckgaengig", "cw_loeschen"):
+                sicherheit_log(f"Code-Werkstatt: {aktion[3:]} Aufgabe {nr} (vom Handy)")
+                return cw.uebernehmen(nr, bool(d.get("trotzdem"))) if aktion == "cw_uebernehmen" else \
+                    cw.rueckgaengig(nr) if aktion == "cw_rueckgaengig" else cw.loeschen(nr)
+        if aktion.startswith("ki_"):     # KI-Test: Ranglisten der kostenlosen KIs (ki_test.py)
+            import ki_test
+            if aktion == "ki_stand":
+                return ki_test.stand()
+            if aktion == "ki_fest":
+                return ki_test.fest_setzen(str(d.get("liste", "")), str(d.get("modell") or "")[:120] or None)
+            if aktion == "ki_sperren":
+                return ki_test.sperren(str(d.get("modell", ""))[:120], bool(d.get("an")))
+            if aktion == "ki_jetzt":
+                if not ki_test.stand()["laeuft"]:
+                    threading.Thread(target=ki_test.runde, daemon=True).start()
+                return {"ok": True}
         if aktion == "idee_bewerten":   # Urteil zu einer Idee (Werkstatt-Wunsch = nur aufschreiben, baut nichts ein)
             return api.idee_bewerten(int(d.get("id", 0)), str(d.get("urteil", "")), str(d.get("notiz", ""))[:400])
+        if aktion == "wachstum_loeschen":
+            nr = d.get("nr")
+            return api.wachstum_loeschen(str(d.get("buch", ""))[:20], None if nr is None else int(nr))
         if aktion == "herz_jetzt":
             return api.herzschlag_jetzt()
         if aktion == "updates_jetzt":
@@ -855,6 +920,8 @@ class Handler(BaseHTTPRequestHandler):
                     "fingerabdruecke": [p.get("name") for p in _passkeys() if p.get("rp_id") == rp],
                     "fingerabdruck_moeglich": bool(rp), "protokoll": sicherheit_log_lesen(),
                     "use_system": bool(H["config_laden"]().get("use_system")),
+                    "waechter": bool(H["config_laden"]().get("waechter", True)),
+                    "datenschutz": H["config_laden"]().get("datenschutz", True) is not False,
                     "zweistufe": zweistufe.art(), "ersatz_uebrig": zweistufe.ersatz_uebrig(),
                     "mail_adresse": zweistufe.mail_maskiert(_mail_adresse())}
         if not self._erhoeht():
@@ -898,6 +965,14 @@ class Handler(BaseHTTPRequestHandler):
             an = bool(d.get("an"))
             api.save_config({"use_system": an})
             sicherheit_log(f"System-Werkzeuge (Auskunft + PowerShell) {'ERLAUBT' if an else 'ausgeschaltet'} (vom Handy)")
+            return {"ok": True, "an": an}
+        if aktion == "schutz_setzen":               # Wächter / Datenschutz (25.12.2026, Wunsch Jim)
+            namen = {"waechter": "Wächter (eigenes Claude/ChatGPT)", "datenschutz": "Datenschutz (alle Gehirne und Dokumente)"}
+            was, an = d.get("was"), bool(d.get("an"))
+            if was not in namen:
+                return {"error": "Diesen Schalter gibt es nicht."}
+            api.save_config({was: an})
+            sicherheit_log(f"{namen[was]} {'eingeschaltet' if an else 'AUSGESCHALTET'} (vom Handy)")
             return {"ok": True, "an": an}
         if aktion == "vertrauen":
             v = api.vertrauen_status()
@@ -1147,7 +1222,7 @@ class Handler(BaseHTTPRequestHandler):
         r = H["api"].dokument_lesen(str(pfad))
         r["gespeichert"] = str(pfad)
         try:                                   # 🛡️ Datenschutz-Wächter: Vorschau, was davon rausginge
-            if r.get("text"):                  # Dokumente schützt der Wächter immer (auch Schalter aus)
+            if r.get("text") and H["config_laden"]().get("datenschutz", True) is not False:   # nur Hauptschalter schaltet das ab
                 r["vorschau"] = H["api"].waechter_vorschau(r["text"])
         except Exception:
             pass
@@ -1214,6 +1289,20 @@ class Handler(BaseHTTPRequestHandler):
                 H["fehler_melden"]("Handy/Hören", e)
             return self._antwort(500, {"error": f"Spracherkennung: {e}"})
 
+    def _kunde_ton(self):
+        """Ein Tonstück eines Kundengesprächs: /api/kunde/ton?id=…&nr=… (kundengespraech.py)."""
+        from urllib.parse import parse_qs, urlparse
+        import kundengespraech as kg
+        n = int(self.headers.get("Content-Length") or 0)
+        if not self._angemeldet() or not 0 < n <= kg.MAX_STUECK:
+            self.rfile.read(min(max(n, 0), kg.MAX_STUECK))
+            return self._antwort(400 if self._angemeldet() else 401, {"error": "Bitte zuerst anmelden." if not self._angemeldet() else "Das Tonstück ist leer oder zu groß."})
+        daten, q = self.rfile.read(n), parse_qs(urlparse(self.path).query)
+        try:
+            return self._antwort(200, kg.stueck(q.get("id", [""])[0], int(q.get("nr", ["-1"])[0]), daten))
+        except ValueError as e:
+            return self._antwort(404, {"error": str(e)})
+
     def _sitzung_antwort(self):
         token = secrets.token_urlsafe(32)
         with DATEN_SPERRE:
@@ -1261,6 +1350,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._video_hochladen()
         if pfad == "/api/hoeren":
             return self._hoeren()
+        if pfad == "/api/kunde/ton":
+            return self._kunde_ton()
         if pfad == "/api/handy/datei":
             try:
                 return self._handy_datei()

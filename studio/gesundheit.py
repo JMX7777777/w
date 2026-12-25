@@ -12,7 +12,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-OHNE_FENSTER = 0x08000000 if sys.platform == "win32" else 0
+# ohne Fenster und mit niedriger Priorität (0x4000): die Tests bremsen den Nutzer nicht
+OHNE_FENSTER = 0x08004000 if sys.platform == "win32" else 0
 SCHLIMM = re.compile(r"undefined name|invalid syntax|unexpected|expected|indent|syntax", re.I)
 FUND = re.compile(r"^(?P<datei>[^:\s]+\.py):\d+:\d+:? (?P<text>.*)$")
 
@@ -25,15 +26,22 @@ def _python():
     return str(exe)
 
 
+def testumgebung(daten, env=None):
+    """Umgebung für Testläufe: eigener Datenordner UND eigener pytest-Zwischenordner. Ohne das Erste landen Watsons Daten
+    in der Werkbank, ohne das Zweite scheitern Tests am gemeinsamen Ordner pytest-of-<Nutzer> („Zugriff verweigert“).
+    An beidem ist bis 25.12.2026 jede nächtliche Selbst-Verbesserung gescheitert."""
+    return {**(os.environ if env is None else env), "WATSON_DATEN": str(daten), "PYTEST_DEBUG_TEMPROOT": str(daten)}
+
+
 def _tests(ordner, timeout):
     if not (ordner / "tests").is_dir():
         return {"bestanden": 0, "fehlgeschlagen": 0, "ausgabe": "keine Tests"}
     try:
-        with tempfile.TemporaryDirectory(prefix="watson-testdaten-") as daten:
+        with tempfile.TemporaryDirectory(prefix="watson-testdaten-", ignore_cleanup_errors=True) as daten:
             # eigener Datenordner: Tests berühren nie die echten Daten des Nutzers (pfade.py liest WATSON_DATEN)
             r = subprocess.run([_python(), "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"], cwd=str(ordner),
                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
-                               creationflags=OHNE_FENSTER, env={**os.environ, "WATSON_DATEN": daten})
+                               creationflags=OHNE_FENSTER, env=testumgebung(daten))
         ausgabe = (r.stdout or "") + (r.stderr or "")
     except subprocess.TimeoutExpired:
         return {"bestanden": 0, "fehlgeschlagen": 1, "ausgabe": "Tests dauerten zu lange"}

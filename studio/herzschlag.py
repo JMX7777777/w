@@ -327,7 +327,7 @@ def pruef_werkzeug_wuensche(d):
 
 
 def pruef_ideen(d):
-    """Gute neue Ideen aus der Erfinder-Zeit einmal vorlegen (nachts gesammelt, morgens gemeldet)."""
+    """Neue Verbesserungs-Vorschläge einmal vorlegen (nachts gesammelt, morgens gemeldet)."""
     try:
         import erfinder
         neu = erfinder.neue_ungezeigt()
@@ -336,8 +336,8 @@ def pruef_ideen(d):
     if not neu:
         return []
     namen = ", ".join(f"„{i['titel']}“" for i in neu[:3])
-    return [_b("ideen", f"💡 Erfinder-Zeit: Ich habe mir {'eine neue Idee' if len(neu) == 1 else f'{len(neu)} neue Ideen'} "
-               f"ausgedacht: {namen}. Schau sie dir unter „Wachstum“ → Ideenbuch an (Laptop oder Handy) und sag mir, "
+    return [_b("ideen", f"🔭 Ich habe {'eine mögliche Verbesserung' if len(neu) == 1 else f'{len(neu)} mögliche Verbesserungen'} "
+               f"für mich gefunden: {namen}. Schau sie dir unter „Wachstum“ → Ideenbuch an (Laptop oder Handy) und sag mir, "
                "wie du sie findest.", "wichtig", f"ideen:{max(i['id'] for i in neu)}")]
 
 

@@ -55,7 +55,7 @@ Jim wird gefragt (ein Tipp: „Einbauen?“) nur bei:
 - C: Alles nur vorschlagen, Claude-Werkstatt baut ein – genau das, was heute stecken bleibt.
 
 ## Doppeltes Programm (Werkstatt-Kopie)
-Auf Jims Laptop gibt es neben dem installierten Programm die Werkstatt-Kopie (Git, `C:\Users\jimme\Code\watson`).
+Auf Jims Laptop gibt es neben dem installierten Programm die Werkstatt-Kopie (Git, `C:\Users\NAME\Code\watson`).
 Selbst-Änderungen werden als Patch in `DATEN/selbstverbessert/<nr>.patch` gespeichert und – wenn eine
 Werkstatt-Kopie eingetragen ist und sauber auf `main` steht – dort angewendet, getestet und **lokal** committet
 (nie gepusht). Ist die Werkstatt-Kopie gerade nicht sauber, bleibt der Patch liegen und die Werkstatt (Claude)

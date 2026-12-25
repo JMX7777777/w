@@ -7,6 +7,7 @@ Gesichert wird alles, was man NICHT einfach neu installieren kann:
   - Einstellungen OHNE Schlüssel (OpenRouter- und n8n-Schlüssel kommen nie in die Sicherung)
   - n8n-Abläufe (ohne Zugangsdaten)
 Nicht gesichert (lässt sich neu installieren): .venv, mcp-pakete, Browser-Profil, n8n-Programm.
+Bewusst nicht gesichert: Kundengespräche (Daten anderer Menschen gehören nicht in die Cloud), Kopien der Code-Werkstatt.
 
 Ziel: OneDrive\\Watson-Sicherungen\\Watson-Sicherung_JJJJ-MM-TT_HHMM.zip – die letzten 14 bleiben.
 """
@@ -27,7 +28,8 @@ BEHALTEN = 14
 SECRET_KEYS = ("api_key", "n8n_api_key", "google_client_secret")
 
 SKIP_DIRS = {".venv", "mcp-pakete", ".webview", "browser-profil", "__pycache__", ".playwright-mcp", "node_modules",
-             "ffmpeg", "code-sicherungen", "video_eingang"}   # ffmpeg = Video-Werkzeug (groß, wird bei Bedarf neu geladen)
+             "ffmpeg", "code-sicherungen", "video_eingang",
+             "kundengespraeche", "arbeit"}   # ffmpeg = Video-Werkzeug (groß, wird bei Bedarf neu geladen)
 SKIP_FILES = {"einstellungen.json", "watson.db", "watson.db-wal", "watson.db-shm",
               "handy_sitzungen.json", "handy_passkeys.json"}   # abgemeldete Handys dürfen nicht durch eine Sicherung zurückkommen
 
@@ -66,7 +68,7 @@ def faellig(stunden=24):
 def _add_tree(z, root: Path, arc_root: str):
     for p in root.rglob("*"):
         rel = p.relative_to(root)
-        if any(part in SKIP_DIRS for part in rel.parts):
+        if any(part in SKIP_DIRS or part.startswith("sicherung-vor-") for part in rel.parts):       # Umbau-Kopien nicht noch einmal sichern
             continue
         if p.is_file() and p.name not in SKIP_FILES and p.stat().st_size < 50 * 1024 * 1024:
             z.write(p, f"{arc_root}/{rel.as_posix()}" if arc_root else rel.as_posix())

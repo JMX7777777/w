@@ -11,7 +11,7 @@ $utf8bom = New-Object System.Text.UTF8Encoding($true)
 
 # 1) Programm-Dateien einsammeln
 Get-ChildItem $Studio -Filter *.py | Where-Object { $_.Name -notlike "test*" } | Copy-Item -Destination $Prog
-"app.html", "handy.html", "i18n.js", "markdown.js", "ANLEITUNG-HANDY.md", "mcp-vorlage.json", "requirements.txt", "requirements-pocket.txt" | ForEach-Object { Copy-Item (Join-Path $Studio $_) $Prog }
+"app.html", "handy.html", "i18n.js", "markdown.js", "n8n_bausteine.json", "ANLEITUNG-HANDY.md", "mcp-vorlage.json", "requirements.txt", "requirements-pocket.txt" | ForEach-Object { Copy-Item (Join-Path $Studio $_) $Prog }
 Copy-Item (Join-Path $Studio "assets") (Join-Path $Prog "assets") -Recurse
 Copy-Item (Join-Path $Studio "tests") (Join-Path $Prog "tests") -Recurse -Exclude "__pycache__"   # Gesundheits-Check braucht die Tests
 Copy-Item (Join-Path $Studio "eigene-stimme") (Join-Path $Prog "eigene-stimme") -Recurse   # Anleitung + Einrichtung eigene Stimme

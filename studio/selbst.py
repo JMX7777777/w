@@ -7,9 +7,10 @@ Watsons Wissen über sich selbst – damit er ehrlich bleibt und wirklich lernt.
 2. Wachstums-Bericht: Was hat die Abendrunde zuletzt gebracht? (Rückblick, Nachforschungen, neue Gehirne, Prüfung)
 3. Werkstatt-Wünsche (werkstatt-wuensche.md im Gedächtnis-Ordner): Im Gespräch baut Watson nichts an sich um.
    Er schreibt den Wunsch auf; seit 20.12.2026 nimmt er sich die Wünsche nachts selbst vor (selbstverbesserung.py:
-   Werkbank, Claude Code, Tests, zwei Ratgeber) – die Werkstatt (Claude) kann sie weiterhin auch einbauen.
+   Werkbank, Claude Code, Tests, drei Prüfer) – die Werkstatt (Claude) kann sie weiterhin auch einbauen.
 """
 import json
+import re
 import threading
 import time
 
@@ -76,6 +77,23 @@ def wunsch_merken(wunsch, warum=""):
             f.write(f"- [ ] {time.strftime('%d.%m.%Y %H:%M')}: {wunsch}" + (f" – Warum: {' '.join(str(warum).split())[:400]}" if warum else "") + "\n")
     return ("Als Wunsch an die Werkstatt aufgeschrieben. Sag dem Nutzer ehrlich: Es ist NOCH NICHT eingebaut – "
             "die Werkstatt (Claude) baut es bei der nächsten Sitzung ein.")
+
+
+def ideen_wuensche_streichen(ids, sichern=lambda datei: None):
+    """Offene Wünsche zu diesen Ideen von der Wunschliste nehmen (die Idee wurde gelöscht)."""
+    ids = {int(i) for i in ids}
+    with _lock:
+        if not WUENSCHE.exists():
+            return 0
+        zeilen = WUENSCHE.read_text(encoding="utf-8").splitlines(keepends=True)
+        def weg(z):
+            m = re.match(r"- \[ \] [\d.]+ [\d:]+: Idee Nr\. (\d+) aus dem Ideenbuch einbauen:", z)
+            return bool(m) and int(m.group(1)) in ids
+        bleibt = [z for z in zeilen if not weg(z)]
+        if len(bleibt) != len(zeilen):
+            sichern(WUENSCHE)
+            pfade.sicher_schreiben(WUENSCHE, "".join(bleibt))
+        return len(zeilen) - len(bleibt)
 
 
 def wachstum_bericht(wachstum_modul):

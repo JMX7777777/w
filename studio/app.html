@@ -587,12 +587,12 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
         <div id="wsFehlt" class="small" style="margin-top:10px"></div>
         <div id="wsZahlen" class="muted small" style="margin-top:8px"></div></div>
       <div class="card"><h3><i class="ti ti-moon-stars"></i>Abendrunde – Watson denkt über den Tag nach</h3>
-        <div class="muted small" style="margin-bottom:10px">Jede Nacht zwischen 1 und 5 Uhr (wenn der Computer an ist), lautlos: Tagesrückblick, offene Fragen und eigene Interessen im Internet nachforschen (ohne Wikipedia, mit Quellen), Erfinder-Zeit, neue kostenlose Gehirne prüfen, das eigene Programm prüfen. <b>Vorschläge setzt Watson nur um, wenn du sie annimmst.</b></div>
+        <div class="muted small" style="margin-bottom:10px">Einmal am Tag, lautlos, sobald Watson nicht gebraucht wird (deine Fragen haben immer Vorrang): Tagesrückblick, offene Fragen und eigene Interessen im Internet nachforschen (ohne Wikipedia, mit Quellen), Erfinder-Zeit, neue kostenlose Gehirne prüfen, das eigene Programm prüfen. <b>Vorschläge setzt Watson nur um, wenn du sie annimmst.</b></div>
         <div class="row" style="gap:8px;margin-bottom:10px"><button id="wsRunde"><i class="ti ti-player-play"></i> Abendrunde jetzt starten</button><span id="wsRundeInfo" class="muted small"></span></div>
         <div id="wsTagebuch"></div></div>
-      <div class="card"><h3><i class="ti ti-bulb"></i>Ideenbuch – Watsons Erfinder-Zeit</h3>
-        <div class="muted small" style="margin-bottom:10px">Jede Nacht lernt Watson im Internet besser programmieren, erforscht, womit Menschen Mühe haben, und denkt sich Ideen aus. Programm-Ideen probiert er in einer geschützten Kiste aus (kein Internet, keine Dateien von deinem Laptop). Ein strenger Prüfer bewertet jede Idee. <b>Eingebaut wird nichts von selbst</b> – sag ihm einfach, wie du eine Idee findest. Daraus lernt er, was Menschen wirklich hilft.</div>
-        <div class="row" style="gap:8px;margin-bottom:10px"><button id="idStart"><i class="ti ti-bulb"></i> Erfinder-Zeit jetzt starten</button><span id="idInfo" class="muted small"></span></div>
+      <div class="card"><h3><i class="ti ti-bulb"></i>Ideenbuch – was Watson besser machen kann</h3>
+        <div class="muted small" style="margin-bottom:10px">Watson sucht nachts auf GitHub, womit er besser werden kann. Er schlägt höchstens eine Sache pro Nacht vor. Eingebaut wird nur, was du auswählst.</div>
+        <div class="row" style="gap:8px;margin-bottom:10px"><button id="idStart"><i class="ti ti-bulb"></i> Jetzt suchen</button><button id="idAlleWeg" class="ghost">🗑 Alle löschen</button><button id="wsAllesWeg" class="ghost">🗑 Alles auf einmal löschen</button><span id="idInfo" class="muted small"></span></div>
         <div id="idListe"></div><div id="idGelernt" class="muted small" style="margin-top:10px"></div></div>
       <div class="card"><h3><i class="ti ti-certificate"></i>Prüfung</h3>
         <div class="muted small" style="margin-bottom:10px">12 Fragen aus Rechnen, Wissen, Sprache, Logik und Ehrlichkeit – mit festen richtigen Antworten. Einmal pro Woche in der Abendrunde, oder jetzt von Hand. So sieht man, ob Watson wirklich besser wird.</div>
@@ -640,8 +640,10 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
       <div class="pageHead"><h1><i class="ti ti-settings"></i>Einstellungen</h1><p>Aussehen und weitere Möglichkeiten.</p></div>
       <div class="card"><h3><i class="ti ti-shield-lock"></i>Datenschutz-Wächter</h3>
         <div class="muted small" style="margin-bottom:10px">Bevor Watson etwas an ein KI-Gehirn im Internet schickt, ersetzt der Wächter persönliche Daten (Namen, E-Mail, Telefon, IBAN, Anschrift …) durch Platzhalter wie [PERSON_1]. Die echten Daten bleiben auf deinem Laptop und kommen in der Antwort wieder hinein. Der Wächter arbeitet gründlich, aber nicht perfekt – er ist keine Rechtsberatung.</div>
+        <div class="row"><label><input type="checkbox" id="dsOn"> Datenschutz (für alle Gehirne und Dokumente, empfohlen)</label></div>
+        <div class="muted small" style="margin:6px 0 10px">Aus: Es wird gar nichts ersetzt. Gespräche, Notizen und Dokumente gehen ungeschützt raus, auch an fremde Gratis-Gehirne.</div>
         <div class="row"><label><input type="checkbox" id="wOn"> Wächter auch bei deinem eigenen Claude Code und ChatGPT-Plan (empfohlen)</label></div>
-        <div class="muted small" style="margin-top:6px">Fremde Gehirne (z. B. die Gratis-Gehirne) und hochgeladene Dokumente schützt der Wächter immer – auch wenn dieser Schalter aus ist. Ist dein Claude-Kontingent zu 95 % verbraucht, ist er von selbst wieder ganz an.</div>
+        <div class="muted small" style="margin-top:6px">Fremde Gehirne (z. B. die Gratis-Gehirne) und hochgeladene Dokumente schützt der Wächter auch dann, wenn dieser Schalter aus ist – solange der Datenschutz an ist. Ist dein Claude-Kontingent zu 95 % verbraucht, ist er von selbst wieder ganz an.</div>
         <div class="row" style="margin-top:10px"><span class="lbl">Immer schützen</span><input type="text" id="wSchuetzen" placeholder="z. B. eigene Firma, Kunden – mit Komma trennen" style="flex:1;min-width:260px"></div>
         <div class="row" style="margin-top:6px"><span class="lbl">Nie schützen</span><input type="text" id="wFrei" placeholder="Wörter, die kein Name sind – mit Komma trennen" style="flex:1;min-width:260px"></div></div>
       <div class="card"><h3><i class="ti ti-palette"></i>Aussehen</h3>
@@ -1530,7 +1532,14 @@ async function renderRezepte() {
 }
 
 // ---------- Wachstum ----------
-// ---------- 💡 Ideenbuch (erfinder.py) ----------
+// ---------- 💡 Ideenbuch (erfinder.py, neuheiten.py) ----------
+async function wachstumWeg(buch, nr) {
+  const alles = buch === "alles";
+  if (!(await frage(nr ? "Eintrag löschen?" : alles ? "Wirklich alles löschen?" : "Alle Einträge löschen?", alles ? "Ideen, Meinungen, Fehlerbuch, Reparatur-Vorschläge und die Liste der Verbesserungen werden gelöscht. Eingebaute Verbesserungen bleiben." : "Das Gelöschte ist danach nicht mehr in der Liste.", {ja: "Ja, löschen"}))) return;
+  const x = await P().wachstum_loeschen(buch, nr || null);
+  if (x.error) { $("#idInfo").textContent = "⚠ " + x.error; return; }
+  renderWachstum(); if (alles) { renderMeinungen(); renderFehler(); }
+}
 let idUhr = null;
 async function renderIdeen() {
   const r = await P().ideen_liste(); const L = $("#idListe"); if (!L) return;
@@ -1551,14 +1560,16 @@ async function renderIdeen() {
       ${p ? `<details style="margin-top:6px"><summary class="small">Probeprogramm ansehen (${p.ok ? "Tests bestanden" : "gescheitert"}, ${p.dauer} s)</summary><pre class="small" style="white-space:pre-wrap;max-height:300px;overflow:auto">${esc(p.code)}</pre><div class="small muted">Ausgabe:</div><pre class="small" style="white-space:pre-wrap;max-height:160px;overflow:auto">${esc(p.ausgabe || "")}</pre></details>` : ""}
       ${i.notiz ? `<div class="small" style="margin-top:4px">📝 Deine Notiz: ${esc(i.notiz)}</div>` : ""}
       <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><input class="idNotiz" placeholder="Notiz für Watson (freiwillig)" style="flex:1;min-width:160px">
-        <button class="small" data-u="gut">👍 Gut</button><button class="small ghost" data-u="nicht">👎 Nicht so</button><button class="small primary" data-u="werkstatt">🛠 Einbauen lassen</button></div>
+        <button class="small" data-u="gut">👍 Gut</button><button class="small ghost" data-u="nicht">👎 Nicht so</button><button class="small primary" data-u="werkstatt">🛠 Einbauen lassen</button><button class="small ghost" data-iweg="${i.id}">🗑</button></div>
       <div class="small idMsg"></div></details>`;
-  }).join("") || `<div class="muted">Noch keine Ideen. Die erste Erfinder-Zeit kommt in der nächsten Abendrunde – oder starte sie jetzt.</div>`;
+  }).join("") || `<div class="muted">Keine Einträge. Watson sucht heute Nacht wieder.</div>`;
   const neu = L.querySelector("details[data-i]"); if (neu && (r.ideen[0] || {}).status === "neu") neu.open = true;
   L.querySelectorAll("[data-link]").forEach(a => a.onclick = e => { e.preventDefault(); P().open_link(a.dataset.link); });
+  L.querySelectorAll("[data-iweg]").forEach(b => b.onclick = () => wachstumWeg("ideen", +b.dataset.iweg));
+  $("#idAlleWeg").onclick = () => wachstumWeg("ideen"); $("#wsAllesWeg").onclick = () => wachstumWeg("alles");
   L.querySelectorAll("[data-u]").forEach(b => b.onclick = async () => {
     const box = b.closest("details[data-i]"), u = b.dataset.u;
-    if (u === "werkstatt" && !(await frage("Idee einbauen lassen?", "Watson schreibt die Idee als Wunsch an die Werkstatt (Claude). Eingebaut wird sie erst in einer gemeinsamen Sitzung – nicht von selbst.", {ja: "Ja, als Wunsch aufschreiben"}))) return;
+    if (u === "werkstatt" && !(await frage("Idee einbauen lassen?", "Watson setzt die Idee auf seine Wunschliste und versucht nachts vielleicht wirklich, sie in sich einzubauen. Zum Zurücknehmen lösche die Idee.", {ja: "Ja, einbauen lassen"}))) return;
     const x = await P().idee_bewerten(+box.dataset.i, u, box.querySelector(".idNotiz").value.trim());
     if (x.error) { box.querySelector(".idMsg").textContent = "⚠ " + x.error; return; }
     renderIdeen();
@@ -1592,7 +1603,7 @@ async function renderWachstum() {
       ${v.status === "offen" ? `<span><button class="small" data-va="${esc(t.zeit)}|${i}|1">${v.art === "widerspruch" ? "Geklärt" : "Annehmen"}</button><button class="ghost small" data-va="${esc(t.zeit)}|${i}|0">${v.art === "widerspruch" ? "Kein Widerspruch" : "Nein"}</button></span>` : `<span class="muted small">${v.status === "angenommen" ? (v.art === "widerspruch" ? "✅ geklärt" : "✅ angenommen") : (v.art === "widerspruch" ? "✖ kein Widerspruch" : "✖ abgelehnt")}</span>`}</div>`).join("");
     const wsp = t.widersprueche && t.widersprueche.geprueft ? `<div><b>⚖ Widerspruchs-Prüfung:</b> ${t.widersprueche.geprueft} Paare geprüft · ${(t.widersprueche.funde || []).length ? (t.widersprueche.funde || []).length + " Fund(e): " + t.widersprueche.funde.map(f => esc(f.art)).join(", ") : "alles passt"}</div>` : "";
     const ng = Array.isArray(t.neugier) ? t.neugier.map(n => `<li>${n.gefunden ? "✅" : "❔"} ${esc(n.frage)}${n.gefunden ? " – <span class='muted'>ins Wissensbuch</span>" : ""}</li>`).join("") : "";
-    const gh = t.gehirne && t.gehirne.getestet && t.gehirne.getestet.length ? `<div><b>Neue Gehirne geprüft:</b> ${t.gehirne.getestet.map(g => esc(g.modell.split("/").pop()) + " " + g.note + " %").join(" · ")}</div>` : "";
+    const gh = t.gehirne && t.gehirne.getestet && t.gehirne.getestet.length ? `<div><b>Gehirne geprüft:</b> ${t.gehirne.getestet.map(g => esc(g.modell.split("/").pop()) + " " + (g.note == null ? "nicht erreichbar" : g.note + " %")).join(" · ")}</div>` : "";
     const wa = t.wartung && t.wartung.code ? `<div><b>Programm geprüft:</b> ${t.wartung.code.probleme.length ? "⚠ " + t.wartung.code.probleme.length + " Probleme" : "✅ keine Fehler im Code"} · ${t.wartung.fehlerarten || 0} Fehlerarten ausgewertet</div>` : "";
     const er = t.erfinder && (t.erfinder.ideen || t.erfinder.programmieren) ? `<div><b>💡 Erfinder-Zeit:</b> ${t.erfinder.programmieren && t.erfinder.programmieren.thema ? "Programmieren gelernt: " + esc(t.erfinder.programmieren.thema) + " · " : ""}${t.erfinder.problem ? "erforscht: " + esc(t.erfinder.problem) + " · " : ""}${(t.erfinder.ideen || []).length} Idee(n)</div>` : "";
     const sk = t.skills && ((t.skills.aufgeraeumt && t.skills.aufgeraeumt.zusammengefuehrt && t.skills.aufgeraeumt.zusammengefuehrt.length) || (t.skills.gesucht && t.skills.gesucht.neu)) ? `<div><b>🧠 Skill-Gehirn:</b> ${(t.skills.aufgeraeumt.zusammengefuehrt || []).map(z => "„" + esc(z.aus[0]) + "“ + „" + esc(z.aus[1]) + "“ → „" + esc(z.neu) + "“").join(" · ")}${t.skills.gesucht && t.skills.gesucht.neu ? ((t.skills.aufgeraeumt.zusammengefuehrt || []).length ? " · " : "") + "neu gelernt: „" + esc(t.skills.gesucht.neu) + "“" : ""}</div>` : "";
@@ -1900,7 +1911,7 @@ async function send(look = false, anhangAlt = "") {
       status(look ? botName() + " schaut auf deinen Bildschirm …" : botName() + " denkt nach …");
       try {
         let bild_ok = false;
-        if (look === "foto" && cfg.waechter !== false) {
+        if (look === "foto" && cfg.waechter !== false && cfg.datenschutz !== false) {
           bild_ok = await frage("🛡️ Bildschirmfoto senden?", "Ein Bildschirmfoto kann der Datenschutz-Wächter nicht prüfen. "
             + "Alles, was auf deinem Bildschirm zu sehen ist (Namen, Mails, Dokumente), geht so ins Internet.",
             {ja: "Trotzdem senden", nein: "Nicht senden", art: "warnung"});
@@ -2696,19 +2707,24 @@ async function init() {
   speechSynthesis.onvoiceschanged = loadVoices; loadVoices();
   $("#memOn").checked = cfg.use_memory; $("#memOn").onchange = e => { cfg.use_memory = e.target.checked; save({use_memory: cfg.use_memory}); };
   const wSchalterZeigen = () => {
-    const an = cfg.waechter !== false, b = $("#wSchalter");
+    const ds = cfg.datenschutz !== false, an = ds && cfg.waechter !== false, b = $("#wSchalter");
     b.innerHTML = `<i class="ti ti-${an ? "shield-check" : "shield-off"}"></i>`;
     b.style.color = an ? "#2e9d57" : "#c0392b";
     b.title = an ? "🛡️ Wächter: AN – auch bei deinem eigenen Claude/ChatGPT. Klicken zum Ausschalten" : "⚠️ Wächter bei deinem eigenen Claude/ChatGPT: AUS – fremde Gehirne und Dokumente bleiben geschützt. Klicken zum Einschalten";
-    $("#wOn").checked = an;
+    if (!ds) b.title = "⚠️ Datenschutz ist ganz AUS – auch fremde Gehirne bekommen alles ungeschützt. Klicken zum Einschalten";
+    $("#wOn").checked = an; $("#wOn").disabled = !ds; $("#dsOn").checked = ds;
+  };
+  $("#dsOn").onchange = async e => {
+    if (!e.target.checked && !(await frage("⚠️ Datenschutz ganz ausschalten?", "Dann gehen Namen, Adressen, Notizen und Dokumente ungeschützt an alle Gehirne im Internet, auch an fremde Gratis-Gehirne und nachts bei Hintergrund-Aufgaben.", {ja: "Ausschalten", nein: "Anlassen", art: "warnung"}))) { e.target.checked = true; return; }
+    cfg.datenschutz = e.target.checked; save({datenschutz: cfg.datenschutz}); wSchalterZeigen();
   };
   $("#wSchalter").onclick = async () => {
+    if (cfg.datenschutz === false) { cfg.datenschutz = true; save({datenschutz: true}); wSchalterZeigen(); return; }
     const an = cfg.waechter !== false;
     if (an && !(await frage("🛡️ Wächter ausschalten?", "Dann gehen deine Gespräche mit deinem eigenen Claude Code oder ChatGPT-Plan ungeschützt raus. Fremde Gehirne und hochgeladene Dokumente schützt der Wächter weiter.", {ja: "Ausschalten"}))) return;
     cfg.waechter = !an; save({waechter: cfg.waechter}); wSchalterZeigen();
   };
   wSchalterZeigen();
-  $("#wOn").checked = cfg.waechter !== false;
   $("#wOn").onchange = async e => {
     if (!e.target.checked && !(await frage("🛡️ Wächter ausschalten?", "Dann gehen deine Gespräche mit deinem eigenen Claude Code oder ChatGPT-Plan ungeschützt raus. Fremde Gehirne und hochgeladene Dokumente schützt der Wächter weiter.", {ja: "Ausschalten", nein: "Anlassen", art: "warnung"}))) { e.target.checked = true; return; }
     cfg.waechter = e.target.checked; save({waechter: cfg.waechter}); wSchalterZeigen();
@@ -2972,7 +2988,7 @@ async function dateienEinlesen() {
   }
   if (!namen.length) return;
   const dokText = teile.join("\n\n").slice(0, 40000);
-  if (!(await waechterVorschau(dokText, namen.join(", ")))) {          // Dokumente schützt der Wächter immer
+  if (cfg.datenschutz !== false && !(await waechterVorschau(dokText, namen.join(", ")))) {   // nur der Hauptschalter schaltet das ab
     status("🛡️ Dokument nicht übernommen – es geht nichts raus."); return;
   }
   aktivDokument = {name: namen.join(", "), text: dokText};

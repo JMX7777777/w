@@ -206,8 +206,19 @@ class BildGesperrt(Exception):
     """Ein Bild kann der Wächter nicht prüfen – es wird nur nach ausdrücklicher Bestätigung gesendet."""
 
 
+def datenschutz_an(cfg):
+    """Hauptschalter (25.12.2026, Wunsch Jim). Aus = nichts wird ersetzt, auch nicht bei fremden Gehirnen und Dokumenten.
+    Fehlt der Eintrag, ist der Datenschutz an."""
+    return (cfg or {}).get("datenschutz", True) is not False
+
+
 def aktiv(cfg):
-    return bool((cfg or {}).get("waechter", True))
+    return datenschutz_an(cfg) and bool((cfg or {}).get("waechter", True))
+
+
+def vorwaermen(text):
+    """Lange, gleichbleibende Anweisungen vorab prüfen: die Funde landen nur im Zwischenspeicher (Tempo)."""
+    _modell_personen(text)
 
 
 def sitzung_setzen(name, speichern=True):

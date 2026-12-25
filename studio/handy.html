@@ -162,12 +162,26 @@ footer.hatText #gBtn{display:none}
 #menuSeite,#stimmeSeite,#videoSeite{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;max-width:780px;margin:0 auto;background:var(--bg);background-image:inherit;animation:hoch .3s cubic-bezier(.2,.8,.2,1)}
 @keyframes hoch{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 #menuSeite .inhalt,#stimmeSeite .inhalt,#videoSeite .inhalt{flex:1;overflow-y:auto;padding:16px 14px calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
-.kachel{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.kachel button{padding:13px 10px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:9px;border-radius:20px;font-size:13px;font-weight:600;line-height:1.25;min-height:96px}
-.kachel button .chip{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#fff}
-.kachel button.an{border-color:rgba(109,139,255,.65);background:var(--accentSoft);box-shadow:0 0 0 3px rgba(109,139,255,.12)}
-.c1{background:linear-gradient(135deg,#5b8cff,#3b5bdb)}.c2{background:linear-gradient(135deg,#a274ff,#7048e8)}.c3{background:linear-gradient(135deg,#ffb347,#f76707)}.c4{background:linear-gradient(135deg,#3dd5f3,#0b7285)}
-.c5{background:linear-gradient(135deg,#ffd43b,#e8a400)}.c6{background:linear-gradient(135deg,#ff8787,#e03131)}.c7{background:linear-gradient(135deg,#63e6be,#0ca678)}.c8{background:linear-gradient(135deg,#f783ac,#c2255c)}.c9{background:linear-gradient(135deg,#74c0fc,#7950f2)}
+/* Menü als ruhige Liste (25.12.2026, Wunsch Jim): Startseite + jeder Punkt als eigene Seite */
+#menuSeite header button{border-radius:50%}
+#menuSeite:not(.unter) #menuZurueck,#menuSeite.unter header img,#menuSeite.unter #menuZustand,#menuSeite:not(.gespraeche) #menuPlus,#menuSeite.unter #menuStart,#menuSeite:not(.unter) #menuInhalt,#menuSeite.unter #abBtn2{display:none!important}
+#menuStart{animation:rein .25s ease}
+#menuStart h4,.mnTag{margin:20px 4px 8px;font-size:13px;font-weight:600;color:var(--muted)}
+#mnNeu{display:flex;gap:8px;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:17px;font-weight:650}
+.mnKopf{display:flex;justify-content:space-between;align-items:flex-end}.mnKopf button{color:var(--accentText);font-weight:600;margin-bottom:1px}
+.mnGruppe{border-radius:20px;background:var(--glass);border:1px solid var(--line);overflow:hidden}
+.mnGruppe>button,.mnZeile{display:flex;align-items:center;gap:13px;width:100%;min-height:52px;padding:8px 14px;border:0;border-radius:0;background:none;text-align:left;position:relative;-webkit-backdrop-filter:none;backdrop-filter:none}
+.mnGruppe>*+*:before{content:"";position:absolute;left:47px;right:0;top:0;height:1px;background:var(--line)}
+.mnGruppe>button:active,.mnZeile .auf:active{transform:none;background:var(--glass2)}
+.mnGruppe svg.i{color:var(--accentText)}.mnGruppe svg.pf{width:16px;height:16px;color:var(--muted);opacity:.6}
+.mnGruppe .n{flex:1;min-width:0;font-weight:550;font-size:15.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mnGruppe .n small{display:block;font-size:12.5px;font-weight:400;color:var(--muted)}.mnGruppe .n small:empty{display:none}.mnGruppe .n small.aus{color:var(--err)}
+.mnGruppe .d{font-size:12.5px;color:var(--muted);flex-shrink:0}.mnLeer{padding:14px;color:var(--muted);font-size:14px}
+.mnZeile{padding:0}.mnZeile .auf{flex:1;min-width:0;display:flex;align-items:center;gap:13px;min-height:52px;padding:8px 0 8px 14px;border:0;border-radius:0;background:none;text-align:left;-webkit-backdrop-filter:none;backdrop-filter:none}
+.mnZeile .weg{width:48px;height:48px;padding:0;display:grid;place-items:center;border:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}.mnZeile .weg svg.i{width:17px;height:17px;color:var(--muted)}
+.mnSchnell{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
+.mnSchnell button{display:flex;flex-direction:column;align-items:center;gap:7px;padding:0;border:0;background:none;font-size:12.5px;font-weight:600;min-width:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.mnSchnell span{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--accentSoft);color:var(--accentText)}.mnSchnell svg.i{width:23px;height:23px}
 /* Bibel-Leser (22.12.2026): Wählregister Buch -> Kapitel -> Vers */
 #bibelSeite{position:fixed;inset:0;z-index:8;display:none;overscroll-behavior:contain;flex-direction:column;max-width:780px;margin:0 auto;background:var(--bg);background-image:inherit;animation:hoch .3s cubic-bezier(.2,.8,.2,1)}
 #bbLeiste{display:flex;gap:5px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
@@ -356,9 +370,9 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
 </div>
 <div id="app" style="display:none">
   <header><img src="/logo.png" alt=""><b><span id="kopfName">Watson</span><small id="kopfZustand">verbunden mit deinem Laptop</small></b>
+    <button id="neuBtn" title="Neues Gespräch" aria-label="Neues Gespräch"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     <button id="stimmeBtn" title="Stimme aufnehmen"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></button>
     <button id="menuBtn" title="Menü"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
-    <button class="ghost small" id="neuBtn" title="Neues Gespräch" style="display:none">＋ Neu</button>
     <button class="ghost small" id="abBtn" title="Abmelden" style="display:none">Abmelden</button></header>
   <div id="chat"></div>
   <div id="laeuft"></div>
@@ -368,7 +382,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
         <button id="pmDatei"><svg class="i" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg> Datei an Watson schicken</button>
         <button id="pmRecherche"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Recherche</button>
         <button id="pmNeu"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg> Neues Gespräch</button>
-      </div><input type="file" id="dateiWahl" multiple accept=".pdf,.docx,.doc,.txt,.md,.csv,.json,.html,.htm" style="display:none"></div>
+      </div><input type="file" id="dateiWahl" multiple accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json,.html,.htm" style="display:none"></div>
     <textarea id="eingabe" rows="1" placeholder="Schreib Watson etwas …"></textarea>
     <button id="diktat" title="Einsprechen: tippen, sprechen, nochmal tippen – dann selbst absenden"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button id="gBtn" title="Gesprächsmodus: einfach reden"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h1M7 8v8M11 5v14M15 9v6M19 7v10M22 12h-1"/></svg></button>
@@ -379,23 +393,38 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
     <button class="primary" id="senden" title="Senden"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></footer>
 </div>
 <div id="menuSeite">
-  <header><img src="/logo.png" alt=""><b>Menü<small>alles von deinem Watson</small></b><button id="menuZu" title="Schließen"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <header><button id="menuZurueck" title="Zurück" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><img src="/logo.png" alt=""><b><span id="menuTitel">Menü</span><small id="menuZustand"></small></b><button class="primary" id="menuPlus" title="Neues Gespräch" aria-label="Neues Gespräch"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button id="menuZu" title="Schließen" aria-label="Schließen"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
   <div class="inhalt">
-    <div class="kachel">
-      <button data-t="gespraeche"><span class="chip c1"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>Gespräche</button>
-      <button data-t="einstellungen"><span class="chip c2"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>Einstellungen</button>
-      <button data-t="skills"><span class="chip c9"><svg class="i" viewBox="0 0 24 24"><path d="M19.4 13.1a2.5 2.5 0 1 0 0-2.2V7a1 1 0 0 0-1-1h-3.9a2.5 2.5 0 1 0-2.2 0H8.4a1 1 0 0 0-1 1v3.9a2.5 2.5 0 1 1 0 2.2V17a1 1 0 0 0 1 1h3.9a2.5 2.5 0 1 1 2.2 0h3.9a1 1 0 0 0 1-1z"/></svg></span>Skills &amp; Werkzeuge</button>
-      <button data-t="ablaeufe"><span class="chip c3"><svg class="i" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>Abläufe</button>
-      <button data-t="termine"><span class="chip c4"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Kalender</button>
-      <button data-t="merkzettel"><span class="chip c5"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span>Merkzettel</button>
-      <button data-t="rezepte"><span class="chip c6"><svg class="i" viewBox="0 0 24 24"><path d="M8 21h10a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H6"/><path d="M6 3a2 2 0 0 0-2 2v2h4V5a2 2 0 0 0-2-2zM8 7v12a2 2 0 0 1-2 2M12 8h4M12 12h4"/></svg></span>Fertigkeiten</button>
-      <button data-t="wissen"><span class="chip c7"><svg class="i" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>Wissensbuch</button>
-      <button data-t="sicherheit"><span class="chip c6"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>Sicherheit</button>
-      <button data-t="video"><span class="chip c3"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="2.5"/><path d="m16 10 5-3v10l-5-3z"/></svg></span>Video-Studio</button>
-      <button data-t="verbesserungen"><span class="chip c9"><svg class="i" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span>Verbesserungen</button>
-      <button data-t="innen"><span class="chip c7"><svg class="i" viewBox="0 0 24 24"><path d="M12 22V12"/><path d="M12 12C12 7 8 4 3 4c0 5 4 8 9 8z"/><path d="M12 14c0-4 3-7 9-7 0 5-4 7-9 7z"/></svg></span>Wachstum</button>
-      <button data-t="bibel"><span class="chip c4"><svg class="i" viewBox="0 0 24 24"><path d="M5 4a2 2 0 0 1 2-2h12v18H7a2 2 0 0 0-2 2z"/><path d="M5 22V4M12 6v8M9 9h6"/></svg></span>Bibel</button>
-      <button data-t="stimme"><span class="chip c8"><svg class="i" viewBox="0 0 24 24"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4M22 12h0"/></svg></span>Meine Stimme</button>
+    <div id="menuStart">
+      <button class="primary" id="mnNeu"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Neues Gespräch</span></button>
+      <div class="mnKopf"><h4>Letzte Gespräche</h4><button class="ghost small" id="mnAlle">Alle anzeigen</button></div>
+      <div class="mnGruppe" id="mnLetzte"></div>
+      <div class="mnSchnell">
+        <button data-t="bibel" title="Bibel"><span><svg class="i" viewBox="0 0 24 24"><path d="M5 4a2 2 0 0 1 2-2h12v18H7a2 2 0 0 0-2 2z"/><path d="M5 22V4M12 6v8M9 9h6"/></svg></span>Bibel</button>
+        <button data-t="termine" title="Kalender"><span><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Kalender</button>
+        <button data-t="merkzettel" title="Merkzettel"><span><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span>Merkzettel</button>
+        <button data-t="stimme" title="Meine Stimme"><span><svg class="i" viewBox="0 0 24 24"><path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4M22 12h0"/></svg></span>Stimme</button>
+      </div>
+      <h4>Wissen</h4>
+      <div class="mnGruppe">
+        <button data-t="wissen"><svg class="i" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span class="n"><span data-n>Wissensbuch</span></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button data-t="rezepte"><svg class="i" viewBox="0 0 24 24"><path d="M8 21h10a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H6"/><path d="M6 3a2 2 0 0 0-2 2v2h4V5a2 2 0 0 0-2-2zM8 7v12a2 2 0 0 1-2 2M12 8h4M12 12h4"/></svg><span class="n"><span data-n>Fertigkeiten</span></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button data-t="innen"><svg class="i" viewBox="0 0 24 24"><path d="M12 22V12"/><path d="M12 12C12 7 8 4 3 4c0 5 4 8 9 8z"/><path d="M12 14c0-4 3-7 9-7 0 5-4 7-9 7z"/></svg><span class="n"><span data-n>Wachstum</span></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+      <h4>Werkzeuge</h4>
+      <div class="mnGruppe">
+        <button data-t="skills"><svg class="i" viewBox="0 0 24 24"><path d="M19.4 13.1a2.5 2.5 0 1 0 0-2.2V7a1 1 0 0 0-1-1h-3.9a2.5 2.5 0 1 0-2.2 0H8.4a1 1 0 0 0-1 1v3.9a2.5 2.5 0 1 1 0 2.2V17a1 1 0 0 0 1 1h3.9a2.5 2.5 0 1 1 2.2 0h3.9a1 1 0 0 0 1-1z"/></svg><span class="n"><span data-n>Skills &amp; Werkzeuge</span></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button data-t="kunde"><svg class="i" viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg><span class="n"><span data-n>Kundengespräch</span><small>Mitschreiben &amp; auswerten</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button data-t="werkstatt"><svg class="i" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span class="n"><span data-n>Code-Werkstatt</span><small>Projekte &amp; n8n-Abläufe</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button data-t="video"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="2.5"/><path d="m16 10 5-3v10l-5-3z"/></svg><span class="n"><span data-n>Video-Studio</span></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+      <h4>Watson</h4>
+      <div class="mnGruppe">
+        <button data-t="einstellungen"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="n"><span data-n>Einstellungen</span></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button data-t="sicherheit"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span class="n"><span data-n>Sicherheit</span><small id="mnSchutz"></small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button data-t="kitest"><svg class="i" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg><span class="n"><span data-n>KI-Rangliste</span></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button data-t="verbesserungen"><svg class="i" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span class="n"><span data-n>Verbesserungen</span></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
     </div>
     <div id="menuInhalt"></div>
     <button class="ghost small" id="abBtn2" style="align-self:center;display:flex;gap:8px;align-items:center;margin-top:10px"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg> Abmelden</button>
@@ -516,7 +545,7 @@ async function api(pfad, daten) {
   return r.json();
 }
 function zeigeLogin() { $("#app").style.display = "none"; $("#login").style.display = "flex"; setTimeout(() => $("#pin").focus(), 100); }
-function zeigeApp() { $("#login").style.display = "none"; $("#app").style.display = "flex"; meldungenStarten(); lebenTakt(200); }
+function zeigeApp() { $("#login").style.display = "none"; $("#app").style.display = "flex"; meldungenStarten(); lebenTakt(200); kgSenden(); }
 // ---------- Lebenszeichen: Ist Walter wach, was tut er gerade, wie weit ist ein Hintergrund-Auftrag? ----------
 let denkAnzeige = null, lebenUhr = null, lebenFehler = 0, lebenLetzt = null, lebenStoppId = null;
 const dauerText = s => s < 60 ? s + " s" : Math.round(s / 60) + " Min";
@@ -583,6 +612,8 @@ function meldungenStarten() {
       if (meldSeit === null) { meldSeit = r.jetzt; return; }      // beim Öffnen nur Neues, nicht alte Meldungen
       meldSeit = r.jetzt;
       for (const m of r.meldungen || []) {
+        if (m.art === "kunde") { blase(m.titel + "\n" + m.text, "", "hinweis"); kgNeu(); continue; }
+        if (m.art === "werkstatt") { blase(m.titel + "\n" + m.text, "", "hinweis"); if (menuOrt === "werkstatt") cwNeu(); continue; }
         if (chatId !== m.chat_id) { blase("📬 Neue Nachricht aus einem anderen Gespräch – die Antwort geht dort weiter.", "", "hinweis"); chatId = m.chat_id; }
         blase(m.text, name + " · Hintergrund");
         try { navigator.vibrate && navigator.vibrate([150, 80, 150]); } catch (e) {}
@@ -593,6 +624,14 @@ function meldungenStarten() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) holen(); });
 }
 let status0 = {};
+function nameZeigen(n) {
+  if (name !== n && name !== "Watson") {         // schon angezeigte Texte (außer dem Gespräch) auf den neuen Namen umstellen
+    const re = new RegExp("(?<![\\p{L}\\d])" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\d])", "gu"), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { const k = w.currentNode; if (!k.parentElement.closest("#chat,script,style") && re.test(k.data)) k.data = k.data.replace(re, () => n); }
+    document.querySelectorAll("[placeholder],[title]").forEach(e => ["placeholder", "title"].forEach(x => { const v = e.getAttribute(x); if (v && v.match(re)) e.setAttribute(x, v.replace(re, () => n)); }));
+  }
+  name = n; if (window.watsonName) window.watsonName(n); $("#loginName").textContent = n; $("#kopfName").textContent = n; document.title = n;
+}
 const LAPTOP_BIBEL = new URLSearchParams(location.search).has("bibel");   // Bibel-Fenster am Laptop (23.12.2026)
 async function start() {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -602,14 +641,14 @@ async function start() {
     const liste = await obLesen("_liste") || [];
     $("#app").style.display = "none"; $("#login").style.display = "flex";
     $("#login").innerHTML = `<div style="max-width:360px;margin:auto;text-align:center;display:flex;flex-direction:column;gap:14px;padding:20px">
-      <b style="font-size:20px">Keine Verbindung zum Laptop</b><div class="muted">Walter ist gerade nicht erreichbar (Laptop aus oder kein Internet).</div>
+      <b style="font-size:20px">Keine Verbindung zum Laptop</b><div class="muted">Watson ist gerade nicht erreichbar (Laptop aus oder kein Internet).</div>
       ${liste.length ? `<button class="primary" id="offBibel">📖 Bibel lesen (im Handy gespeichert)</button>` : '<div class="small muted">Tipp: In der Bibel unter „Buch“ kannst du sie aufs Handy speichern, dann geht Lesen auch ohne Laptop.</div>'}
       <button class="ghost" onclick="location.reload()">Nochmal versuchen</button></div>`;
     const ob = $("#offBibel"); if (ob) ob.onclick = () => { $("#login").style.display = "none"; bibelOeffnen(); };
     return;
   }
   if (s.ui_sprache === "en" && window.watsonSprache) window.watsonSprache("en");   // Menüs auf Englisch
-  name = s.name || "Watson"; if (window.watsonName) window.watsonName(name); $("#loginName").textContent = name; $("#kopfName").textContent = name; document.title = name;
+  nameZeigen(s.name || "Watson");
   $("#fingerBtn").style.display = s.fingerabdruck_eingerichtet && window.PublicKeyCredential ? "" : "none";
   $("#anmeldenTeil").style.display = "contents"; $("#erstPinTeil").style.display = "none";
   if (s.angemeldet && LAPTOP_BIBEL) { zeigeApp(); $("#bibelZu").style.display = "none"; document.title = name + " – Bibel"; bibelOeffnen(); return; }
@@ -701,7 +740,7 @@ $("#erstPinBtn").onclick = async () => {
 };
 $("#pinNeu2").onkeydown = e => { if (e.key === "Enter") $("#erstPinBtn").click(); };
 $("#abBtn").onclick = async () => { await api("/api/abmelden", {}); zeigeLogin(); };
-$("#neuBtn").onclick = () => { chatId = null; try { localStorage.removeItem("watsonChat"); } catch (e) {} $("#chat").innerHTML = ""; begruessen(); };
+$("#neuBtn").onclick = () => { if (beschaeftigt) { blase("Watson antwortet gerade noch – einen Moment, dann kannst du ein neues Gespräch starten.", "Hinweis"); return; } chatId = null; try { localStorage.removeItem("watsonChat"); } catch (e) {} $("#chat").innerHTML = ""; begruessen(); };
 function blase(text, wer, art = "", info = null) {
   const d = document.createElement("div"); d.className = "msg " + art;
   const inhalt = window.watsonMarkdown ? (art === "user" ? watsonEinfach(text) : watsonMarkdown(text)) : fmt(text);
@@ -1263,7 +1302,7 @@ async function obHole(ue) {
 async function obStandZeigen() {
   const e = $("#obStand"); if (!e) return;
   const liste = await obLesen("_liste") || [];
-  e.textContent = liste.length ? `Gespeichert: ${liste.map(x => x.titel + " (" + x.datum + ")").join(", ")}. Du kannst sie lesen, auch wenn der Laptop aus ist – öffne einfach die Walter-Seite.`
+  e.textContent = liste.length ? `Gespeichert: ${liste.map(x => x.titel + " (" + x.datum + ")").join(", ")}. Du kannst sie lesen, auch wenn der Laptop aus ist – öffne einfach die Watson-Seite.`
     : "Speichert die aktuelle Bibel (ca. 5 MB) im Handy. Dann kannst du sie lesen, auch wenn der Laptop aus ist.";
 }
 async function obHerunterladen() {
@@ -1469,7 +1508,7 @@ async function bbLexikon(w, hebr) {
     <div class="gtKopf"><span class="ur ${hebr ? "hebr" : ""}">${esc(r.grundform || w.wort)}</span><b>${esc(r.bedeutung || r.englisch)}</b>
     <span class="kl">${esc(r.umschrift)} · ${esc(r.strong)}${r.wortart ? " · " + esc(r.wortart) : ""}${r.bedeutung && r.englisch ? " · engl.: " + esc(r.englisch) : ""}</span>
     <span class="kl">In dieser Form im Vers: ${esc(w.wort)} (${esc(w.umschrift)}) – ${esc(w.grammatik)}</span></div>
-    ${r.erklaerung ? `<details class="gtErkl"><summary>Ausführliche Erklärung (${r.erklaerung_deutsch ? "von Walter übersetzt" : "englisch – Walter übersetzt nachts"})</summary><div>${esc(r.erklaerung)}</div></details>` : ""}
+    ${r.erklaerung ? `<details class="gtErkl"><summary>Ausführliche Erklärung (${r.erklaerung_deutsch ? "von Watson übersetzt" : "englisch – Watson übersetzt nachts"})</summary><div>${esc(r.erklaerung)}</div></details>` : ""}
     <div class="small muted">Kommt ${r.anzahl}-mal in der Bibel vor${r.anzahl > r.stellen.length ? `, die ersten ${r.stellen.length}` : ""}. Tippe eine Stelle an, um hinzuspringen.</div>` +
     r.stellen.map((q, i) => `<button class="bbQv" data-q="${i}"><b>${esc(q.stelle)}</b><span>${esc(q.text)}</span></button>`).join("");
   $("#gtZurueck").onclick = bbGrundtext;
@@ -1482,7 +1521,7 @@ async function bbLexikon(w, hebr) {
 // Stufe 3: Bibliothek – Kommentare zum Vers, Personen und Orte im Vers, Lexikon
 const KM_LAEUFT = {};
 function kmUebersetzen(schluessel, knopf, ziel) {
-  knopf.disabled = true; knopf.textContent = "Walter übersetzt … (ca. 1 Minute)";
+  knopf.disabled = true; knopf.textContent = "Watson übersetzt … (ca. 1 Minute)";
   const fertig = t => { ziel.textContent = t; knopf.remove(); };
   hx("bibel_uebersetzen", {schluessel}).then(r => {
     if (r && r.error) { knopf.textContent = r.error; return; }
@@ -1524,7 +1563,7 @@ function kiEinfuegen(schluessel, box, nachher) {
   };
 }
 const kiKnoepfe = i => `<button class="small ghost" data-kk="${i}" title="Text mit Anweisung kopieren – in ChatGPT, Gemini, Claude … einfügen">📋 Für eigene KI kopieren</button><button class="small ghost" data-ke="${i}" title="Antwort deiner KI hier einfügen und speichern">📥 Übersetzung einfügen</button>`;
-const herkunftText = k => k.sprache === "de" ? "deutsch" : k.selbst ? "selbst übersetzt" : k.deutsch ? "von Walter übersetzt" : "englisch";
+const herkunftText = k => k.sprache === "de" ? "deutsch" : k.selbst ? "selbst übersetzt" : k.deutsch ? "von Watson übersetzt" : "englisch";
 async function bbKommentar() {
   const s = BB.sel; if (!s) return;
   const x = $("#bbExtra"); x.innerHTML = '<div class="muted small">Lade …</div>';
@@ -1537,7 +1576,7 @@ async function bbKommentar() {
   if (!r.kommentare.length) html += '<div class="muted small">Zu diesem Vers gibt es keinen Kommentar.</div>';
   html += r.kommentare.map((k, i) => `<details class="kmBox" ${i === 0 ? "open" : ""}><summary>${esc(k.name)} <small>${k.ab > 1 ? "ab Vers " + k.ab + " · " : ""}${herkunftText(k)}</small></summary>
     <div class="kmText" data-t="${i}">${esc(k.text)}</div>
-    <div class="kmFuss">${k.deutsch ? "" : kiKnoepfe(i) + `<button class="small" data-u="${i}">${k.laeuft ? "Walter übersetzt … (ca. 1 Minute)" : "Walter übersetzt"}</button>`}<span>${esc(k.lizenz)}</span></div></details>`).join("");
+    <div class="kmFuss">${k.deutsch ? "" : kiKnoepfe(i) + `<button class="small" data-u="${i}">${k.laeuft ? "Watson übersetzt … (ca. 1 Minute)" : "Watson übersetzt"}</button>`}<span>${esc(k.lizenz)}</span></div></details>`).join("");
   x.innerHTML = html + '<div class="small muted" style="opacity:.7">Quellen: bible.helloao.org (Kommentare), Theographic Bible Metadata (Personen und Orte, CC BY-SA 4.0).</div>';
   x.querySelectorAll("[data-p]").forEach(k => k.onclick = () => { const p = r.im_vers[+k.dataset.p]; bbEintrag(p.art, p.id, x, bbKommentar); });
   x.querySelectorAll("[data-kk]").forEach(k => k.onclick = () => kiKopieren(r.kommentare[+k.dataset.kk].schluessel, k));
@@ -1561,8 +1600,8 @@ async function bbEintrag(art, id, x, zurueck) {
     <div class="lxKopf"><b>${r.art === "p" ? "👤" : r.art === "o" ? "📍" : "📘"} ${esc(r.name)}</b><div class="kl">${esc(info.join(" · "))}</div></div>
     ${(r.verwandt || []).length ? `<div class="kmChips">${r.verwandt.map((v, i) => `<button class="ghost" data-v="${i}">${esc(v.rolle)}: ${esc(v.name)}</button>`).join("")}</div>` : ""}
     ${karte}
-    ${r.text ? `<details class="kmBox" open><summary>Easton-Bibellexikon <small>${r.selbst ? "selbst übersetzt" : r.deutsch ? "von Walter übersetzt" : "englisch"}</small></summary><div class="kmText" id="lxText">${esc(r.text)}</div>
-      <div class="kmFuss">${r.deutsch ? "" : kiKnoepfe("lx") + `<button class="small" id="lxU">${r.laeuft ? "Walter übersetzt … (ca. 1 Minute)" : "Walter übersetzt"}</button>`}<span>gemeinfrei (1897)</span></div></details>` : ""}
+    ${r.text ? `<details class="kmBox" open><summary>Easton-Bibellexikon <small>${r.selbst ? "selbst übersetzt" : r.deutsch ? "von Watson übersetzt" : "englisch"}</small></summary><div class="kmText" id="lxText">${esc(r.text)}</div>
+      <div class="kmFuss">${r.deutsch ? "" : kiKnoepfe("lx") + `<button class="small" id="lxU">${r.laeuft ? "Watson übersetzt … (ca. 1 Minute)" : "Watson übersetzt"}</button>`}<span>gemeinfrei (1897)</span></div></details>` : ""}
     ${r.stellen && r.stellen.length ? `<div class="small muted">Kommt in ${r.anzahl} Versen vor${r.anzahl > r.stellen.length ? `, die ersten ${r.stellen.length}` : ""}. Tippe eine Stelle an, um hinzuspringen.</div>` +
       r.stellen.map((q, i) => `<button class="bbQv" data-q="${i}"><b>${esc(q.stelle)}</b><span>${esc(q.text)}</span></button>`).join("") : ""}`;
   if (zurueck) $("#lxZur").onclick = () => zurueck(x);
@@ -1585,7 +1624,7 @@ function toast(text) {                       // kurzer Hinweis unten (verschwind
 // Stufe 4: Bibelschule – Lektionen (Lehrer-Seite, Arbeitsblatt, Folien) und Lesepläne
 function skOeffnen(aktion, daten) {
   const w = window.open("", "_blank");            // sofort öffnen (sonst blockt das Handy das Fenster)
-  if (w) w.document.write('<p style="font:16px system-ui;padding:20px">Walter baut die Seite …</p>');
+  if (w) w.document.write(`<p style="font:16px system-ui;padding:20px">${esc(name)} baut die Seite …</p>`);
   hx(aktion, daten).then(r => {
     if (!r || r.error) { if (w) w.close(); toast((r && r.error) || "Keine Verbindung zu Watson."); return; }
     const url = URL.createObjectURL(new Blob([r.html], {type: "text/html"}));
@@ -1618,9 +1657,9 @@ async function bbSchule(g) {
     <input id="skEin" placeholder="Bibelstelle oder Thema, z. B. Johannes 3,1-21 oder Vergebung" value="${esc(eingabe)}">
     <div class="skReihe"><select id="skZiel"><option>Erwachsene in der Bibelschule</option><option>Jugendliche</option><option>Kinder (8–12 Jahre)</option><option>Neue im Glauben</option><option>Hauskreis</option></select>
     <select id="skDauer"><option value="45">45 Minuten</option><option value="60" selected>60 Minuten</option><option value="90">90 Minuten</option></select></div>
-    <button id="skLos" ${laeuft.length ? "disabled" : ""}>${laeuft.length ? `Walter bereitet „${esc(laeuft[0].eingabe)}“ vor … (${laeuft[0].sekunden} s, meist 1–2 Minuten)` : "🎓 Lektion vorbereiten"}</button>
+    <button id="skLos" ${laeuft.length ? "disabled" : ""}>${laeuft.length ? `Watson bereitet „${esc(laeuft[0].eingabe)}“ vor … (${laeuft[0].sekunden} s, meist 1–2 Minuten)` : "🎓 Lektion vorbereiten"}</button>
     ${fehler.map(f => `<div class="small" style="color:#e66">Fehler bei „${esc(f.eingabe)}“: ${esc(f.text)}</div>`).join("")}
-    <div class="small muted">Walter sammelt Bibeltext, Grundtext, Querverweise, Personen und gemeinfreie Kommentare und schreibt daraus eine Lektion für dich, ein Arbeitsblatt für die Schüler und Folien.</div></div>
+    <div class="small muted">Watson sammelt Bibeltext, Grundtext, Querverweise, Personen und gemeinfreie Kommentare und schreibt daraus eine Lektion für dich, ein Arbeitsblatt für die Schüler und Folien.</div></div>
     <b>Meine Lektionen</b><div id="skListe" style="display:flex;flex-direction:column;gap:8px"></div>`;
   bbSchuleTabs(g, "lek");
   if (BB.skZiel) $("#skZiel").value = BB.skZiel;
@@ -1655,9 +1694,9 @@ async function bbLektionBearbeiten(g, id) {
   const ab = L.arbeitsblatt || {};
   const absHtml = a => `<div class="skAbs"><input data-f="u" placeholder="Überschrift" value="${esc(a.ueberschrift || "")}"><input data-f="s" placeholder="Bibelstelle, z. B. Johannes 3,1-8" value="${esc(a.stellen || "")}"><textarea data-f="e" placeholder="Erklärung">${esc(a.erklaerung || "")}</textarea><button class="ghost small" data-weg style="align-self:flex-end">Abschnitt entfernen</button></div>`;
   g.innerHTML = `<button class="ghost small" id="skZur" style="align-self:flex-start">‹ zurück zu den Lektionen</button>
-    <div class="skForm"><b>🤖 Walter soll ändern</b><input id="skWunsch" placeholder="z. B. Mach es einfacher für Kinder · Mehr Fragen · Kürzer, nur 45 Minuten"><button id="skWunschLos">Ändern lassen</button></div>
+    <div class="skForm"><b>🤖 Watson soll ändern</b><input id="skWunsch" placeholder="z. B. Mach es einfacher für Kinder · Mehr Fragen · Kürzer, nur 45 Minuten"><button id="skWunschLos">Ändern lassen</button></div>
     <div class="skEdit"><b>✏️ Selbst bearbeiten</b>
-    <label>Meine Notizen (nur für dich, Walter ändert sie nie)</label><textarea id="ed_notizen">${esc(L.meine_notizen || "")}</textarea>
+    <label>Meine Notizen (nur für dich, Watson ändert sie nie)</label><textarea id="ed_notizen">${esc(L.meine_notizen || "")}</textarea>
     <label>Titel</label><input id="ed_titel" value="${esc(L.titel || "")}">
     <label>Bibelstelle</label><input id="ed_bibelstelle" value="${esc(L.bibelstelle || "")}">
     <label>Merkvers (Bibelstelle)</label><input id="ed_merkvers" value="${esc(L.merkvers || "")}">
@@ -1700,7 +1739,7 @@ async function bbLektionBearbeiten(g, id) {
   $("#skWunschLos").onclick = async () => {
     const x = await hx("schule_aendern", {id, wunsch: $("#skWunsch").value});
     if (x && x.error) { toast(x.error); return; }
-    toast("Walter ändert die Lektion … (meist 1–2 Minuten)"); bbSchule(g);
+    toast("Watson ändert die Lektion … (meist 1–2 Minuten)"); bbSchule(g);
   };
 }
 async function bbOmega(g) {
@@ -1710,7 +1749,7 @@ async function bbOmega(g) {
   const z = x => x ? `${x.fertig}${x.offen ? " von " + x.offen : ""} (zuletzt ${esc(x.zuletzt || "")})` : "noch nicht begonnen";
   const pause = n && n.pause_bis > Date.now() / 1000 ? ` · ⏸ Pause bis ${new Date(n.pause_bis * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"})} (Kontingent schonen)` : "";
   g.innerHTML = `<b>Omega-Bibel verbessern</b>
-    <div class="small muted">Walter liest nachts Omega neben Luther 1912 und schlägt bessere Fassungen für holprige Verse vor. Nichts wird ohne dein Ja geändert. Du kannst den Vorschlag auch selbst umschreiben.</div>
+    <div class="small muted">Watson liest nachts Omega neben Luther 1912 und schlägt bessere Fassungen für holprige Verse vor. Nichts wird ohne dein Ja geändert. Du kannst den Vorschlag auch selbst umschreiben.</div>
     <div class="small muted">Nachtarbeit: Lexikon übersetzt ${z(n && n.lexikon)} · Omega geprüft ${n && n.omega ? n.omega.fertig + " Kapitel" : "noch nicht begonnen"} · Easton ${z(n && n.easton)}${pause}</div>
     <div class="small"><b style="text-transform:none;letter-spacing:0;color:inherit">${r.offen} Vorschläge offen</b> · ${r.angenommen} angenommen · ${r.abgelehnt} abgelehnt</div>
     <div id="omListe" style="display:flex;flex-direction:column;gap:8px">${r.vorschlaege.map((v, i) => `<div class="skKarte" data-k="${i}">
@@ -2057,28 +2096,91 @@ const hx = async (aktion, daten) => {
 const STIMMEN = [["pocket:juergen", "Jürgen (Pocket TTS) – männlich, sehr natürlich"], ["pocket:anna", "Anna (Pocket TTS) – weiblich, sehr natürlich"],
                  ["kokoro:martin", "Martin (Kokoro) – natürlich und schnell"], ["ov:eigene", "Meine eigene Stimme (langsam)"],
                  ["thorsten", "Thorsten – männlich, ruhig"], ["kerstin", "Kerstin – weiblich"]];
-function menuOeffnen(t) { $("#menuSeite").style.display = "flex"; if (t) menuZeige(t); else { $("#menuInhalt").innerHTML = ""; document.querySelectorAll("#menuSeite .kachel button").forEach(b => b.classList.remove("an")); } }
-async function menuZeige(t) {
-  document.querySelectorAll("#menuSeite .kachel button").forEach(b => b.classList.toggle("an", b.dataset.t === t));
-  const m = $("#menuInhalt"); m.innerHTML = '<div class="muted small">Lade …</div>';
-  setTimeout(() => m.scrollIntoView({behavior: "smooth", block: "start"}), 50);
+let menuOrt = null;                              // offene Unterseite; null = Startseite oder Menü zu
+function menuSchliessen() { menuOrt = null; $("#menuSeite").style.display = "none"; }
+function menuOeffnen(t) {                        // hierhin wechseln (menuZeige zeichnet die offene Seite nur neu)
+  const s = $("#menuSeite"), k = t && s.querySelector(`#menuStart [data-t="${t}"]`), i = s.querySelector(".inhalt");
+  menuOrt = t || null; s.style.display = "flex";
+  s.classList.toggle("unter", !!t); s.classList.toggle("gespraeche", t === "gespraeche");
+  $("#menuTitel").textContent = t === "gespraeche" ? "Gespräche" : k ? (k.title || k.querySelector("[data-n]").textContent) : name;
+  $("#menuInhalt").innerHTML = ""; i.scrollTop = 0;
+  if (t) menuZeige(t); else menuStartZeigen();
+}
+const mnSprich = '<svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
+function mnTage(sek) { const h = new Date(), d = new Date(sek * 1000); h.setHours(0, 0, 0, 0); d.setHours(0, 0, 0, 0); return Math.round((h - d) / 864e5); }
+function mnWann(sek) {
+  const n = mnTage(sek), d = new Date(sek * 1000);
+  return n <= 0 ? d.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}) : n === 1 ? "Gestern" : n < 7 ? d.toLocaleDateString("de-DE", {weekday: "long"}) : d.toLocaleDateString("de-DE", {day: "2-digit", month: "2-digit", year: "2-digit"});
+}
+async function menuStartZeigen() {
+  $("#menuZustand").textContent = $("#kopfZustand").textContent;
+  const box = $("#mnLetzte");
+  if (!box.children.length) box.innerHTML = '<div class="mnLeer">Lade …</div>';
+  sx("sicherheit").then(s => { const e = $("#mnSchutz"); e.textContent = s.datenschutz === undefined ? "" : s.datenschutz ? "Datenschutz an" : "Datenschutz aus"; e.classList.toggle("aus", s.datenschutz === false); }).catch(() => {});
   try {
-    if (t === "stimme") { $("#menuSeite").style.display = "none"; return stimmeOeffnen(); }
-    if (t === "video") { $("#menuSeite").style.display = "none"; return vdOeffnen(); }
-    if (t === "bibel") { $("#menuSeite").style.display = "none"; return bibelOeffnen(); }
+    const l = ((await hx("gespraeche")).gespraeche || []).slice(0, 3);
+    box.innerHTML = l.map(g => `<button data-o="${g.id}">${mnSprich}<span class="n">${esc(g.title || "Gespräch")}</span><span class="d">${mnWann(g.updated)}</span></button>`).join("") || '<div class="mnLeer">Noch keine Gespräche.</div>';
+    box.querySelectorAll("[data-o]").forEach(b => b.onclick = () => gespraechLaden(+b.dataset.o));
+  } catch (e) { box.innerHTML = '<div class="mnLeer">Keine Verbindung zum Laptop.</div>'; }
+}
+function mnNeuesGespraech() { menuSchliessen(); $("#neuBtn").click(); $("#eingabe").focus(); }
+// Löschen auf „Wachstum“ und „Verbesserungen“: data-weg="buch:nr" (ein Eintrag), "buch" (alle) oder "alles"
+function wegKnoepfe(m, seite) {
+  m.querySelectorAll("[data-weg]").forEach(b => b.onclick = async () => {
+    const [buch, nr] = b.dataset.weg.split(":");
+    if (!confirm(nr ? "Diesen Eintrag löschen?" : buch === "alles"
+      ? "Wirklich alles löschen: Ideen, Meinungen, Fehlerbuch, Reparatur-Vorschläge und die Liste der Verbesserungen? Eingebaute Verbesserungen bleiben."
+      : buch === "verbesserungen" ? "Alle Einträge löschen? Eingebaute Verbesserungen bleiben, damit du sie rückgängig machen kannst." : "Alle Einträge in diesem Buch löschen?")) return;
+    b.disabled = true;
+    const x = await hx("wachstum_loeschen", nr ? {buch, nr: +nr} : {buch});
+    if (x.error) { b.disabled = false; alert(x.error); return; }
+    menuZeige(seite);
+  });
+}
+async function menuZeige(t) {
+  if (menuOrt !== t) return;                     // Seite inzwischen verlassen -> nicht zurückspringen
+  // Jede Seite bekommt ein frisches Feld: eine verspätete Antwort der vorigen Seite landet so nie auf der neuen
+  const alt = $("#menuInhalt"), m = document.createElement("div"), i = $("#menuSeite .inhalt"), oben = i.scrollTop;
+  m.id = "menuInhalt"; m.style.minHeight = alt.offsetHeight + "px"; m.innerHTML = '<div class="muted small">Lade …</div>';
+  alt.replaceWith(m); i.scrollTop = oben;
+  try {
+    if (t === "stimme") { menuOeffnen(); return stimmeOeffnen(); }
+    if (t === "video") { menuOeffnen(); return vdOeffnen(); }
+    if (t === "bibel") { menuOeffnen(); return bibelOeffnen(); }
     if (t === "gespraeche") {
       const r = await hx("gespraeche");
-      m.innerHTML = '<div class="liste">' + ((r.gespraeche || []).map(g => `<div><div class="kopf"><b>${esc(g.title || "Gespräch")}</b><button class="small" data-o="${g.id}">Öffnen</button><button class="ghost small" data-x="${g.id}">🗑</button></div><div class="small muted">${new Date(g.updated * 1000).toLocaleString("de-DE")}</div></div>`).join("") || '<div class="muted">Noch keine Gespräche.</div>') + "</div>";
-      m.querySelectorAll("[data-o]").forEach(b => b.onclick = () => gespraechLaden(+b.dataset.o));
-      m.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => { if (confirm("Dieses Gespräch löschen?")) { await hx("gespraech_loeschen", {id: +b.dataset.x}); menuZeige("gespraeche"); } });
+      const alle = r.gespraeche || [];
+      m.innerHTML = `<input type="search" id="gSuche" placeholder="Titel suchen" aria-label="Titel suchen" autocomplete="off"><div id="gListe"></div>`;
+      const zeichnen = () => {
+        const w = $("#gSuche").value.trim().toLowerCase(), l = alle.filter(g => !w || (g.title || "").toLowerCase().includes(w)), gruppen = [];
+        for (const g of l) {
+          const n = mnTage(g.updated), k = n <= 0 ? "Heute" : n === 1 ? "Gestern" : n < 7 ? "Diese Woche" : "Älter";
+          if (!gruppen.length || gruppen[gruppen.length - 1][0] !== k) gruppen.push([k, []]);
+          gruppen[gruppen.length - 1][1].push(g);
+        }
+        $("#gListe").innerHTML = gruppen.map(([k, gs]) => `<div class="mnTag">${k}</div><div class="mnGruppe">${gs.map(g => `<div class="mnZeile"><button class="auf" data-o="${g.id}">${mnSprich}<span class="n">${esc(g.title || "Gespräch")}</span><span class="d">${mnWann(g.updated)}</span></button><button class="weg" data-x="${g.id}" title="Löschen" aria-label="Löschen"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join("")}</div>`).join("")
+          || `<div class="mnLeer">${alle.length ? "Nichts gefunden." : "Noch keine Gespräche."}</div>`;
+        $("#gListe").querySelectorAll("[data-o]").forEach(b => b.onclick = () => gespraechLaden(+b.dataset.o));
+        $("#gListe").querySelectorAll("[data-x]").forEach(b => b.onclick = async () => {
+          const id = +b.dataset.x;
+          if (id === chatId && beschaeftigt) { alert("Watson antwortet in diesem Gespräch gerade noch."); return; }
+          if (!confirm("Dieses Gespräch löschen?")) return;
+          await hx("gespraech_loeschen", {id});
+          if (id === chatId) $("#neuBtn").click();       // sonst schriebe das Handy in ein gelöschtes Gespräch weiter
+          menuZeige("gespraeche");
+        });
+      };
+      $("#gSuche").oninput = zeichnen; zeichnen();
     } else if (t === "einstellungen") {
       const c = await hx("einstellungen");
       const design = document.documentElement.dataset.design || "handy";
-      m.innerHTML = `<b>Darstellung</b><div class="bar" id="mDesign">${[["handy", "Wie Handy"], ["hell", "Hell"], ["dunkel", "Dunkel"]].map(([v, n]) => `<button data-d="${v}" class="${design === v ? "an" : ""}">${n}</button>`).join("")}</div>
+      m.innerHTML = `<b>Name</b><div class="small muted">So heißt dein Assistent. Am Laptop hört er dann auch auf „Hey“ und diesen Namen.</div>
+        <div style="display:flex;gap:8px"><input id="mName" maxlength="30" autocomplete="off" aria-label="Name" value="${esc(c.assistent || name)}" style="flex:1"><button class="primary small" id="mNameOk">Speichern</button></div><div class="small" id="mNameMsg"></div>
+        <b>Darstellung</b><div class="bar" id="mDesign">${[["handy", "Wie Handy"], ["hell", "Hell"], ["dunkel", "Dunkel"]].map(([v, n]) => `<button data-d="${v}" class="${design === v ? "an" : ""}">${n}</button>`).join("")}</div>
         <b>Stimme</b><select id="mStimme">${STIMMEN.map(([v, n]) => `<option value="${v}" ${c.piper_voice === v ? "selected" : ""}>${n}</option>`).join("")}</select>
         <label class="zeile"><input type="checkbox" id="mVorlesen" style="width:auto" ${c.voice ? "checked" : ""}> Antworten am Laptop laut vorlesen</label>
         <b>Gehirn</b><select id="mGehirn"><option>${esc(c.model || "")}</option></select><div class="small muted" id="mGehirnZahl" style="margin-top:6px">Lade die Gehirn-Liste …</div>
-        <b>Rangliste</b><div class="small muted">Diese Gehirne fragt Walter der Reihe nach, wenn „Rangliste“ gewählt ist oder ein Gehirn ausfällt. Oben = zuerst.</div>
+        <b>Rangliste</b><div class="small muted">Diese Gehirne fragt Watson der Reihe nach, wenn „Rangliste“ gewählt ist oder ein Gehirn ausfällt. Oben = zuerst.</div>
         <div id="mRang" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
         <div style="display:flex;gap:6px;margin-top:6px"><input id="mRangSuch" placeholder="+ Gehirn hinzufügen: Name eintippen, z. B. claude, gemma" style="flex:1"></div>
         <div id="mRangTreffer" style="display:flex;flex-direction:column;gap:4px"></div>
@@ -2087,6 +2189,12 @@ async function menuZeige(t) {
         <b>Eigenes Gehirn (auf dem Laptop, ohne Internet)</b><div class="small muted" id="mLokal">Lade …</div>
         <label class="zeile"><input type="checkbox" id="lokal_zuerst" style="width:auto"> Einfache Fragen zuerst selbst beantworten</label>
         <button class="small" id="mLokalMessen">Jetzt neu messen</button>`;
+      $("#mNameOk").onclick = async () => {
+        const r = await hx("name_setzen", {name: $("#mName").value});
+        if (r.error) { $("#mNameMsg").textContent = r.error; return; }
+        nameZeigen(r.name); $("#mName").value = r.name; $("#mNameMsg").textContent = "✓ Gespeichert";
+      };
+      $("#mName").onkeydown = e => { if (e.key === "Enter") $("#mNameOk").click(); };
       m.querySelectorAll("#mDesign button").forEach(b => b.onclick = () => {
         const d = b.dataset.d;
         if (d === "handy") delete document.documentElement.dataset.design; else document.documentElement.dataset.design = d;
@@ -2103,7 +2211,7 @@ async function menuZeige(t) {
       };
       lokalZeigen();
       const sichZeigen = async () => { const r = await hx("sicherung_status");
-        $("#mSich").innerHTML = r && r.letzte ? `Walter sichert jeden Tag automatisch alles (Gespräche, Gedächtnis, Bibel-Markierungen, Notizen, Lektionen, Omega-Bibel) – ohne Schlüssel und Passwörter.<br>Letzte Sicherung: <b>${esc(r.letzte)}</b> · ${r.anzahl} Sicherungen in ${esc(r.ordner)}` : "Noch keine Sicherung." };
+        $("#mSich").innerHTML = r && r.letzte ? `Watson sichert jeden Tag automatisch alles (Gespräche, Gedächtnis, Bibel-Markierungen, Notizen, Lektionen, Omega-Bibel) – ohne Schlüssel und Passwörter.<br>Letzte Sicherung: <b>${esc(r.letzte)}</b> · ${r.anzahl} Sicherungen in ${esc(r.ordner)}` : "Noch keine Sicherung." };
       sichZeigen();
       $("#mSichJetzt").onclick = async () => { const b = $("#mSichJetzt"); b.disabled = true; b.textContent = "Sichert … (dauert 1–2 Minuten)";
         const r = await hx("sicherung_jetzt"); b.disabled = false; b.textContent = "💾 Jetzt sichern";
@@ -2200,23 +2308,31 @@ async function menuZeige(t) {
       drinLaden();
     } else if (t === "sicherheit") {
       await sicherheitZeigen(m);
-    } else if (t === "ablaeufe") {
-      const r = await hx("ablaeufe"); const a = r.ablaeufe || [];
-      m.innerHTML = (r.running ? "" : '<div class="small muted">Die Ablauf-Werkstatt läuft gerade nicht, beim Starten wird sie eingeschaltet (kann etwas dauern).</div>') + '<div class="liste">' +
-        (a.map((x, i) => `<div><div class="kopf"><b>${esc(x.name || x.pfad)}</b><button class="small" data-i="${i}">▶ Starten</button></div><div class="small muted">${esc(x.beschreibung || "")}</div><div class="small erg" style="white-space:pre-wrap"></div></div>`).join("") || '<div class="muted">Noch keine Abläufe.</div>') + "</div>";
-      m.querySelectorAll("[data-i]").forEach(b => b.onclick = async () => {
-        const erg = b.closest("div").parentNode.querySelector(".erg"); erg.textContent = "läuft …";
-        const x = await hx("ablauf_starten", {pfad: a[+b.dataset.i].pfad});
-        let txt = x.error || x.text || ""; try { const j = JSON.parse(txt); txt = j.text ? `${j.text}${j.ref ? "\n— " + j.ref : ""}` : txt; } catch (e) {}
-        erg.textContent = txt;
-      });
+    } else if (t === "kunde") {
+      await kundeZeigen(m);
+    } else if (t === "werkstatt") {
+      await werkstattZeigen(m);
+    } else if (t === "kitest") {
+      // KI-Test: welche kostenlose KI ist gerade die beste? (ki_test.py)
+      const r = await hx("ki_stand"), B = {denken: "Denken", code: "Programmieren", sprache: "Deutsch & Bibel", ehrlich: "Ehrlichkeit"};
+      const wahl = l => `<select data-kf="${l.id}" aria-label="Platz 1 für ${esc(l.name)}"><option value="">Automatisch die beste</option>` +
+        r.kis.filter(k => !k.gesperrt).map(k => `<option value="${esc(k.id)}"${k.id === l.fest ? " selected" : ""}>Immer ${esc(k.name)}</option>`).join("") + "</select>";
+      m.innerHTML = `<div class="small muted">Jede Nacht werden 2 kostenlose KIs geprüft: Erreichbarkeit, Programmieren, Denken, Deutsch und Bibel, Ehrlichkeit, Tempo. Die beste kommt auf Platz 1. Fällt sie aus, springt die nächste ein.</div><div class="liste">` +
+        r.listen.map(l => `<div><b>${esc(l.name)}</b>${l.reihe.map((k, i) => `<div class="kopf" style="margin-top:4px"><span>${i + 1}. ${esc(k.name)}</span><span class="marke" style="margin-left:auto">${k.punkte == null ? "noch nicht geprüft" : k.punkte + " Punkte"}</span></div>`).join("")}<div style="margin-top:8px">${wahl(l)}</div></div>`).join("") +
+        `</div><button id="kiJetzt" ${r.laeuft ? "disabled" : ""}>${r.laeuft ? "⏳ Test läuft …" : "Jetzt 2 KIs prüfen"}</button><div class="small muted" id="kiMsg"></div><div class="liste">` +
+        r.kis.map(k => `<div style="${k.gesperrt ? "opacity:.6" : ""}"><div class="kopf"><b>${esc(k.name)}</b><button class="ghost small" data-ks="${esc(k.id)}" style="margin-left:auto">${k.gesperrt ? "Erlauben" : "Sperren"}</button></div>
+          <div class="small muted">${k.gesperrt ? "gesperrt" : !k.versucht ? "noch nicht geprüft" : k.erreicht ? "geprüft am " + k.versucht : "am " + k.versucht + " nicht erreichbar"}${k.erreichbar == null ? "" : " · erreichbar " + k.erreichbar + " %"}</div>` +
+          (k.noten ? `<div class="small">${Object.keys(B).map(b => B[b] + " " + k.noten[b] + " %").join(" · ")} · ${k.noten.dauer} s</div>` : "") + "</div>").join("") + "</div>";
+      m.querySelectorAll("[data-kf]").forEach(s => s.onchange = async () => { const x = await hx("ki_fest", {liste: s.dataset.kf, modell: s.value}); if (x.error) alert(x.error); menuZeige(t); });
+      m.querySelectorAll("[data-ks]").forEach(b => b.onclick = async () => { b.disabled = true; const x = await hx("ki_sperren", {modell: b.dataset.ks, an: b.textContent === "Sperren"}); if (x.error) alert(x.error); menuZeige(t); });
+      $("#kiJetzt").onclick = async () => { $("#kiJetzt").disabled = true; const x = await hx("ki_jetzt"); $("#kiMsg").textContent = x.error || "Der Test läuft im Hintergrund und dauert ein paar Minuten. Öffne diese Seite danach noch einmal."; };
     } else if (t === "verbesserungen") {
       // Selbst-Verbesserung: was Walter nachts an sich geändert hat – mit „Rückgängig“ bzw. „Einbauen?“ (Fingerabdruck)
       const r = await hx("selbst_liste");
       const ST = {eingebaut: "✅ eingebaut", wartet_auf_jim: "🔐 wartet auf dein Ja", abgelehnt: "✋ nicht eingebaut",
                   zurueckgenommen: "↩ automatisch zurückgenommen", rueckgaengig: "↩ rückgängig gemacht", fehlgeschlagen: "⚠ konnte nicht arbeiten", laeuft: "⏳ läuft"};
-      m.innerHTML = `<div class="small muted">Jede Nacht repariert und verbessert ${esc(name)} sich selbst: Claude Code baut in einer Kopie, alle Tests müssen grün sein, zwei Ratgeber prüfen mit deinem Maßstab. Neues wirkt nach dem nächsten Neustart.</div>` +
-        '<div class="liste">' + ((r.eintraege || []).map(e => `<div data-sv="${e.nr}"><div class="kopf"><b>${esc(e.titel)}</b><span class="marke">${ST[e.status] || esc(e.status)}</span></div>` +
+      m.innerHTML = `<div style="text-align:right"><button class="ghost small" data-weg="verbesserungen">🗑 Alle löschen</button></div><div class="small muted">Jede Nacht repariert und verbessert ${esc(name)} sich selbst: Claude Code baut in einer Kopie, alle Tests müssen grün sein, drei Prüfer müssen Ja sagen. Neues wirkt nach dem nächsten Neustart.</div>` +
+        '<div class="liste">' + ((r.eintraege || []).map(e => `<div data-sv="${e.nr}"><div class="kopf"><b>${esc(e.titel)}</b><span style="margin-left:auto;display:flex;align-items:center;gap:6px"><span class="marke">${ST[e.status] || esc(e.status)}</span>${e.status === "eingebaut" || e.status === "laeuft" ? "" : `<button class="ghost small" data-weg="verbesserungen:${e.nr}" aria-label="Löschen">🗑</button>`}</span></div>` +
           (e.erklaerung ? `<div class="small">${esc(e.erklaerung)}</div>` : "") +
           (e.gruende && e.gruende.length && e.status === "wartet_auf_jim" ? `<div class="small" style="color:var(--err)">${esc(e.gruende.join("; "))}</div>` : "") +
           (e.grund && e.status !== "eingebaut" ? `<div class="small muted">${esc(e.grund)}</div>` : "") +
@@ -2224,6 +2340,7 @@ async function menuZeige(t) {
           (e.status === "eingebaut" ? `<div style="margin-top:6px"><button class="small" data-svr="${e.nr}">↩ Rückgängig</button></div>` : "") +
           (e.status === "wartet_auf_jim" ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="primary small" data-sve="${e.nr}">Einbauen</button><button class="small" data-svn="${e.nr}">Nein</button></div>` : "") +
           `<div class="small msg5"></div></div>`).join("") || '<div class="muted small">Noch nichts – die erste Selbst-Verbesserung kommt heute Nacht.</div>') + '</div>';
+      wegKnoepfe(m, "verbesserungen");
       const tun = async (b, aktion, frage) => {
         if (frage && !confirm(frage)) return;
         const box = b.closest("[data-sv]"); box.querySelectorAll("button").forEach(x => x.disabled = true);
@@ -2256,18 +2373,20 @@ async function menuZeige(t) {
         <b>💬 ChatGPT-Plan</b><div class="liste"><div>${cg.angemeldet ? `<div class="kopf"><span>${cg.an ? (cg.pause_bis ? `⏸ Pause bis ${esc(cg.pause_bis)}` : "✓ Watson denkt damit") : "aus"}${cg.modell ? " · " + esc(cg.modell) : ""}</span><label class="small"><input type="checkbox" id="cgAn" ${cg.an ? "checked" : ""}> an</label></div>${cg.zustand === "kein_plan" ? '<div class="small" style="color:var(--err)">Kein passender Plan (Plus/Pro nötig)</div>' : ""}${cg.zustand === "neu_anmelden" ? '<div class="small" style="color:var(--err)">Bitte am Laptop neu anmelden</div>' : ""}`
           : '<div class="small muted">Nicht verbunden. Anmelden geht nur am Laptop (Seite Gehirne → „Mit ChatGPT anmelden“).</div>'}</div></div>
         <b>🔧 Wartungs-Team</b><div class="small muted">Findet Fehler in Watsons Programm. Repariert wird nur mit deinem Ja.</div><div class="liste" id="repListe">${(r.reparaturen || []).map(v => `<div data-r="${v.id}"><div class="kopf"><b>${esc(v.datei)}</b><span class="marke">Code-Rat ${v.ja}/${v.von} Ja</span></div><div class="small muted">Oberprüfer: ${v.ober && v.ober.wer ? esc(v.ober.wer) + (v.ober.urteil === true ? " ✅" : v.ober.urteil === false ? " ❌" : " ⏳ prüft noch") : "⏳ noch nicht gefragt"}</div><div class="small">${esc(v.erklaerung || v.fehler)}</div><div class="small muted">${esc(v.herkunft)} · ${esc(v.datum)}</div><div style="display:flex;gap:8px;margin-top:6px"><button class="primary small" data-ja="${v.id}" ${v.ja < 2 || !(v.ober && v.ober.urteil === true) ? "disabled title=\"Erst müssen 2 von 3 Gutachtern und der Oberprüfer zustimmen\"" : ""}>Ja, reparieren</button><button class="small" data-nein="${v.id}">Nein</button></div><div class="small msg4"></div></div>`).join("") || '<div class="muted small">Gerade nichts zu reparieren.</div>'}</div>
-        <b>💡 Ideenbuch</b><div class="small muted">Watsons Erfinder-Zeit: Ideen, die er sich nachts ausgedacht hat. Sag ihm, wie du sie findest – eingebaut wird nichts von selbst.</div><div class="liste" id="idListe">${(((r.ideen || {}).ideen) || []).slice(0, 15).map(i => `<div data-i="${i.id}"><div class="kopf"><b>${esc(i.titel)}</b><span class="marke">${i.bewertung ? "★".repeat(i.bewertung) : "–"}</span></div><div class="small">${esc(i.idee || "")}</div>${i.nutzen ? `<div class="small muted">Nutzen: ${esc(i.nutzen)}</div>` : ""}${i.probe ? `<div class="small muted">${i.probe.ok ? "✅ Probeprogramm lief" : "⚠ Probeprogramm gescheitert"}</div>` : ""}<div class="small muted">Nr. ${i.id} · ${esc(i.datum)}${i.status !== "neu" ? " · " + esc((r.ideen.urteile || {})[i.status] || i.status) : ""}</div>${i.status === "neu" ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="small" data-iu="gut">👍 Gut</button><button class="small" data-iu="nicht">👎 Nicht so</button><button class="primary small" data-iu="werkstatt">🛠 Einbauen lassen</button></div>` : ""}<div class="small msg5"></div></div>`).join("") || '<div class="muted small">Noch keine Ideen – die erste Erfinder-Zeit kommt heute Nacht.</div>'}</div>
-        <b>💭 Meinungsbuch</b><div class="liste">${((r.meinungen || {}).meinungen || []).map(x => `<div><b>${esc(x.thema)}</b> <span class="small muted">${"●".repeat(x.sicherheit)}${"○".repeat(5 - x.sicherheit)}</span><div class="small">${esc(x.meinung)}</div>${x.bibel ? `<div class="small muted">📖 ${esc(x.bibel)}</div>` : ""}${(x.verlauf || []).length ? `<div class="small muted">🔄 ${x.verlauf.length}× umgedacht</div>` : ""}</div>`).join("") || '<div class="muted small">Noch keine eigenen Meinungen.</div>'}</div>
-        <b>🩹 Fehlerbuch</b><div class="liste">${((r.fehler || {}).fehler || []).slice(0, 15).map(f => `<div data-f="${f.id}"><div class="small muted">${esc(f.datum)} · ${f.status === "gelernt" ? "✅ gelernt" : "⏳ offen"}</div><div class="small">${esc(f.was)}</div>${f.richtig ? `<div class="small"><span class="muted">Richtig:</span> ${esc(f.richtig)}</div>` : ""}${f.lehre ? `<div class="small">📒 ${esc(f.lehre)}</div>` : ""}${!f.richtig && f.art !== "tat" ? `<div style="display:flex;gap:6px;margin-top:4px"><input placeholder="Was wäre richtig?" data-fe="${f.id}"><button class="small" data-fs="${f.id}">OK</button></div>` : ""}</div>`).join("") || '<div class="muted small">Noch keine Fehler aufgeschrieben.</div>'}</div>`;
+        <div class="kopf"><b>💡 Ideenbuch</b><button class="ghost small" data-weg="ideen">🗑 Alle löschen</button></div><div class="small muted">Watson sucht nachts auf GitHub, womit er besser werden kann. Er schlägt höchstens eine Sache pro Nacht vor. Eingebaut wird nur, was du auswählst.</div>${(r.ideen || {}).suche && r.ideen.suche.datum ? `<div class="small muted">Zuletzt gesucht: ${esc(r.ideen.suche.datum)}${r.ideen.suche.fehler ? " · ⚠ nicht alles ging" : ""}</div>` : ""}${((r.ideen || {}).versionen || {}).geprueft ? `<div class="small muted">${r.ideen.versionen.neuer.length ? "Neuere Bausteine: " + r.ideen.versionen.neuer.map(v => `${esc(v.paket)} ${esc(v.hier)} → ${esc(v.neu)}`).join(" · ") : "✅ Geprüfte Bausteine sind aktuell."}</div>` : ""}<div class="liste" id="idListe">${(((r.ideen || {}).ideen) || []).slice(0, 15).map(i => `<div data-i="${i.id}"><div class="kopf"><b>${esc(i.titel)}</b><span style="margin-left:auto;display:flex;align-items:center;gap:6px"><span class="marke">${i.bewertung ? "★".repeat(i.bewertung) : "–"}</span><button class="ghost small" data-weg="ideen:${i.id}" aria-label="Löschen">🗑</button></span></div><div class="small">${esc(i.idee || "")}</div>${i.nutzen ? `<div class="small muted">Nutzen: ${esc(i.nutzen)}</div>` : ""}${i.projekt ? `${i.kritik ? `<div class="small muted">Haken: ${esc(i.kritik)}</div>` : ""}<div class="small"><a href="https://github.com/${esc(i.projekt)}" target="_blank" rel="noopener noreferrer">${esc(i.projekt)}</a></div>` : ""}${i.probe ? `<div class="small muted">${i.probe.ok ? "✅ Probeprogramm lief" : "⚠ Probeprogramm gescheitert"}</div>` : ""}<div class="small muted">Nr. ${i.id} · ${esc(i.datum)}${i.status !== "neu" ? " · " + esc((r.ideen.urteile || {})[i.status] || i.status) : ""}</div>${i.status === "neu" ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="small" data-iu="gut">👍 Gut</button><button class="small" data-iu="nicht">👎 Nicht so</button><button class="primary small" data-iu="werkstatt">🛠 Einbauen lassen</button></div>` : ""}<div class="small msg5"></div></div>`).join("") || '<div class="muted small">Keine Einträge. Watson sucht heute Nacht wieder.</div>'}</div>
+        <div class="kopf"><b>💭 Meinungsbuch</b><button class="ghost small" data-weg="meinungen">🗑 Alle löschen</button></div><div class="liste">${((r.meinungen || {}).meinungen || []).map(x => `<div><div class="kopf"><b>${esc(x.thema)}</b><button class="ghost small" data-weg="meinungen:${x.id}" aria-label="Löschen">🗑</button></div><span class="small muted">${"●".repeat(x.sicherheit)}${"○".repeat(5 - x.sicherheit)}</span><div class="small">${esc(x.meinung)}</div>${x.bibel ? `<div class="small muted">📖 ${esc(x.bibel)}</div>` : ""}${(x.verlauf || []).length ? `<div class="small muted">🔄 ${x.verlauf.length}× umgedacht</div>` : ""}</div>`).join("") || '<div class="muted small">Noch keine eigenen Meinungen.</div>'}</div>
+        <div class="kopf"><b>🩹 Fehlerbuch</b><button class="ghost small" data-weg="fehler">🗑 Alle löschen</button></div><div class="liste">${((r.fehler || {}).fehler || []).slice(0, 15).map(f => `<div data-f="${f.id}"><div class="kopf"><span class="small muted">${esc(f.datum)} · ${f.status === "gelernt" ? "✅ gelernt" : "⏳ offen"}</span><button class="ghost small" data-weg="fehler:${f.id}" aria-label="Löschen">🗑</button></div><div class="small">${esc(f.was)}</div>${f.richtig ? `<div class="small"><span class="muted">Richtig:</span> ${esc(f.richtig)}</div>` : ""}${f.lehre ? `<div class="small">📒 ${esc(f.lehre)}</div>` : ""}${!f.richtig && f.art !== "tat" ? `<div style="display:flex;gap:6px;margin-top:4px"><input placeholder="Was wäre richtig?" data-fe="${f.id}"><button class="small" data-fs="${f.id}">OK</button></div>` : ""}</div>`).join("") || '<div class="muted small">Noch keine Fehler aufgeschrieben.</div>'}</div>
+        <button class="small" data-weg="alles" style="margin-top:14px;color:var(--err)">🗑 Alles auf einmal löschen</button>`;
+      wegKnoepfe(m, "innen");
       $("#hzJetzt").onclick = async () => { $("#hzJetzt").textContent = "prüft …"; await hx("herz_jetzt"); setTimeout(() => menuZeige("innen"), 4000); };
       if ($("#cgAn")) $("#cgAn").onchange = e => hx("chatgpt_an", {an: e.target.checked});
       m.querySelectorAll("[data-fs]").forEach(b => b.onclick = async () => { const v = m.querySelector(`[data-fe="${b.dataset.fs}"]`).value.trim(); if (!v) return; await hx("fehler_erklaeren", {id: +b.dataset.fs, text: v}); menuZeige("innen"); });
       m.querySelectorAll("[data-iu]").forEach(b => b.onclick = async () => {
         const box = b.closest("[data-i]"), u = b.dataset.iu;
-        if (u === "werkstatt" && !confirm("Watson schreibt die Idee als Wunsch an die Werkstatt. Eingebaut wird sie erst in einer gemeinsamen Sitzung.")) return;
+        if (u === "werkstatt" && !confirm("Einbauen lassen? Watson setzt die Idee auf seine Wunschliste und versucht nachts vielleicht wirklich, sie in sich einzubauen. Zum Zurücknehmen lösche die Idee.")) return;
         box.querySelectorAll("button").forEach(x => x.disabled = true);
         const x = await hx("idee_bewerten", {id: +box.dataset.i, urteil: u});
-        box.querySelector(".msg5").textContent = x.error ? "⚠ " + x.error : "✓ " + ({gut: "Gefällt dir – Watson merkt es sich.", nicht: "Watson merkt sich, dass das nicht passt.", werkstatt: "Als Wunsch an die Werkstatt aufgeschrieben."})[u];
+        box.querySelector(".msg5").textContent = x.error ? "⚠ " + x.error : "✓ " + ({gut: "Gefällt dir – Watson merkt es sich.", nicht: "Watson merkt sich, dass das nicht passt.", werkstatt: "Steht auf der Wunschliste."})[u];
       });
       m.querySelectorAll("[data-ja],[data-nein]").forEach(b => b.onclick = async () => {
         const ja = !!b.dataset.ja, id = +(b.dataset.ja || b.dataset.nein), box = m.querySelector(`[data-r="${id}"]`);
@@ -2283,6 +2402,244 @@ async function menuZeige(t) {
       m.innerHTML = (ints.length ? `<b>Watsons eigene Interessen</b><div class="liste"><div>${ints.map(i => `<span class="marke" title="${esc(i.warum || "")}" style="display:inline-block;margin:3px 4px 3px 0">${esc(i.thema)}${i.gelernt ? " · " + i.gelernt : ""}</span>`).join("")}</div></div><b>Gelerntes</b>` : "") + '<div class="liste">' + ((r.eintraege || []).map(x => `<div><b>${esc(x.frage || x.titel || "")}</b><div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(x.antwort || x.kurz || x.text || "")}</div><div class="small muted">${esc(x.quelle || "")}</div></div>`).join("") || '<div class="muted">Noch leer.</div>') + "</div>";
     }
   } catch (e) { m.innerHTML = `<div class="muted">Fehler: ${esc(e.message)}</div>`; }
+  finally { m.style.minHeight = ""; }
+}
+// ================= Code-Werkstatt: Projekte und n8n-Abläufe mit einer Programmier-KI (codewerkstatt.py) =================
+// ---------- Kundengespräch: aufnehmen, sicher zum Laptop schicken, Auswertung ansehen (kundengespraech.py) ----------
+// Jedes Tonstück liegt im Handy-Speicher, bis der Laptop es bestätigt. Funkloch, Neuladen oder leerer Akku kosten so höchstens 5 Sekunden.
+const KG = {an: null, id: null, uhr: null, sendet: false, text: "", offline: false};
+let cwVor = "";                                      // vorbereiteter Auftrag für die Code-Werkstatt
+const KG_ST = {aufnahme: "⏺ Ton kommt noch", schreibt: "✍️ schreibt mit", denkt: "🧠 wertet aus", fertig: "✅ fertig", fehler: "⚠ bitte ansehen"};
+const kgZeit = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), z = n => String(n).padStart(2, "0"); return (h ? h + ":" : "") + z(Math.floor(s / 60) % 60) + ":" + z(s % 60); };
+function kgDb() { return new Promise((ok, nein) => { const r = indexedDB.open("walter-kunde", 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore("auf", {keyPath: "id"}); r.result.createObjectStore("ton", {keyPath: ["id", "nr"]}); };
+  r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); }); }
+async function kgSpeicher(laden, art, tun) {
+  const db = await kgDb();
+  try { return await new Promise((ok, nein) => { const t = db.transaction(laden, art), r = tun(t.objectStore(laden)); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => nein(t.error); }); }
+  finally { db.close(); }
+}
+const kgTonVon = id => IDBKeyRange.bound([id, 0], [id, Infinity]);
+async function kgWeg(id) { await kgSpeicher("ton", "readwrite", o => o.delete(kgTonVon(id))); await kgSpeicher("auf", "readwrite", o => o.delete(id)); }
+async function kgPost(pfad, daten) {                 // ohne api(): eine abgelaufene Anmeldung darf die Aufnahme nicht verdecken
+  const ton = daten instanceof Blob, r = await fetch(pfad, {method: "POST", credentials: "same-origin", headers: {"Content-Type": ton ? "application/octet-stream" : "application/json"}, body: ton ? daten : JSON.stringify(daten)});
+  if (r.status === 401 || r.status >= 500) throw new Error("später");
+  return r.json();
+}
+async function kgSenden() {
+  if (KG.sendet) return;
+  KG.sendet = true;
+  try {
+    for (const a of await kgSpeicher("auf", "readonly", o => o.getAll())) {
+      const laeuft = (KG.an && KG.an.id === a.id) || (navigator.locks && (await navigator.locks.query()).held.some(l => l.name === "kg-" + a.id));   // auch in einem anderen Fenster
+      const n = await kgPost("/api/handy/kg_neu", {id: a.id, titel: a.titel, art: a.art, einverstanden: a.einverstanden});
+      if (n.error) { await kgWeg(a.id); continue; }
+      let soll = n.erwartet, zu = false;
+      for (;;) {
+        const s = await kgSpeicher("ton", "readonly", o => o.get([a.id, soll]));
+        if (!s) break;
+        const r = await kgPost(`/api/kunde/ton?id=${a.id}&nr=${soll}`, s.ton);
+        if (r.erwartet === undefined) { zu = true; break; }          // auf dem Laptop gelöscht
+        if (r.error && r.erwartet === soll) { zu = true; break; }     // schon abgeschlossen oder zu groß
+        soll = r.erwartet;
+        await kgSpeicher("ton", "readwrite", o => o.delete(IDBKeyRange.bound([a.id, 0], [a.id, soll], false, true)));
+      }
+      if (laeuft && !zu) continue;
+      if (!laeuft) { await kgPost("/api/handy/kg_fertig", {id: a.id}); await kgWeg(a.id); if (menuOrt === "kunde" && KG.id === a.id) kgNeu(); }
+    }
+    KG.offline = false;
+  } catch (e) { KG.offline = true; }
+  KG.sendet = false; kgLeiste();
+  const rest = await kgSpeicher("auf", "readonly", o => o.count()).catch(() => 0);
+  clearTimeout(KG.sendUhr); if (rest) KG.sendUhr = setTimeout(kgSenden, 5000);
+}
+function kgLeiste() {                                // roter Knopf oben, solange aufgenommen wird
+  let b = $("#kgPille");
+  if (!KG.an) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("button"); b.id = "kgPille"; b.style.cssText = "position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:95;background:var(--err);color:#fff;border:0;border-radius:99px;padding:8px 16px;font-size:14px"; b.onclick = () => menuOeffnen("kunde"); document.body.append(b); }
+  b.style.display = menuOrt === "kunde" && $("#menuSeite").style.display !== "none" ? "none" : "";
+  b.textContent = (KG.an.rec.state === "paused" ? "❚❚ " : "● ") + kgZeit(kgDauer());
+}
+const kgDauer = () => KG.an ? (KG.an.summe + (KG.an.seit ? Date.now() - KG.an.seit : 0)) / 1000 : 0;
+async function kgWach() { try { if (KG.an && "wakeLock" in navigator && !KG.an.lock) { const l = KG.an.lock = await navigator.wakeLock.request("screen"); l.addEventListener("release", () => { if (KG.an) KG.an.lock = null; }); } } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") kgWach(); });
+addEventListener("beforeunload", e => { if (KG.an) e.preventDefault(); });
+async function kgStart(titel, art, einverstanden) {
+  if (GS.an) throw new Error("Beende zuerst das Gespräch mit " + name + ".");
+  const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
+  try {
+    const id = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, "0")).join("");
+    const typ = ["audio/webm;codecs=opus", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t));
+    const rec = new MediaRecorder(stream, {mimeType: typ, audioBitsPerSecond: 32000});
+    await kgSpeicher("auf", "readwrite", o => o.put({id, titel, art, einverstanden}));
+    const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(an);
+    const A = KG.an = {id, rec, stream, ctx, analyse: an, summe: 0, seit: Date.now(), nr: 0, laut: Date.now(), schreiben: Promise.resolve(), fehler: ""};
+    if (navigator.locks) navigator.locks.request("kg-" + id, () => new Promise(f => A.frei = f));
+    KG.id = id; KG.text = "";
+    rec.ondataavailable = e => {
+      if (!e.data.size) return;
+      const nr = A.nr++, ton = e.data;
+      A.schreiben = A.schreiben.then(() => kgSpeicher("ton", "readwrite", o => o.put({id, nr, ton}))).then(kgSenden, () => { A.fehler = "Der Handy-Speicher ist voll. Bitte beende die Aufnahme."; });
+    };
+    rec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); if (A.lock) A.lock.release().catch(() => {});
+      clearInterval(A.uhr); await A.schreiben; KG.an = null; if (A.frei) A.frei(); kgLeiste();
+      while (KG.sendet) await new Promise(r => setTimeout(r, 100));
+      kgSenden(); kgNeu();
+    };
+    stream.getAudioTracks()[0].onended = () => { if (rec.state !== "inactive") { A.fehler = "Das Mikrofon wurde getrennt."; rec.stop(); } };
+    rec.start(5000); A.uhr = setInterval(kgTakt, 250); kgWach();
+  } catch (e) { stream.getTracks().forEach(t => t.stop()); throw e; }
+}
+let kgTickt = 0;
+function kgTakt() {
+  const A = KG.an; if (!A) return;
+  const d = new Float32Array(A.analyse.fftSize); A.analyse.getFloatTimeDomainData(d);
+  const laut = Math.sqrt(d.reduce((s, x) => s + x * x, 0) / d.length), pause = A.rec.state === "paused";
+  if (laut > 0.004 || pause) A.laut = Date.now();
+  kgLeiste();
+  const z = $("#kgZeit"); if (!z) return;
+  z.textContent = kgZeit(kgDauer()); $("#kgPegel").style.width = (pause ? 0 : Math.min(100, Math.sqrt(laut) * 260)) + "%";
+  $("#kgMsg").textContent = A.fehler || (Date.now() - A.laut > 20000 ? "Ich höre gerade nichts. Liegt das Handy frei?" : KG.offline ? "Keine Verbindung zum Laptop. Ich nehme weiter auf und schicke den Ton später." : "");
+  if (++kgTickt % 40 === 0) hx("kg_zeigen", {id: A.id}).then(s => { const t = $("#kgMit"); if (t && s.zeilen && s.zeilen.length) t.textContent = s.zeilen.slice(-6).map(x => x[2]).join(" "); }).catch(() => {});
+}
+function kgNeu() { if (menuOrt === "kunde" && $("#menuSeite").style.display !== "none") menuZeige("kunde"); }
+async function kundeZeigen(m) {
+  clearTimeout(KG.uhr); kgLeiste();
+  if (KG.an) return kgAufnahme(m);
+  if (KG.id) return kgErgebnis(m);
+  const u = await hx("kg_liste").catch(() => ({gespraeche: [], weg: true})), wartet = await kgSpeicher("auf", "readonly", o => o.getAll()).catch(() => []);
+  m.innerHTML = `<div class="liste"><div><b>Neues Gespräch</b><div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
+      <input id="kgTitel" maxlength="80" autocomplete="off" placeholder="Name oder Firma des Kunden" aria-label="Name oder Firma des Kunden">
+      <label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="kgJa" style="width:22px;height:22px;flex:0 0 auto"><span>Alle im Raum haben Ja gesagt, dass ich aufnehme.</span></label>
+      <button class="primary" id="kgLos">● Gespräch aufnehmen</button>
+      <button id="kgDiktat">Selbst einsprechen, was besprochen wurde</button>
+      <div id="kgMsg" class="small" style="color:var(--err)"></div>
+      <div class="small muted">Ton und Mitschrift bleiben auf deinem Laptop. Für die Auswertung geht der Text an dein Claude. Namen, Nummern und Adressen werden vorher ersetzt, dabei kann aber einmal etwas durchrutschen.</div></div></div></div>
+    ${u.weg ? '<div class="small muted">Der Laptop ist nicht erreichbar. Aufnehmen geht trotzdem, der Ton wird später geschickt.</div>' : ""}${wartet.length ? `<div class="small muted">Noch auf dem Handy: ${wartet.length} Aufnahme(n), wird gerade geschickt.</div>` : ""}
+    <b>Gespräche</b><div class="liste">${u.gespraeche.map(g => `<div data-kg="${g.id}" role="button" tabindex="0"><b>${esc(g.titel || "Kundengespräch")}</b><div class="small muted">${new Date(g.zeit * 1000).toLocaleString([], {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"})} · ${kgZeit(g.dauer)} · ${KG_ST[g.status] || ""}</div></div>`).join("") || '<div class="muted small">Noch keine.</div>'}</div>`;
+  const los = async (art, ja) => {
+    m.querySelectorAll("button").forEach(b => b.disabled = true);
+    try { await kgStart($("#kgTitel").value.trim(), art, ja); kgNeu(); }
+    catch (e) { m.querySelectorAll("button").forEach(b => b.disabled = false); $("#kgMsg").textContent = e.name === "NotAllowedError" ? "Bitte erlaube dem Browser das Mikrofon." : "Die Aufnahme startet nicht: " + e.message; }
+  };
+  $("#kgLos").onclick = () => $("#kgJa").checked ? los("gespraech", true) : ($("#kgMsg").textContent = "Frag zuerst, ob du aufnehmen darfst, und setz das Häkchen. Heimlich aufnehmen ist strafbar.");
+  $("#kgDiktat").onclick = () => los("diktat", false);
+  m.querySelectorAll("[data-kg]").forEach(b => b.onclick = () => { KG.id = b.dataset.kg; kgNeu(); });
+}
+function kgAufnahme(m) {
+  const pause = KG.an.rec.state === "paused";
+  m.innerHTML = `<div style="text-align:center;padding:18px 0"><div class="small muted">${pause ? "Pause" : "● Aufnahme läuft"}</div><div id="kgZeit" style="font-size:44px;font-variant-numeric:tabular-nums">${kgZeit(kgDauer())}</div>
+      <div style="height:8px;border-radius:9px;background:var(--glass2);overflow:hidden"><div id="kgPegel" style="height:100%;width:0;background:var(--ok);transition:width .2s"></div></div></div>
+    <div id="kgMsg" class="small" style="color:var(--err)"></div>
+    <div style="display:flex;gap:8px"><button id="kgPause" style="flex:1">${pause ? "▶ Weiter" : "❚❚ Pause"}</button><button class="primary" id="kgEnde" style="flex:1">■ Fertig</button></div>
+    <div class="small muted">Leg das Handy offen auf den Tisch und lass den Bildschirm an.</div>
+    <div class="liste"><div><div class="small muted">Mitschrift (kommt etwas später)</div><div id="kgMit">…</div></div></div>`;
+  $("#kgPause").onclick = () => { const A = KG.an; if (!A) return; if (A.rec.state === "paused") { A.rec.resume(); A.seit = Date.now(); } else { A.rec.pause(); A.summe += Date.now() - A.seit; A.seit = 0; } kgAufnahme(m); };
+  $("#kgEnde").onclick = e => { e.target.disabled = true; if (KG.an && KG.an.rec.state !== "inactive") KG.an.rec.stop(); };
+}
+async function kgErgebnis(m) {
+  const id = KG.id, kopf = '<div style="display:flex;gap:8px"><button class="small" id="kgAlle">‹ Alle Gespräche</button><button class="ghost small" id="kgWeg" style="margin-left:auto" aria-label="Gespräch löschen">🗑</button></div>';
+  const s = await hx("kg_zeigen", {id}).catch(() => ({error: "Der Laptop ist nicht erreichbar. Die Aufnahme ist sicher auf dem Handy."})), e = s.ergebnis;
+  const block = (t, l) => l && l.length ? `<b>${t}</b><div class="liste"><div><ul style="margin:0;padding-left:18px">${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div></div>` : "";
+  if (s.error) m.innerHTML = kopf + `<div class="muted">${esc(s.error)}</div>`;
+  else m.innerHTML = kopf + `<div><b style="font-size:18px">${esc((e && e.titel) || s.titel || "Kundengespräch")}</b><div class="small muted">${s.titel && e && e.titel ? esc(s.titel) + " · " : ""}${kgZeit(s.dauer)} · ${KG_ST[s.status] || ""}${s.status === "schreibt" && s.dauer ? " " + Math.min(99, Math.round(100 * s.bis / s.dauer)) + " %" : ""}</div></div>
+    ${s.fehler ? `<div class="small" style="color:var(--err)">${esc(s.fehler)}</div>` : ""}
+    ${e ? `<div>${esc(e.kurz)}</div>` + Object.entries(s.arten).map(([k, t]) => { const l = e.punkte.filter(p => p.art === k); return l.length ? `<b>${esc(t)}</b><div class="liste">${l.map(p => `<details style="border:1px solid var(--line);border-radius:14px;padding:10px 12px"><summary>${esc(p.text)}</summary><div class="small muted" style="margin-top:6px">${kgZeit(p.zeit)} · „${esc(p.beleg)}“</div></details>`).join("")}</div>` : ""; }).join("")
+      + block("Vor dem Angebot klären", e.fragen) + block("Ideen von " + esc(name), e.ideen)
+      + `<b>Auftrag zum Bauen</b><textarea id="kgAuf" rows="8" style="width:100%">${esc(e.auftrag)}</textarea><button class="primary" id="kgBau">In die Code-Werkstatt</button><button id="kgKopie">Alles kopieren</button>` : ""}
+    ${s.status === "fertig" || s.status === "fehler" ? `<button class="ghost small" id="kgNoch">Neu auswerten</button>` : ""}<div id="kgMsg" class="small muted"></div>
+    ${s.zeilen.length ? `<details><summary>Ganze Mitschrift</summary><div class="small" style="margin-top:8px">${s.zeilen.map(z => `<div><span class="muted">${kgZeit(z[0])}</span> ${esc(z[2])}</div>`).join("")}</div></details>` : ""}
+    <div class="small muted">Die KI kann sich irren. Tippe auf einen Punkt, um die Stelle im Gespräch zu sehen.${s.ton ? ` Der Ton wird nach ${s.ton_tage} Tagen gelöscht.` : ""}</div>`;
+  const k = (q, f) => { const b = $(q); if (b) b.onclick = f; };
+  k("#kgAlle", () => { KG.id = null; kgNeu(); });
+  k("#kgWeg", async () => { if (!confirm("Gespräch mit Ton, Mitschrift und Auswertung löschen?")) return; const x = await hx("kg_loeschen", {id}).catch(() => ({error: "Der Laptop ist nicht erreichbar."})); if (x.error && !s.error) { $("#kgMsg").textContent = "⚠ " + x.error; return; } if (!x.error) await kgWeg(id); KG.id = null; kgNeu(); });
+  k("#kgNoch", async () => { const x = await hx("kg_nochmal", {id}); if (x.error) $("#kgMsg").textContent = "⚠ " + x.error; else kgNeu(); });
+  k("#kgBau", () => { cwVor = $("#kgAuf").value; cwNr = null; menuOeffnen("werkstatt"); });
+  k("#kgKopie", async () => {
+    const t = [e.titel, e.kurz, ...Object.entries(s.arten).map(([a, n]) => { const l = e.punkte.filter(p => p.art === a); return l.length ? n + ":\n" + l.map(p => "- " + p.text).join("\n") : ""; }), e.fragen.length ? "Vor dem Angebot klären:\n" + e.fragen.map(x => "- " + x).join("\n") : "", e.ideen.length ? "Ideen:\n" + e.ideen.map(x => "- " + x).join("\n") : "", "Auftrag:\n" + $("#kgAuf").value].filter(Boolean).join("\n\n");
+    try { await navigator.clipboard.writeText(t); $("#kgMsg").textContent = "✓ Kopiert."; } catch (x) { $("#kgMsg").textContent = "Kopieren ging nicht."; }
+  });
+  if (!s.error && s.status !== "fertig" && s.status !== "fehler") KG.uhr = setTimeout(async function warte() {
+    if (menuOrt !== "kunde" || KG.id !== id || $("#menuSeite").style.display === "none") return;
+    const x = await hx("kg_zeigen", {id}).catch(() => null);
+    if (x && (x.status !== s.status || x.zeilen.length !== s.zeilen.length)) return kgNeu();
+    KG.uhr = setTimeout(warte, 3000);
+  }, 3000);
+}
+let cwNr = null, cwUhr = null;                    // offene Aufgabe; null = Übersicht
+const CW_ST = {arbeitet: "⏳ arbeitet", prueft: "🔎 wird geprüft", bereit: "👀 bereit zum Ansehen", antwort: "💬 Antwort da", fehler: "⚠ bitte ansehen",
+               uebernommen: "✅ übernommen", zurueckgenommen: "↩ zurückgenommen"};
+function cwNeu() { if (menuOrt === "werkstatt" && $("#menuSeite").style.display !== "none") menuZeige("werkstatt"); }
+const cwKis = (u, an) => u.kis.map(k => `<option value="${esc(k.id)}"${k.id === an ? " selected" : ""}>${esc(k.name)}</option>`).join("") + '<option disabled>Codex (ChatGPT): kommt später</option>';
+async function cwTun(m, aktion, daten, danach) {
+  m.querySelectorAll("button").forEach(b => b.disabled = true);
+  const x = await hx(aktion, daten);
+  if (x.error) { m.querySelectorAll("button").forEach(b => b.disabled = false); $("#cwMsg").textContent = "⚠ " + x.error; return; }
+  if (danach) danach(x);
+  cwNeu();
+}
+async function werkstattZeigen(m) {
+  clearTimeout(cwUhr);
+  const u = await hx("cw_uebersicht");
+  if (u.error) { m.innerHTML = `<div class="muted">${esc(u.error)}</div>`; return; }
+  if (cwNr) return cwAufgabe(m, u);
+  m.innerHTML = (u.claude ? "" : '<div class="small" style="color:var(--err)">Claude Code ist auf dem Laptop nicht eingerichtet.</div>') +
+    `<div class="liste"><div><b>Neue Aufgabe</b><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      <select id="cwPro" aria-label="Projekt">${u.projekte.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}<option value="+">＋ Neues Projekt …</option></select>
+      <select id="cwKi" aria-label="KI">${cwKis(u, "claude:sonnet")}</select>
+      <textarea id="cwText" rows="4" style="width:100%" placeholder="Was soll gebaut, geändert oder erklärt werden?"></textarea>
+      <button class="primary" id="cwLos">Los geht’s</button><div class="small muted" id="cwMsg">Die KI arbeitet in einer Kopie. Dein Projekt ändert sich erst, wenn du auf „Übernehmen“ tippst.</div>${u.kis.some(k => k.id === "hermes:gratis") ? '<div class="small muted">Hermes schont dein Claude-Abo. Er schickt Teile des Projekts an kostenlose KIs, und manche Anbieter dürfen damit lernen. Für Privates nimm lieber Claude.</div>' : ""}</div></div></div>
+    <b>Aufgaben</b><div class="liste">${u.aufgaben.map(a => `<div data-cw="${a.nr}" role="button" tabindex="0"><div class="kopf"><b>${esc(a.titel)}</b></div><div class="small muted">${esc(a.projekt)} · ${CW_ST[a.status] || ""}${a.dateien ? ` · ${a.dateien} ${a.dateien === 1 ? "Datei" : "Dateien"}` : ""}</div></div>`).join("") || '<div class="muted small">Noch keine Aufgaben.</div>'}</div>
+    <b>⚡ n8n-Abläufe</b><div class="liste">${!u.n8n ? '<div class="muted small">n8n ist auf dem Laptop gerade nicht installiert.</div>' : u.ablaeufe.map((x, i) => `<div><div class="kopf"><b>${esc(x.name || x.pfad)}</b><button class="small" data-i="${i}">▶ Starten</button></div><div class="small muted">${esc(x.beschreibung || "")}</div><div class="small erg" style="white-space:pre-wrap"></div></div>`).join("") || '<div class="muted small">Noch keine Abläufe. Wähle oben „n8n-Abläufe“ und beschreibe, was automatisch passieren soll.</div>'}</div>`;
+  if (cwVor) { $("#cwText").value = cwVor; $("#cwText").rows = 10; cwVor = ""; }
+  $("#cwPro").onchange = async e => {
+    if (e.target.value !== "+") return;
+    const n = prompt("Wie soll das neue Projekt heißen?"); e.target.selectedIndex = 0;
+    if (n) await cwTun(m, "cw_projekt", {name: n});
+  };
+  $("#cwLos").onclick = () => $("#cwPro").value === "+" ? null : cwTun(m, "cw_starten", {projekt: $("#cwPro").value, ki: $("#cwKi").value, text: $("#cwText").value}, x => { cwNr = x.nr; });
+  m.querySelectorAll("[data-cw]").forEach(b => b.onclick = () => { cwNr = +b.dataset.cw; cwNeu(); });
+  m.querySelectorAll("[data-i]").forEach(b => b.onclick = async () => {
+    const erg = b.closest("div").parentNode.querySelector(".erg"); erg.textContent = "läuft …";
+    const x = await hx("ablauf_starten", {pfad: u.ablaeufe[+b.dataset.i].pfad});
+    let txt = x.error || x.text || ""; try { const j = JSON.parse(txt); txt = j.text ? `${j.text}${j.ref ? "\n— " + j.ref : ""}` : txt; } catch (e) {}
+    erg.textContent = txt;
+  });
+}
+async function cwAufgabe(m, u) {
+  const a = await hx("cw_aufgabe", {nr: cwNr});
+  if (a.error) { cwNr = null; return werkstattZeigen(m); }
+  const an = a.status === "arbeitet" || a.status === "prueft", zu = a.status === "uebernommen" || a.status === "zurueckgenommen", g = a.geprueft;
+  const ART = {neu: "neu", geloescht: "gelöscht", geaendert: "geändert"}, nein = g && !g.ok && g.stand === a.stand;
+  m.innerHTML = `<div style="display:flex;gap:8px"><button class="small" id="cwAlle">‹ Alle Aufgaben</button><button class="ghost small" id="cwWeg" style="margin-left:auto" aria-label="Aufgabe löschen">🗑</button></div>
+    <div><b>${esc(a.titel)}</b><div class="small muted">${esc(a.projekt)} · ${CW_ST[a.status] || ""}${a.schritt ? " · " + esc(a.schritt) : ""}</div></div>
+    <div class="liste">${a.verlauf.map(v => `<div style="${v.rolle === "nutzer" ? "margin-left:28px;background:var(--accentSoft)" : ""}"><div class="small muted">${v.rolle === "nutzer" ? "Du" : v.rolle === "ki" ? "KI" : "Werkstatt"}</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(v.text)}</div></div>`).join("")}</div>` +
+    (a.dateien.length ? `<b>Änderungen</b><div class="liste">${a.dateien.map((x, i) => `<details data-cd="${i}" style="border:1px solid var(--line);border-radius:14px;padding:10px 12px"><summary style="overflow-wrap:anywhere">${esc(x.datei)} <span class="small muted">${ART[x.art]} · +${x.plus} −${x.minus}</span></summary><div class="small" style="overflow-x:auto;margin-top:8px"></div></details>`).join("")}</div>` : "") +
+    `<div id="cwMsg" class="small" style="color:var(--err)"></div>` +
+    (an ? '<button id="cwStopp">■ Anhalten</button>' : a.status === "uebernommen" ? '<button id="cwRueck">↩ Rückgängig machen</button>' : zu ? "" :
+      (a.dateien.length ? (nein ? '<button class="primary" id="cwNach">Einwände beheben lassen</button><button id="cwTrotz">Trotzdem übernehmen</button>' : '<button class="primary" id="cwUeb">✓ Prüfen und übernehmen</button>') : "") +
+      `<textarea id="cwText" rows="3" style="width:100%" placeholder="Antworten oder etwas ändern lassen …"></textarea><div style="display:flex;gap:8px"><select id="cwKi" aria-label="KI" style="flex:1">${cwKis(u, a.ki)}</select><button id="cwSend">Senden</button></div>`);
+  const k = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  k("#cwAlle", () => { cwNr = null; cwNeu(); });
+  k("#cwWeg", () => confirm(a.status === "uebernommen" ? "Aufgabe löschen? Die Änderungen bleiben im Projekt, lassen sich dann aber nicht mehr zurücknehmen." : "Aufgabe und ihre Änderungen löschen? Dein Projekt bleibt, wie es ist.") && cwTun(m, "cw_loeschen", {nr: a.nr}, () => { cwNr = null; }));
+  k("#cwStopp", () => cwTun(m, "cw_anhalten", {nr: a.nr}));
+  k("#cwRueck", () => confirm("Die übernommenen Änderungen zurücknehmen?") && cwTun(m, "cw_rueckgaengig", {nr: a.nr}));
+  k("#cwUeb", () => cwTun(m, "cw_uebernehmen", {nr: a.nr}));
+  k("#cwTrotz", () => confirm("Nicht alle Prüfer sagen Ja. Trotzdem in dein Projekt übernehmen? Du kannst es danach rückgängig machen.") && cwTun(m, "cw_uebernehmen", {nr: a.nr, trotzdem: true}));
+  k("#cwNach", () => cwTun(m, "cw_schreiben", {nr: a.nr, ki: $("#cwKi").value, text: "Die Prüfer haben Einwände. Behebe sie, soweit sie berechtigt sind:\n" + g.text}));
+  k("#cwSend", () => cwTun(m, "cw_schreiben", {nr: a.nr, ki: $("#cwKi").value, text: $("#cwText").value}));
+  m.querySelectorAll("[data-cd]").forEach(d => d.ontoggle = async () => {
+    const z = d.querySelector("div"); if (!d.open || z.textContent) return;
+    const x = await hx("cw_unterschied", {nr: a.nr, datei: a.dateien[+d.dataset.cd].datei});
+    z.innerHTML = x.error ? esc(x.error) : x.text.split("\n").filter(l => !/^(diff |index |--- |\+\+\+ |new file|deleted file)/.test(l)).map(l => `<div style="white-space:pre;font-family:monospace;${l[0] === "+" ? "background:var(--okSoft)" : l[0] === "-" ? "background:var(--errSoft)" : ""}">${esc(l) || " "}</div>`).join("") + (x.gekuerzt ? "… (gekürzt)" : "");
+  });
+  if (an) cwUhr = setTimeout(async function warte() {      // nur den Zustand holen, solange die KI arbeitet
+    if (menuOrt !== "werkstatt" || cwNr !== a.nr || $("#menuSeite").style.display === "none") return;
+    const x = await hx("cw_aufgabe", {nr: a.nr}).catch(() => null);
+    if (x && (x.status !== a.status || x.schritt !== a.schritt)) return cwNeu();
+    cwUhr = setTimeout(warte, 3000);
+  }, 3000);
 }
 // ================= Sicherheit (Schlüssel, Tresor, Vertrauensstufe, Passwort) =================
 let bestaetigtUhr = null;
@@ -2336,9 +2693,14 @@ async function sicherheitZeigen(m) {
   g.innerHTML = `<div class="hinweis gut" id="sUhr"></div>
     <b>API-Schlüssel &amp; Tresor</b><div class="small muted">Schlüssel kannst du hier eintragen, ändern und löschen. Ansehen geht nur am Laptop.</div><div class="liste" id="sSchl"></div>
     <div class="liste"><div><b>Eigenen Schlüssel hinzufügen</b><input id="sNeuName" placeholder="Name, z. B. Wetterdienst" style="margin-top:8px"><input id="sNeuWert" type="password" placeholder="Schlüssel" autocomplete="off" style="margin-top:8px"><button class="primary small" id="sNeuBtn" style="margin-top:8px">Speichern</button><div class="small" id="sNeuMsg"></div></div></div>
+    <b>Wächter und Datenschutz</b><div class="liste">
+      <div><label class="kopf" style="cursor:pointer"><input type="checkbox" id="sDs" ${s.datenschutz ? "checked" : ""} style="width:22px;height:22px;accent-color:var(--accent)"><b>Datenschutz</b></label>
+      <div class="small muted" style="margin-top:6px">Ersetzt persönliche Daten durch Platzhalter, bevor etwas an ein Gehirn im Internet geht. Aus: Gespräche, Notizen und Dokumente gehen ungeschützt raus, auch an fremde Gratis-Gehirne.</div></div>
+      <div><label class="kopf" style="cursor:pointer"><input type="checkbox" id="sWae" ${s.waechter && s.datenschutz ? "checked" : ""} ${s.datenschutz ? "" : "disabled"} style="width:22px;height:22px;accent-color:var(--accent)"><b>Wächter auch bei deinem eigenen Claude und ChatGPT</b></label>
+      <div class="small muted" style="margin-top:6px">Geht nur, wenn der Datenschutz an ist.</div><div class="small" id="sSchutzMsg"></div></div></div>
     <b>System-Werkzeuge</b><div class="liste"><div><label class="kopf" style="cursor:pointer"><input type="checkbox" id="sSys" ${s.use_system ? "checked" : ""} style="width:22px;height:22px;accent-color:var(--accent)"><b>Windows-Auskunft und PowerShell erlauben</b></label>
       <div class="small muted" style="margin-top:6px">Auch dann fragt Watson vor <b>jeder</b> Nutzung und erklärt kurz, was er tun will. Gefährliche Befehle bleiben gesperrt, ohne Administratorrechte.</div><div class="small" id="sSysMsg"></div></div></div>
-    <b>Laptop neu starten</b><div class="liste"><div><div class="small muted" id="sNeuInfo">Der Laptop startet neu, Windows meldet dich danach selbst an und sperrt sofort den Bildschirm. Nach etwa einer Minute ist Walter hier wieder erreichbar.</div><button class="small" id="sNeustart" style="margin-top:8px">Laptop jetzt neu starten</button><div class="small" id="sNeuMsg"></div></div></div>
+    <b>Laptop neu starten</b><div class="liste"><div><div class="small muted" id="sNeuInfo">Der Laptop startet neu, Windows meldet dich danach selbst an und sperrt sofort den Bildschirm. Nach etwa einer Minute ist Watson hier wieder erreichbar.</div><button class="small" id="sNeustart" style="margin-top:8px">Laptop jetzt neu starten</button><div class="small" id="sNeuMsg"></div></div></div>
     <b>Zwei-Schritt-Anmeldung</b><div class="liste" id="s2fa"></div>
     <b>Vertrauensstufe</b><div class="liste" id="sVert"></div>
     <b>Passwort ändern</b><div class="liste"><div><input id="sPw1" type="password" autocomplete="new-password" placeholder="Neues Passwort (mind. 12 Zeichen)"><input id="sPw2" type="password" autocomplete="new-password" placeholder="Wiederholen" style="margin-top:8px"><button class="primary small" id="sPwBtn" style="margin-top:8px">Passwort speichern</button><div class="small" id="sPwMsg"></div><div class="small muted" style="margin-top:6px">Danach werden alle anderen Geräte abgemeldet.</div></div></div>`;
@@ -2362,15 +2724,23 @@ async function sicherheitZeigen(m) {
     const r = await sx("schluessel_setzen", {name: $("#sNeuName").value, wert: $("#sNeuWert").value});
     $("#sNeuMsg").textContent = r.error || "✓ Gespeichert"; if (!r.error) setTimeout(() => menuZeige("sicherheit"), 900);
   };
+  const schutzSetzen = async (feld, was, warnung) => {
+    const an = feld.checked;
+    if (!an && !confirm(warnung)) { feld.checked = true; return; }
+    try { const r = await sx("schutz_setzen", {was, an}); if (r.error) throw new Error(r.error); menuZeige("sicherheit"); }
+    catch (err) { feld.checked = !an; $("#sSchutzMsg").textContent = err.message || "Nicht geändert."; }
+  };
+  $("#sDs").onchange = e => schutzSetzen(e.target, "datenschutz", "Datenschutz ganz ausschalten?\n\nDann gehen Namen, Adressen, Notizen und Dokumente ungeschützt an alle Gehirne im Internet, auch an fremde Gratis-Gehirne und nachts bei Hintergrund-Aufgaben.");
+  $("#sWae").onchange = e => schutzSetzen(e.target, "waechter", "Wächter ausschalten?\n\nDann gehen Gespräche mit deinem eigenen Claude oder ChatGPT ungeschützt raus. Fremde Gehirne und Dokumente bleiben geschützt.");
   $("#sSys").onchange = async e => {
     if (e.target.checked && !confirm("System-Werkzeuge erlauben?\n\nWatson darf dann Windows-Informationen abfragen und einzelne PowerShell-Befehle ausführen. Vor JEDER Nutzung fragt er dich und erklärt, was er tun will.")) { e.target.checked = false; return; }
     const r = await sx("system_setzen", {an: e.target.checked}); $("#sSysMsg").textContent = r.error || (r.an ? "✓ Erlaubt – Watson fragt vor jeder Nutzung." : "✓ Ausgeschaltet.");
   };
   sx("neustart_status").then(r => { if (r && r.auto_anmeldung !== true) $("#sNeuInfo").innerHTML += `<div class="hinweis schlecht" style="margin-top:6px">Achtung: Die automatische Anmeldung nach Neustart ist in Windows ${r.auto_anmeldung === false ? "ausgeschaltet" : "nicht eingeschaltet"}. Dann wartet der Laptop nach dem Neustart auf dich. Einschalten am Laptop: Einstellungen → Konten → Anmeldeoptionen → „Meine Anmeldeinformationen verwenden …“.</div>`; });
   $("#sNeustart").onclick = async () => {
-    if (!confirm("Laptop jetzt neu starten?\n\nOffene Programme am Laptop werden geschlossen. Windows meldet dich danach selbst an und sperrt den Bildschirm. Walter ist nach etwa einer Minute wieder erreichbar.")) return;
+    if (!confirm(`Laptop jetzt neu starten?\n\nOffene Programme am Laptop werden geschlossen. Windows meldet dich danach selbst an und sperrt den Bildschirm. ${name} ist nach etwa einer Minute wieder erreichbar.`)) return;
     const r = await sx("laptop_neustart");
-    $("#sNeuMsg").textContent = r.error || `✓ Der Laptop startet in ${r.sekunden} Sekunden neu. Walter meldet sich gleich wieder.`;
+    $("#sNeuMsg").textContent = r.error || `✓ Der Laptop startet in ${r.sekunden} Sekunden neu. Watson meldet sich gleich wieder.`;
   };
   zweistufeZeigen(s);
   const v = await sx("vertrauen"); const stufen = v.stufen || {};
@@ -2436,16 +2806,65 @@ function zweistufeZeigen(s) {
   };
 }
 async function gespraechLaden(id) {
+  if (beschaeftigt) { menuSchliessen(); blase("Watson antwortet gerade noch – einen Moment, dann kannst du das Gespräch wechseln.", "Hinweis"); return; }
   const r = await hx("gespraech", {id});
   chatId = id; try { localStorage.setItem("watsonChat", chatId); } catch (e) {}
   $("#chat").innerHTML = "";
   for (const n of r.nachrichten || []) blase(n.content || "", n.role === "user" ? "" : name, n.role === "user" ? "user" : "");
-  $("#menuSeite").style.display = "none";
+  menuSchliessen();
 }
 $("#menuBtn").onclick = () => menuOeffnen();
-$("#menuZu").onclick = () => { $("#menuSeite").style.display = "none"; };
-document.querySelectorAll("#menuSeite .kachel button").forEach(b => b.onclick = () => menuZeige(b.dataset.t));
-$("#abBtn2").onclick = () => { $("#menuSeite").style.display = "none"; $("#abBtn").click(); };
+$("#menuZu").onclick = menuSchliessen;
+$("#menuZurueck").onclick = () => menuOeffnen();
+$("#menuPlus").onclick = $("#mnNeu").onclick = mnNeuesGespraech;
+$("#mnAlle").onclick = () => menuOeffnen("gespraeche");
+document.querySelectorAll("#menuStart [data-t]").forEach(b => b.onclick = () => menuOeffnen(b.dataset.t));
+$("#abBtn2").onclick = () => { menuSchliessen(); $("#abBtn").click(); };
+
+// ================= Zurück-Taste / Zurück-Wischen (25.12.2026, Wunsch Jim) =================
+// Jede offene Ebene hat einen Eintrag im Browser-Verlauf. „Zurück“ schließt nur die oberste. Ganz unten liegt ein
+// Eintrag für den Chat: dort kommt erst ein Hinweis, das nächste „Zurück“ verlässt die Seite.
+const zSichtbar = s => getComputedStyle($(s)).display !== "none";
+const Z_EBENEN = [                              // oberste zuerst: [ist offen?, schließen]
+  [() => $("#gSeite").classList.contains("offen"), () => gZu()],
+  [() => zSichtbar("#bibelSeite") && $("#bbWahl").classList.contains("offen"), () => bbWahlZu()],
+  [() => zSichtbar("#bibelSeite") && $("#bbMark").classList.contains("offen"), () => $("#bbMarkZu").click()],
+  [() => zSichtbar("#bibelSeite"), () => $("#bibelZu").click()],
+  [() => zSichtbar("#videoSeite"), () => $("#vdZu").click()],
+  [() => zSichtbar("#stimmeSeite"), () => $("#stimmeZu").click()],
+  [() => zSichtbar("#menuSeite") && !!menuOrt, () => menuOeffnen()],
+  [() => zSichtbar("#menuSeite"), () => menuSchliessen()],
+  [() => $("#plusMenu").classList.contains("open"), () => $("#plusMenu").classList.remove("open")],
+];
+const ZT = {ist: (history.state && history.state.ebene) || 0, getippt: false, warte: null, uhr: null};
+function zAbgleich() {
+  if (!ZT.getippt || ZT.warte) return;          // ohne Antippen überspringt der Browser neue Einträge
+  const soll = 1 + Z_EBENEN.filter(([offen]) => offen()).length;
+  while (ZT.ist < soll) history.pushState({ebene: ++ZT.ist}, "");
+  if (ZT.ist > soll) {                          // mit ✕ geschlossen -> überzählige Einträge abbauen
+    const weg = soll - ZT.ist; ZT.ist = soll;
+    ZT.warte = setTimeout(() => { ZT.warte = null; zAbgleich(); }, 800);
+    history.go(weg);
+  }
+}
+const zBald = () => { clearTimeout(ZT.uhr); ZT.uhr = setTimeout(zAbgleich, 30); };
+if (!LAPTOP_BIBEL) {
+  document.addEventListener("click", () => { ZT.getippt = true; zBald(); }, true);
+  const b = new MutationObserver(zBald);
+  ["#gSeite", "#bibelSeite", "#bbWahl", "#bbMark", "#videoSeite", "#stimmeSeite", "#menuSeite", "#plusMenu"].forEach(s => b.observe($(s), {attributes: true, attributeFilter: ["class", "style"]}));
+  window.addEventListener("popstate", e => {
+    const n = (e.state && e.state.ebene) || 0;
+    if (ZT.warte) { clearTimeout(ZT.warte); ZT.warte = null; ZT.ist = n; zBald(); return; }
+    let schritte = ZT.ist - n; ZT.ist = n;
+    if (document.querySelector(".ov")) { zAbgleich(); return; }      // offene Erlaubnis-Frage: erst antworten
+    if (schritte < 0) { zBald(); return; }
+    while (schritte-- > 0) {
+      const oben = Z_EBENEN.find(([offen]) => offen());
+      if (!oben) { ZT.getippt = false; toast(`Noch einmal zurück, um ${name} zu verlassen.`); break; }
+      oben[1]();
+    }
+  });
+}
 
 // ================= Plus-Menü: Dateien vom Handy =================
 let anhang = null;

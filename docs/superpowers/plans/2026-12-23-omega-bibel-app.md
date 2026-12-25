@@ -4,23 +4,23 @@
 
 **Goal:** Walters Bibel-Abteilung als eigenständige, offline laufende Windows-App „Omega-Bibel“ (eigenes Git-Projekt), frei von Urheberrechtsproblemen, mit Copy-Paste-KI, EN|DE-Schalter, weiteren gemeinfreien deutschen Bibeln, Selbst-Download unfreier Zusatz-Module und einmaliger Datenübernahme aus Walter.
 
-**Architecture:** Einmalige Kopie (Weg B) der Walter-Module `bibel.py`, `bibliothek.py`, `schule.py` und des Bibel-Teils von `handy.html` in ein neues Projekt `C:\Users\jimme\Code\omega-bibel`. Ein kleiner Python-Server (nur 127.0.0.1, zufälliger Port, Einmal-Schlüssel) liefert `omega.html` und `/api/<aktion>`; pywebview zeigt ihn als Fenster. Mitgelieferte Daten unter `app/daten/`, Nutzerdaten unter `%LOCALAPPDATA%\OmegaBibel\`.
+**Architecture:** Einmalige Kopie (Weg B) der Walter-Module `bibel.py`, `bibliothek.py`, `schule.py` und des Bibel-Teils von `handy.html` in ein neues Projekt `C:\Users\NAME\Code\omega-bibel`. Ein kleiner Python-Server (nur 127.0.0.1, zufälliger Port, Einmal-Schlüssel) liefert `omega.html` und `/api/<aktion>`; pywebview zeigt ihn als Fenster. Mitgelieferte Daten unter `app/daten/`, Nutzerdaten unter `%LOCALAPPDATA%\OmegaBibel\`.
 
 **Tech Stack:** Python 3.12, pywebview, pysword 0.2.8 (MIT; SWORD zText/zCom lesen), pytest, Node nur für `node --check` der Seite, PowerShell-Installer wie bei W.
 
-**Spec:** `C:\Users\jimme\Code\watson\docs\superpowers\specs\2026-12-23-omega-bibel-app-design.md`
+**Spec:** `C:\Users\NAME\Code\watson\docs\superpowers\specs\2026-12-23-omega-bibel-app-design.md`
 
 ## Global Constraints
 
 - Nichts Unfreies im Projekt oder Installer: KingComments, GerStrongsGreek (CC BY-NC-ND 4.0), Schlachter 1951, NeÜ, Leonberger nur als Selbst-Download in `%LOCALAPPDATA%\OmegaBibel\module\`.
 - GerStrongsGreek: Text nie verändern/übersetzen (keine Copy-Paste-/Übersetzungsknöpfe).
 - Kein Aufruf von Claude Code, kein API-Schlüssel, kein Kontingent – KI nur über Copy-Paste.
-- Walter (`C:\Users\jimme\Code\watson`, installiert in `AppData\Local\Programs\Watson`) bleibt unverändert, außer Task 11.
+- Walter (`C:\Users\NAME\Code\watson`, installiert in `AppData\Local\Programs\Watson`) bleibt unverändert, außer Task 11.
 - Server hört nur auf 127.0.0.1; ohne gültigen Einmal-Schlüssel/Sitzungs-Cookie 401.
 - Lizenzen: Code GPL v3; Omega-Bibel und eigene Übersetzungen CC BY-SA 4.0; CC BY/CC BY-SA-Quellen namentlich nennen (QUELLEN.md + „Über“-Seite).
 - Kein GitHub-Upload ohne Jims ausdrückliches Ja.
 - Alles UTF-8; Pfade mit Leerzeichen müssen funktionieren.
-- Python im Projekt: `C:\Users\jimme\Code\omega-bibel\.venv` (eigene venv, ARM64-Windows).
+- Python im Projekt: `C:\Users\NAME\Code\omega-bibel\.venv` (eigene venv, ARM64-Windows).
 
 ## Review Focus
 
@@ -42,7 +42,7 @@
 - Produces: `orte.INHALT: Path` (= `app/daten`), `orte.NUTZER: Path` (= `%LOCALAPPDATA%\OmegaBibel`, wird angelegt), `orte.nutzer(name: str) -> Path`.
 - Produces: `bibel.ORDNER = orte.INHALT / "bibel"`, `bibel.OMEGA_ORDNER = ORDNER / "omega"` (ersetzt `WALTER_ORDNER`; interner Schlüssel bleibt `"walter"`), `bibel.MARK_DATEI = orte.nutzer("bibel_markierungen.json")`, `bibel.NOTIZ_DATEI = orte.nutzer("bibel_notizen.json")`; Lexikon-Deutsch liest zuerst `orte.nutzer("lexikon_de.json")`, dann `orte.INHALT/"uebersetzt"/"lexikon_de.json"`.
 
-- [ ] **Step 1:** `git init C:\Users\jimme\Code\omega-bibel`, venv anlegen, `requirements.txt` = `pywebview`, `pysword==0.2.8`, `pytest`; `.gitignore` = `.venv/`, `__pycache__/`, `*.pyc`, `ausgabe/`.
+- [ ] **Step 1:** `git init C:\Users\NAME\Code\omega-bibel`, venv anlegen, `requirements.txt` = `pywebview`, `pysword==0.2.8`, `pytest`; `.gitignore` = `.venv/`, `__pycache__/`, `*.pyc`, `ausgabe/`.
 - [ ] **Step 2:** Daten und `bibel.py` kopieren (Liste oben), `tests/test_bibel.py` aus Walter kopieren; `conftest.py` setzt `LOCALAPPDATA` auf `tmp_path` und fügt `app/` in `sys.path` ein.
 - [ ] **Step 3: Failing test** in `tests/test_bibel.py`:
 

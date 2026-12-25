@@ -8,11 +8,11 @@
 
 **Tech Stack:** Python 3 (Watson-.venv), onnxruntime + tokenizers + huggingface_hub (schon vorhanden), pytest (nur zum Entwickeln), pywebview-Oberfläche (HTML/JS).
 
-**Spec:** `C:\Users\jimme\Code\watson\docs\superpowers\specs\2026-12-03-datenschutz-waechter-design.md`
+**Spec:** `C:\Users\NAME\Code\watson\docs\superpowers\specs\2026-12-03-datenschutz-waechter-design.md`
 
 ## Global Constraints
 
-- Arbeitsordner: `C:\Users\jimme\AppData\Local\Programs\Watson` (im Folgenden `W\`). Der Klon `C:\Users\jimme\Code\watson` wird NICHT verändert (nur Spec/Plan liegen dort).
+- Arbeitsordner: `C:\Users\NAME\AppData\Local\Programs\Watson` (im Folgenden `W\`). Der Klon `C:\Users\NAME\Code\watson` wird NICHT verändert (nur Spec/Plan liegen dort).
 - Kein Git im Programmordner; statt „Commit“: Sicherung vor Beginn (Task 0) und am Ende Dateiliste der Änderungen (Task 9).
 - Kein PyTorch, keine neuen schweren Abhängigkeiten. Neues Laufzeit-Paket nur `python-docx` (wird schon benutzt, fehlt in `requirements.txt`). pytest nur in die .venv, NICHT in `requirements.txt`.
 - Python: `W\.venv\Scripts\python.exe`. Tests: `W\.venv\Scripts\python.exe -m pytest W\tests -q`.
@@ -39,7 +39,7 @@
 
 **Files:** keine Code-Dateien.
 
-- [ ] **Step 1: Sicherung** – `W\` ohne `.venv` und `__pycache__` kopieren nach `C:\Users\jimme\OneDrive\Watson-Sicherungen\vor-waechter-2026-12-03\`. Prüfen: Dateianzahl Quelle = Ziel.
+- [ ] **Step 1: Sicherung** – `W\` ohne `.venv` und `__pycache__` kopieren nach `C:\Users\NAME\OneDrive\Watson-Sicherungen\vor-waechter-2026-12-03\`. Prüfen: Dateianzahl Quelle = Ziel.
 - [ ] **Step 2: pytest installieren** – `W\uv.exe pip install --python W\.venv\Scripts\python.exe pytest`. Prüfen: `python -m pytest --version` läuft.
 - [ ] **Step 3: python-docx prüfen** – `python -c "import docx"`; fehlt es: `uv pip install python-docx` und Zeile `python-docx==<installierte Version>` in `W\requirements.txt` ergänzen.
 - [ ] **Step 4:** Ordner `W\tests\` mit `conftest.py`, das `W\` auf `sys.path` legt.
@@ -266,5 +266,5 @@ def test_vorschau():
 
 ### Task 9: Abschluss
 
-- [ ] **Step 1:** Liste aller geänderten/neuen Dateien im Programmordner (Vergleich mit Sicherung) in `C:\Users\jimme\Code\watson\docs\superpowers\plans\2026-12-03-datenschutz-waechter-AENDERUNGEN.md` schreiben – Grundlage für das spätere Hochladen.
+- [ ] **Step 1:** Liste aller geänderten/neuen Dateien im Programmordner (Vergleich mit Sicherung) in `C:\Users\NAME\Code\watson\docs\superpowers\plans\2026-12-03-datenschutz-waechter-AENDERUNGEN.md` schreiben – Grundlage für das spätere Hochladen.
 - [ ] **Step 2:** Spec-Abdeckung prüfen (Abschnitte 5.1–5.8, 6, 7) und Ergebnis an Jim melden, inklusive Trefferquoten und was nicht erreicht wurde.

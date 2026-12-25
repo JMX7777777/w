@@ -83,7 +83,7 @@ Jim hat **B** gewählt (23.12.2026): eine einfache, unabhängige Kopie, die man 
 
 ## Dem Bauenden überlassen (Vorschläge von James)
 
-- **Ort:** neues Projekt `C:\Users\jimme\Code\omega-bibel` (eigenes Git), Daten des Nutzers in
+- **Ort:** neues Projekt `C:\Users\NAME\Code\omega-bibel` (eigenes Git), Daten des Nutzers in
   `%LOCALAPPDATA%\OmegaBibel` (Markierungen, Notizen, Lektionen, eingefügte Übersetzungen, Zusatz-Module).
 - **Aufbau:** kleine Python-App: `omega.py` (Start, Fenster), Server nur auf 127.0.0.1 mit zufälligem Port und
   Einmal-Schlüssel (wie Walters Laptop-Bibel), `bibel.py`/`bibliothek.py`/`schule.py` aus Walter kopiert und von

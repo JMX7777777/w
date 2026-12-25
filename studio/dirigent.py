@@ -1,6 +1,6 @@
 """
 Der Dirigent: erkennt, was für eine Aufgabe eine Frage ist, und wählt das passende Gehirn –
-kostenlos zuerst, mit Erfahrung aus dem Lernbuch. Bezahlte Gehirne nur, wenn der Nutzer den Bezahlt-Modus erlaubt.
+kostenlos zuerst, nach den Ranglisten des KI-Tests (ki_test.py) und der Erfahrung aus dem Lernbuch. Bezahlte Gehirne nur, wenn der Nutzer den Bezahlt-Modus erlaubt.
 
 Aufgaben-Arten:
   einfach   – Gruß, Dank, kurze Frage          -> schnelles Gratis-Gehirn
@@ -16,9 +16,13 @@ ID = "watson/dirigent"
 NAMEN = {"einfach": "kurze Frage", "normal": "normale Frage", "schwer": "anspruchsvolle Aufgabe",
          "computer": "Arbeit am Computer"}
 
-SCHNELL = ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free", "openrouter/free"]
-STARK = ["nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free"]
+# Die drei Listen füllt der KI-Test (ki_test.anwenden) – an Ort und Stelle, weil andere Teile sie mitbenutzen.
+# STANDARD = bis genug Ergebnisse da sind (Nemotron 3.5 Super: 30 von 30 im Vergleich vom 25.12.2026).
+SCHNELL_STANDARD = ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free", "openrouter/free"]
+STARK_STANDARD = ["nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"]
+SCHNELL, STARK, CODE = SCHNELL_STANDARD[:], STARK_STANDARD[:], STARK_STANDARD[:]
 
+CODE_RE = re.compile(r"\b(programmier\w*|code|skript|script|python|javascript|html|css|sql|quelltext)\b", re.I)
 EINFACH_RE = re.compile(r"^\s*(hallo|hi|hey|moin|guten (morgen|tag|abend)|gute nacht|danke|vielen dank|super|"
                         r"ok|okay|alles klar|wie geht'?s|wie geht es dir|tschüss|bis (später|morgen))\b", re.I)
 SCHWER_RE = re.compile(r"\b(plan\w*|strategie|konzept|analysier\w*|vergleich\w*|ausführlich|schritt für schritt|"
@@ -63,37 +67,34 @@ def team_passend(text):
     return bool(RECHERCHE_RE.search(t))
 
 
-def waehle(kat, cfg, rank_id, hermes_id, hermes_ok, bezahlte_gehirne):
-    """Gibt (Gehirn, Begründung) zurück. Die Reihenfolge der Kandidaten kommt aus dem Lernbuch."""
+def _liste(kat, text=""):
+    return (CODE if CODE_RE.search(text or "") else STARK) if kat == "schwer" else SCHNELL
+
+
+def _ordnen(kat, kand):
+    """Reihenfolge des KI-Tests; nur wer sich beim Nutzer deutlich schlecht bewährt hat, rückt nach hinten."""
+    w = lernbuch.werte(kat)
+    return sorted(kand, key=lambda m: m in w and w[m][0] >= 5 and w[m][1] < 0.4)
+
+
+def waehle(kat, cfg, rank_id, hermes_id, hermes_ok, bezahlte_gehirne, text=""):
+    """Gibt (Gehirn, Begründung) zurück. Die Reihenfolge kommt aus dem KI-Test, Ausreißer aus dem Lernbuch."""
     if kat == "computer":
         return rank_id, "Arbeit am Computer → Gehirn mit Händen"
-    if kat == "einfach":
-        kand = SCHNELL[:]
-    elif kat == "schwer":
-        kand = ([hermes_id] if hermes_ok else []) + STARK[:]
+    kand = _liste(kat, text) + [m for m in STARK if m not in _liste(kat, text)]
+    if kat == "schwer":
+        kand = ([hermes_id] if hermes_ok else []) + kand
         if not cfg.get("nur_gratis", True):
             kand = bezahlte_gehirne[:1] + kand          # Bezahlt-Modus erlaubt: der „Professor“ zuerst
-    else:
-        kand = STARK[:] + [m for m in SCHNELL if m not in STARK]
-    kand += [m for m in neu_entdeckte() if m not in kand]      # von der Abendrunde geprüfte neue Gratis-Gehirne
-    reihe = lernbuch.ordnen(kat, kand)
+    reihe = _ordnen(kat, kand)
     erfahrung = lernbuch.werte(kat).get(reihe[0])
     grund = f"{NAMEN[kat]} → {kurz(reihe[0])}" + (f" (Erfahrung: {erfahrung[0]}×)" if erfahrung else " (noch keine Erfahrung)")
     return reihe[0], grund
 
 
-def neu_entdeckte():
-    import json
-    try:
-        return json.loads((lernbuch.pfade.DATEN / "dirigent_extra.json").read_text(encoding="utf-8"))
-    except Exception:
-        return []
-
-
 def kandidaten(kat):
-    """Für die Prüfung: Gratis-Gehirne einer Aufgaben-Art in der Reihenfolge der Erfahrung."""
-    kand = (SCHNELL if kat == "einfach" else STARK + [m for m in SCHNELL if m not in STARK]) + neu_entdeckte()
-    return lernbuch.ordnen(kat, list(dict.fromkeys(kand)))
+    """Für die Prüfung: Gratis-Gehirne einer Aufgaben-Art, die besten zuerst."""
+    return _ordnen(kat, list(dict.fromkeys(_liste(kat) + STARK)))
 
 
 def kurz(modell):

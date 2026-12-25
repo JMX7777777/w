@@ -27,7 +27,7 @@ def umgebung(tmp_path):
     u = {"programm": programm, "daten": daten, "bau_aufrufe": [], "gemeldet": [],
          "aenderung": {"a.py": "x = 2\n", "tests/test_neu.py": "def test_neu():\n    pass\n"},
          "bau_ergebnis": {"ok": True, "text": "ERKLÄRUNG FÜR JIM: Absturz behoben.", "grund": ""},
-         "gesund": [GESUND], "probe": (True, ""), "urteile": [JA, JA],
+         "gesund": [GESUND], "probe": (True, ""), "urteile": [JA, JA, JA],
          "gruppen": [{"datei": str(programm / "a.py"), "zeile": 1, "fehler": "ValueError: kaputt", "ablauf": "...",
                       "anzahl": 2}]}
 
@@ -42,7 +42,7 @@ def umgebung(tmp_path):
 
     sv.init(programm=programm, daten=daten, bauen=bauen, gesundheit=gesundheit,
             probestart=lambda datei: u["probe"], melden=lambda d: u["gemeldet"].append(d),
-            ratgeber=lambda: [lambda m, t=t: (t, f"r{i}") for i, t in enumerate(u["urteile"])],
+            ratgeber=lambda w: [lambda m, t=t: (t, f"r{i}") for i, t in enumerate(u["urteile"])],
             massstab=lambda: "Die Bibel ist der Maßstab.", fehler_gruppen=lambda: u["gruppen"],
             wuensche_datei=daten / "werkstatt-wuensche.md", fehler_datei=daten / "fehler.jsonl",
             werkstatt=lambda: None)
@@ -78,11 +78,12 @@ def test_rote_tests_nicht_eingebaut(umgebung):
     assert (umgebung["programm"] / "a.py").read_text(encoding="utf-8") == "x = 1\n"
 
 
-def test_nur_ein_ja_nicht_eingebaut(umgebung):
-    umgebung["urteile"] = [JA, NEIN]
+def test_ein_nein_reicht_und_der_grund_steht_da(umgebung):
+    umgebung["urteile"] = [JA, JA, NEIN]
     sv.nachtlauf()
     e = _letzter()
-    assert e["status"] == "abgelehnt" and "Ratgeber" in e["grund"]
+    assert e["status"] == "abgelehnt" and "2 von 3" in e["grund"] and "sagt Nein" in e["grund"]
+    assert (umgebung["programm"] / "a.py").read_text(encoding="utf-8") == "x = 1\n"
 
 
 def test_schutz_wartet_auf_jim_und_erlauben(umgebung):

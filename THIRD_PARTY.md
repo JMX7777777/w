@@ -41,8 +41,14 @@ official sources. Their own licenses apply. This list was checked carefully, but
 |---|---|
 | **n8n** (`n8n-linux/installieren.sh`) | Sustainable Use License (fair-code) – free for personal and internal use; read the license before commercial use. |
 | **omnivoice.cpp** (own voice, `studio/eigene-stimme/`) | code MIT; the **OmniVoice model weights do not allow commercial use**. Clone only your own voice or a voice you have written permission for. |
+| **Hermes Agent** (Nous Research, `hermes-linux/`) | MIT; runs in a sealed Docker box, downloaded only when you set it up |
 | **FFmpeg** (Video Studio) | downloaded only when you choose it, from the official BtbN builds (GitHub), checked with SHA-256; GPL-3.0 build. You can also point Watson to your own FFmpeg. |
 | **Tailscale** (phone access) | proprietary client, free for personal use |
 | **OpenRouter** | online AI service – its terms of service apply; questions you ask Watson are sent there |
+
+## Ideas learned from other projects (no code copied)
+
+- [Meetily](https://github.com/Zackriya-Solutions/meetily) (MIT) – structured meeting summaries and saving audio in chunks (`studio/kundengespraech.py`)
+- [n8n-skills](https://github.com/czlonkowski/n8n-skills) (MIT) – typical workflow mistakes (`studio/n8n_wissen.py`)
 
 - **Worte Jesu (Red-Letter)** – Vorlage: King James Version (eng-kjv2006) von eBible.org, gemeinfrei (Public Domain). Daraus nur die Kennzeichnung, welche Worte Jesus spricht (`studio/bibel/jesus_kjv.json.gz`).

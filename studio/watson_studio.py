@@ -51,6 +51,12 @@ import ziele
 import claude_code
 import werkzeug_wahl
 import erfinder
+import ki_test           # Gratis-KIs prüfen und einordnen (25.12.2026)
+import kundengespraech   # Gespräche mit Kunden mitschreiben und auswerten (25.12.2026)
+import codewerkstatt     # Projekte und n8n-Abläufe mit einer Programmier-KI (25.12.2026)
+import leerlauf          # Aufgaben im Leerlauf, Fragen haben Vorrang (25.12.2026)
+import dokumente         # PDF, Word, Excel, PowerPoint lesen (25.12.2026)
+import aufraeumen        # Löschen auf der Wachstum-Seite (25.12.2026)
 import fehlerbuch
 import video_studio
 import wachstum
@@ -60,6 +66,7 @@ import programmierer
 import selbstverbesserung
 import handy
 import mcp_suche
+import uhr               # Uhrzeit/Datum direkt vom Laptop, ohne Gehirn (25.12.2026)
 import waechter          # Datenschutz-Wächter: persönliche Daten bleiben auf dem Laptop (03.12.2026)
 import system_werkzeuge as systemw
 import team
@@ -103,6 +110,7 @@ DEFAULT_CONFIG = {
     "theme": "system",
     "charakter": {"name": "Wendy", "nutzer": "", "anrede": "du", "vorlage": "freundlich", "eigenes": ""},
     "waechter": True,          # Datenschutz-Wächter an (persönliche Daten -> Platzhalter, bevor etwas rausgeht)
+    "datenschutz": True,       # Hauptschalter: aus = gar nichts wird ersetzt, auch bei fremden Gehirnen (25.12.2026)
     "waechter_frei": [],       # Wörter, die der Wächter nie ersetzen soll
     "waechter_schuetzen": [],  # Wörter, die er immer ersetzen soll (z. B. eigene Firma, Kunden)
     "nur_gratis": True,   # Gratis-Sperre: nur kostenlose Gehirne (Standard: kein Geld ausgeben)
@@ -383,14 +391,29 @@ def zeit_merken(was, sekunden):
 RAT_FRIST = 10          # Sekunden: so lange wartet Walter höchstens auf den Gehirn-Rat (18.12.2026)
 
 
-def rat_anzahl_fuer(cfg, payload):
-    """Wie viele Gehirne zusätzlich mitdenken. Im Gespräch (Sprechen am Handy/Laptop) keins – dort zählt Tempo."""
+def rat_anzahl_fuer(cfg, payload, kat=None):
+    """Wie viele Gehirne zusätzlich mitdenken. Im Gespräch (Sprechen am Handy/Laptop) keins – dort zählt Tempo.
+    Bei kurzen, einfachen Fragen auch keins (25.12.2026: der Rat kostete dort bis zu 10 s)."""
     if payload.get("strom_id"):
+        return 0
+    if kat == "einfach" and "rat_anzahl" not in payload:
         return 0
     return int(payload.get("rat_anzahl", cfg.get("rat_anzahl", 0)) or 0)
 
 
-def brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort=None, satz_cb=None):
+def brain_message(model, messages, *a, **kw):
+    """Ein Gehirn fragen. Nebenbei merkt sich der KI-Test, ob es erreichbar war (ki_test.py)."""
+    try:
+        r = _brain_message(model, messages, *a, **kw)
+    except Exception as e:
+        if ki_test.liegt_an_ki(e):
+            ki_test.alltag(model, False)
+        raise
+    ki_test.alltag(model, True)
+    return r
+
+
+def _brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort=None, satz_cb=None):
     """Watsons Tür nach draußen. Seit 03.12.2026 mit Datenschutz-Wächter: vor dem Senden werden persönliche Daten
     durch Platzhalter ersetzt, in der Antwort (Text und Werkzeug-Aufträge) wieder eingesetzt. Kann der Wächter nicht
     prüfen, wird NICHT gesendet (nie still ungeschützt).
@@ -403,13 +426,18 @@ def brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort
         zeit_merken(f"Eigenes Gehirn {str(used).split('/')[-1]}", time.time() - t0)
         return msg, used
     eigenes = chatgpt_plan.ist_chatgpt(model) or claude_code.ist_claude(model)
-    nur_daten = (eigenes and not waechter.aktiv(load_config())
+    cfg = load_config()
+    schutz = waechter.datenschutz_an(cfg)        # Hauptschalter aus (Entscheidung des Nutzers) -> nichts ersetzen
+    nur_daten = (eigenes and not waechter.aktiv(cfg)
                  and not (claude_code.ist_claude(model) and claude_code.fast_leer()))
     try:
         t0 = time.time()
-        geschuetzt, _ = (waechter.schuetze_nachrichten(messages, nur_daten=True) if nur_daten
-                         else waechter.schuetze_nachrichten(messages))
-        zeit_merken("Wächter (nur Daten)" if nur_daten else "Wächter", time.time() - t0)
+        if schutz:
+            geschuetzt, _ = (waechter.schuetze_nachrichten(messages, nur_daten=True) if nur_daten
+                             else waechter.schuetze_nachrichten(messages))
+            zeit_merken("Wächter (nur Daten)" if nur_daten else "Wächter", time.time() - t0)
+        else:
+            geschuetzt = messages
     except waechter.BildGesperrt:
         raise
     except Exception as e:
@@ -476,6 +504,8 @@ def _brain_message_roh(model, messages, api_key, tools=None, timeout=180, erstes
             raise RuntimeError("Der Schlüssel stimmt nicht. Bitte im Tab „Gehirne“ prüfen.")
         if e.code == 402:
             raise RuntimeError("Für dieses Gehirn ist kein Guthaben da. Nimm ein kostenloses Gehirn oder lade Guthaben auf.")
+        if e.code == 429 and "free-models-per-" in e.read().decode("utf-8", "replace"):
+            raise RuntimeError("Zu viele Anfragen – dein eigenes Limit für kostenlose Gehirne ist gerade erreicht.")
         if e.code == 429:
             raise RuntimeError("Zu viele Anfragen – kostenlose Gehirne haben Limits. Kurz warten oder ein anderes Gehirn wählen.")
         raise RuntimeError(f"Fehler {e.code}: {e.read().decode('utf-8', 'replace')[:300]}")
@@ -650,6 +680,21 @@ LEHRER_HINT = ("LEHRER-BRÜCKE: Wenn du dir bei einer Sachfrage NICHT sicher bis
                "Der Nutzer kann sie dann selbst einer anderen KI stellen und dir die Antwort beibringen. "
                "Nutze das nur bei echter Unsicherheit, nicht bei Plaudereien oder Aufgaben am Computer.")
 STOPP_ZEIT = [0.0]  # wann zuletzt ■ Stopp gedrückt wurde (gilt für alle Aufträge)
+def waechter_vorwaermen():
+    """Nach dem Start: die langen, gleichbleibenden Anweisungen schon einmal vom Wächter prüfen lassen, damit nicht die
+    erste Frage darauf wartet (25.12.2026: 16–22 s). Am Schutz ändert das nichts – geprüft wird weiter jeder Text."""
+    cfg = load_config()
+    if not waechter.datenschutz_an(cfg):
+        return
+    kern = read_memory(nur_kern=True) if cfg.get("use_memory", True) else ""
+    waechter.vorwaermen(build_system(cfg) + (
+        "\n\nGedächtnis-Ordner des Nutzers (Grundwissen):\n" + kern if kern else ""))
+    waechter.vorwaermen(LEHRER_HINT + selbstauskunft(cfg, "") + HANDS_HINT + selbst.HINWEIS + meinungsbuch.HINWEIS +
+                        suche.HINWEIS + erfinder.HINWEIS + auftraege.HINWEIS)
+    for m in MEM.letztes_gespraech(24):          # wird meist fortgesetzt; so viel geht als Verlauf mit
+        waechter.vorwaermen(m["content"] or "")
+
+
 PAUSE = {}          # Gehirn -> Zeitpunkt, bis zu dem es nach Überlastung/Timeout hinten anstehen muss
 
 
@@ -832,6 +877,7 @@ def gehirn_frage(messages, modelle):
         raise RuntimeError("Kein Schlüssel eingetragen.")
     letzter = None
     for m in reihe:
+        leerlauf.vortritt()                   # Hintergrund-Aufgaben lassen Fragen des Nutzers vor
         try:
             msg, used = brain_message(m, messages, api_key, timeout=90)
             text = (msg.get("content") or "").strip()
@@ -893,8 +939,41 @@ def _claude_pruefer(messages):
 
 
 _claude_pruefer.wer = "Claude Code"
+
+
+def _ki_test_frage(modell, messages):
+    """Nur für die festen Aufgaben aus ki_aufgaben.py: darin steht nichts Persönliches. Ohne Wächter, denn der würde Namen
+    wie „Johannes“ ersetzen und die Aufgabe unlösbar machen."""
+    try:
+        msg, _ = _brain_message_roh(modell, messages, load_config().get("api_key"), timeout=90)
+    except Exception as e:
+        if ki_test.liegt_an_ki(e):
+            ki_test.alltag(modell, False)
+        raise
+    ki_test.alltag(modell, True)
+    return (msg.get("content") or "").strip()
+
+
+ki_test.init(frage=_ki_test_frage, modelle=_gratis_ids)
 programmierer.init(claude_pruefer=_claude_pruefer, chatgpt_frage=chatgpt_frage, gratis_frage=gehirn_frage,
                    chatgpt_bereit=lambda: chatgpt_plan.bereit(load_config()), stark=dirigent.STARK)
+
+
+def _ablauf_eintragen(name, pfad):
+    """Neuer n8n-Ablauf aus der Code-Werkstatt -> in die Liste „Abläufe, die Watson starten darf“."""
+    cfg = load_config()
+    liste = cfg.get("ablaeufe") or []
+    if pfad not in [a.get("pfad") for a in liste]:
+        cfg["ablaeufe"] = liste + [{"name": name, "pfad": pfad, "beschreibung": ""}]
+        save_config(cfg)
+
+
+codewerkstatt.init(projekte=lambda: load_config().get("werkstatt_ordner") or Path.home() / "Code", n8n=n8n_hub, melden=handy.melden,
+                   massstab=lambda: massstab_text(load_config()), ablauf_merken=_ablauf_eintragen,
+                   schluessel=lambda: load_config().get("api_key"),
+                   gratis=lambda: [m for m in dict.fromkeys(dirigent.CODE + dirigent.STARK) if m.endswith(":free")][:5])
+kundengespraech.init(frage=lambda m: claude_code.nachricht(claude_code.PREFIX + "sonnet", m, timeout=300)[0].get("content") or "",   # nie ein Gratis-Gehirn
+                     melden=handy.melden, fehler_melden=fehler_melden)
 selbstverbesserung.init(
     programm=pfade.PROGRAMM, daten=pfade.DATEN, bauen=programmierer.bauen, gesundheit=gesundheit.pruefen,
     probestart=wartung._probestart, melden=lambda d: None,          # gemeldet wird morgens über den Herzschlag
@@ -1136,6 +1215,8 @@ class Api:
             cfg["nur_gratis"] = bool(part["nur_gratis"])
         if "waechter" in part:
             cfg["waechter"] = bool(part["waechter"])
+        if "datenschutz" in part:
+            cfg["datenschutz"] = bool(part["datenschutz"])
         for k in ("waechter_frei", "waechter_schuetzen"):
             if isinstance(part.get(k), list):
                 cfg[k] = [str(x).strip()[:120] for x in part[k][:500] if str(x or "").strip()]
@@ -1712,8 +1793,10 @@ class Api:
         elif model == "openrouter/free":
             candidates = AGENT_MODELS[:]
         else:
-            # Gehirn 1 selbst gewählt -> fällt es aus, springt die Rangliste ein
+            # Fällt das Gehirn aus: erst die nächsten Plätze aus dem KI-Test (wenn der Dirigent wählt), dann die Rangliste
             candidates = [model]
+            if cfg_now.get("model") == dirigent.ID and model.endswith(":free"):
+                candidates += [m for m in ki_test.ersatz(model) if m != model]
             for m in rank_list(cfg_now):
                 for x in (AGENT_MODELS if m == "openrouter/free" else [m]):
                     if x not in candidates:
@@ -2022,7 +2105,8 @@ class Api:
         satzstrom.beginnen(kennung)
         lebenszeichen.chat_beginn()          # echte Schritte fürs Handy („Sucht im Internet …“)
         try:
-            r = self._chat(payload)
+            with leerlauf.gespraech():
+                r = self._chat(payload)
         finally:
             satzstrom.beenden()
             lebenszeichen.chat_ende()
@@ -2047,6 +2131,9 @@ class Api:
         text = (payload.get("text") or "").strip()
         if not payload.get("von_handy"):
             handy.laptop_benutzt()          # Nutzer tippt am Laptop -> Handy-Modus aus
+        zeitansage = None if payload.get("look") else uhr.antwort(text, (cfg.get("charakter") or {}).get("name"))
+        if zeitansage:
+            return self._uhr_antwort(payload, text, zeitansage)
         self._task_ok, self._task_text, self._stop = False, text, False   # Erlaubnis gilt nur für diesen Auftrag
         vertrauen.auftrag_start(text, vertrauen.stufe(cfg))               # zählt für den Vertrauensbalken
         chat_id = payload.get("chat_id") or MEM.new_chat()
@@ -2096,7 +2183,7 @@ class Api:
             # Der Dirigent wählt pro Frage das passende Gehirn – mit Erfahrung aus dem Lernbuch
             bezahlt = [m for m in rank_list(cfg) if m not in (RANK_ID, HERMES_ID, "openrouter/free")
                        and not is_free_model(m)]
-            brain, grund = dirigent.waehle(kat, cfg, RANK_ID, HERMES_ID, False, bezahlt)
+            brain, grund = dirigent.waehle(kat, cfg, RANK_ID, HERMES_ID, False, bezahlt, text)
             if claude_code.bereit(cfg):
                 brain = claude_code.modell_id(cfg)
                 grund = f"{dirigent.NAMEN.get(kat, kat)} → 🟠 dein Claude Code ({brain[len(claude_code.PREFIX):]})"
@@ -2107,7 +2194,7 @@ class Api:
             seen.append("🎼 Dirigent: " + grund)
             if claude_code.ist_claude(brain) and claude_code.fast_leer_hinweis():
                 seen.append(claude_code.fast_leer_hinweis())
-        n = rat_anzahl_fuer(cfg, payload)
+        n = rat_anzahl_fuer(cfg, payload, kat)
         if n > 0 and not getattr(self, "_stop", False):
             answers, asked = self._council(cfg, [{"role": "system", "content": system}] + history, n)
             seen.append(f"🧠 Gehirn-Rat: {len(answers)} von {asked} weiteren Gehirnen haben geantwortet")
@@ -2147,6 +2234,16 @@ class Api:
                 extra["rezept_vorschlag"] = {"aufgabe": text[:300], "schritte": [s["was"] for s in auftrag["schritte"]][:30]}
         return self._fertig(chat_id, text, kat, answer, used, seen + tools + waechter.bericht_text(), t_start,
                             gewaehlt, extra)
+
+    def _uhr_antwort(self, payload, text, antwort):
+        """Reine Uhr-/Datumsfrage: sofort antworten und wie jedes Gespräch speichern – ohne Gehirn und Internet."""
+        chat_id = payload.get("chat_id") or MEM.new_chat()
+        self._chat_aktuell = chat_id
+        self._user_mid = MEM.add_message(chat_id, "user", text)
+        MEM.add_message(chat_id, "assistant", antwort, name="Watson", model="laptop/uhr")
+        protokoll("watson__uhr", {}, antwort)
+        return {"text": antwort, "model": "laptop/uhr", "chat_id": chat_id, "tools": ["🕐 Uhr deines Laptops"],
+                "lern_id": None, "lehrer": None, "kategorie": "einfach", "user_id": self._user_mid}
 
     def _fertig(self, chat_id, text, kat, answer, used, tools, t_start, gewaehlt, extra=None):
         zeiten, _ZEITEN.liste = getattr(_ZEITEN, "liste", None), None
@@ -2271,6 +2368,12 @@ class Api:
         r = erfinder.bewerten(int(iid), str(urteil), str(notiz or "")[:400], selbst.wunsch_merken)
         if r.get("ok"):
             protokoll("watson__idee_beurteilt", {"id": int(iid), "urteil": urteil}, "ok")
+        return r
+
+    def wachstum_loeschen(self, buch, nr=None):
+        """Wachstum-Seite: Eintrag, Buch oder alles löschen (aufraeumen.py; der letzte Stand bleibt als Sicherung)."""
+        r = aufraeumen.loeschen(str(buch), nr)
+        protokoll("watson__wachstum_loeschen", {"buch": str(buch)[:20], "nr": nr}, r.get("error") or f"{r['anzahl']} gelöscht")
         return r
 
     def erfinder_starten(self):
@@ -3438,38 +3541,19 @@ class Api:
         return {"frei": cfg["waechter_frei"], "schuetzen": cfg["waechter_schuetzen"]}
 
     def dokument_lesen(self, pfad_str):
-        """Liest PDF oder Word-Datei und gibt den Text zurück (max. 20.000 Zeichen)."""
+        """Liest PDF, Word, Excel, PowerPoint oder Textdatei (max. 20.000 Zeichen, siehe dokumente.py)."""
         p = Path(pfad_str)
         if not p.exists():
             return {"error": "Datei nicht gefunden."}
         suffix = p.suffix.lower()
         try:
             if suffix in TEXT_ENDUNGEN:
-                return {"text": p.read_text(encoding="utf-8", errors="replace")[:20000], "name": p.name}
-            if suffix in (".docx", ".doc"):
-                try:
-                    import docx
-                    doc = docx.Document(str(p))
-                    text = "\n".join(para.text for para in doc.paragraphs if para.text.strip())
-                    return {"text": text[:20000], "name": p.name}
-                except Exception as e:
-                    return {"error": f"Word-Datei konnte nicht gelesen werden: {e}"}
-            if suffix == ".pdf":
-                try:
-                    # pdfminer.six falls installiert
-                    from pdfminer.high_level import extract_text
-                    text = extract_text(str(p))
-                    return {"text": text[:20000], "name": p.name}
-                except ImportError:
-                    # Fallback: pypdf
-                    try:
-                        import pypdf
-                        reader = pypdf.PdfReader(str(p))
-                        text = "\n".join(page.extract_text() or "" for page in reader.pages)
-                        return {"text": text[:20000], "name": p.name}
-                    except ImportError:
-                        return {"error": "PDF-Lesen braucht das Paket 'pypdf'. Bitte einmal installieren: pip install pypdf"}
-            return {"error": f"Dateityp „{suffix}“ wird noch nicht unterstützt (PDF, Word, TXT gehen)."}
+                return {"text": dokumente.kuerzen(p.read_text(encoding="utf-8", errors="replace")), "name": p.name}
+            if suffix in dokumente.ENDUNGEN:
+                return dokumente.lesen(p)
+            if suffix == ".doc":
+                return {"error": "Das alte Word-Format .doc geht nicht. Bitte in Word als .docx speichern."}
+            return {"error": f"Dateityp „{suffix}“ wird noch nicht unterstützt (PDF, Word, Excel, PowerPoint und Text gehen)."}
         except Exception as e:
             return {"error": str(e)}
 
@@ -3596,7 +3680,7 @@ class Api:
 
     def dateien_waehlen(self):
         return {"pfade": self._dialog(mehrere=True, typen=(
-            "Dokumente (*.pdf;*.docx;*.txt;*.md;*.csv;*.json;*.html)", "Alle Dateien (*.*)"))}
+            "Dokumente (*.pdf;*.docx;*.xlsx;*.pptx;*.txt;*.md;*.csv;*.json;*.html)", "Alle Dateien (*.*)"))}
 
     def ordner_oeffnen(self):
         """Ordner wählen und die lesbaren Dokumente darin einlesen (max. 40 Dateien / 40.000 Zeichen)."""
@@ -3609,7 +3693,7 @@ class Api:
         for wurzel, dirs, dateien in os.walk(ordner):
             dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("node_modules", "__pycache__", ".venv")]
             for name in sorted(dateien):
-                if Path(name).suffix.lower() not in TEXT_ENDUNGEN + (".pdf", ".docx", ".doc"):
+                if Path(name).suffix.lower() not in TEXT_ENDUNGEN + dokumente.ENDUNGEN:
                     continue
                 d = self.dokument_lesen(str(Path(wurzel) / name))
                 if d.get("error") or not d.get("text", "").strip():
@@ -3630,7 +3714,7 @@ class Api:
 if __name__ == "__main__":
     import threading
     threading.Thread(target=HUB.reload, daemon=True).start()   # Werkzeuge im Hintergrund verbinden
-    threading.Thread(target=wachstum.nachtwaechter, daemon=True).start()   # Abendrunde einmal pro Nacht
+    threading.Thread(target=wachstum.nachtwaechter, daemon=True).start()   # Abendrunde: einmal am Tag, sobald Watson nicht gebraucht wird
     threading.Thread(target=stapel_waechter, daemon=True).start()          # Hilfe bei Hängern (Werkstatt)
     handy_starten()                                                          # Handy-Seite (nur 127.0.0.1 + Tunnel)
     if load_config().get("use_n8n", True) and n8n_hub.installed():
@@ -3711,6 +3795,7 @@ if __name__ == "__main__":
         try:
             import waechter_modell
             waechter_modell.laden()             # Namens-Erkennung des Datenschutz-Wächters (einmal ~180 MB)
+            waechter_vorwaermen()
         except Exception:
             pass
     threading.Timer(30, _gedaechtnis_vorbereiten).start()

@@ -11,7 +11,7 @@
 **Spec:** `docs/superpowers/specs/2026-12-20-selbstverbesserung-design.md`
 
 ## Global Constraints
-- Tests laufen mit `C:\Users\jimme\AppData\Local\Programs\Watson\.venv\Scripts\python.exe -m pytest tests -q` aus `studio/`.
+- Tests laufen mit `C:\Users\NAME\AppData\Local\Programs\Watson\.venv\Scripts\python.exe -m pytest tests -q` aus `studio/`.
 - Walter pusht nie und veröffentlicht nie (kein `git push`, kein `gh`).
 - Pro Nacht höchstens **1 Verbesserung + 2 Reparaturen**; je Änderung höchstens **6 Dateien und 400 geänderte Zeilen**.
 - Pro Fehler höchstens **3 Versuche** (über alle Nächte), danach „aufgegeben“ mit Grund.
@@ -119,7 +119,7 @@
 - Test: `studio/tests/test_selbstverbesserung.py` (ergänzen)
 
 **Interfaces:**
-- Produces: `werkstatt_uebernehmen(nr) -> str` ∈ `"uebernommen" | "liegt_bereit" | "keine_werkstatt"`. Werkstatt-Pfad aus Einstellung `werkstatt_kopie` (Jims Laptop: `C:\Users\jimme\Code\watson`, wird in Task 7 gesetzt). Bedingungen: Ordner hat `.git`, `git status --porcelain` leer, Zweig `main`. Dann `git apply --directory=studio <patch>`, Tests in `<werkstatt>/studio` mit `gesundheit.pruefen`, bei grün `git commit -m "Walter: <titel>"` + Trailer `Selbst-Verbesserung: <nr>` (nur lokal); bei rot `git checkout -- .` und `liegt_bereit`.
+- Produces: `werkstatt_uebernehmen(nr) -> str` ∈ `"uebernommen" | "liegt_bereit" | "keine_werkstatt"`. Werkstatt-Pfad aus Einstellung `werkstatt_kopie` (Jims Laptop: `C:\Users\NAME\Code\watson`, wird in Task 7 gesetzt). Bedingungen: Ordner hat `.git`, `git status --porcelain` leer, Zweig `main`. Dann `git apply --directory=studio <patch>`, Tests in `<werkstatt>/studio` mit `gesundheit.pruefen`, bei grün `git commit -m "Walter: <titel>"` + Trailer `Selbst-Verbesserung: <nr>` (nur lokal); bei rot `git checkout -- .` und `liegt_bereit`.
 - `liegende_patches() -> list[Path]` für die Werkstatt (Claude prüft vor jedem Ausrollen; Hinweis in `CLAUDE.md` des Repos ergänzen: „Vor dem Kopieren ins installierte Programm `selbstverbesserung.liegende_patches()` prüfen“).
 
 - [ ] **Step 1: Tests** (echtes `git init` im tmp-Ordner): `test_sauber_wird_committet`, `test_unsauber_liegt_bereit` (vorher ungespeicherte Änderung → `liegt_bereit`, nichts committet), `test_ohne_werkstatt` (keine Einstellung → `keine_werkstatt`).
