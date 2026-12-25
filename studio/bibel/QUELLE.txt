@@ -41,5 +41,6 @@ Themen (themen.json.gz) – OpenBible.info „Topical Bible“, Creative Commons
 https://www.openbible.info/topics/ (Daten: topic-votes.txt, Stand 21.12.2026). Nur Thema→Bibelstelle und Stimmen,
 kein Bibeltext (die ESV-Texte der Webseite werden nicht übernommen). Die 2.500 Themen mit den meisten Stimmen,
 je höchstens 20 Stellen. Deutsche Themennamen: eigene Arbeit (CC BY-SA 4.0) – rund 170 von Hand übersetzt
-(im Omega-Bibel-Projekt: tools/themen_de_hand.tsv), der Rest mit einer lokalen KI (tools/themen_de_ki.tsv, ungeprüft). Gebaut mit
+(im Omega-Bibel-Projekt: tools/themen_de_hand.tsv), der Rest von einem KI-Gratismodell über OpenRouter übersetzt
+bzw. überprüft (tools/themen_de_or.tsv), nicht einzeln von Hand geprüft. Gebaut mit
 tools/themen_holen.py im Omega-Bibel-Projekt.
