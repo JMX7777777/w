@@ -2338,6 +2338,7 @@ async function sicherheitZeigen(m) {
     <div class="liste"><div><b>Eigenen Schlüssel hinzufügen</b><input id="sNeuName" placeholder="Name, z. B. Wetterdienst" style="margin-top:8px"><input id="sNeuWert" type="password" placeholder="Schlüssel" autocomplete="off" style="margin-top:8px"><button class="primary small" id="sNeuBtn" style="margin-top:8px">Speichern</button><div class="small" id="sNeuMsg"></div></div></div>
     <b>System-Werkzeuge</b><div class="liste"><div><label class="kopf" style="cursor:pointer"><input type="checkbox" id="sSys" ${s.use_system ? "checked" : ""} style="width:22px;height:22px;accent-color:var(--accent)"><b>Windows-Auskunft und PowerShell erlauben</b></label>
       <div class="small muted" style="margin-top:6px">Auch dann fragt Watson vor <b>jeder</b> Nutzung und erklärt kurz, was er tun will. Gefährliche Befehle bleiben gesperrt, ohne Administratorrechte.</div><div class="small" id="sSysMsg"></div></div></div>
+    <b>Laptop neu starten</b><div class="liste"><div><div class="small muted" id="sNeuInfo">Der Laptop startet neu, Windows meldet dich danach selbst an und sperrt sofort den Bildschirm. Nach etwa einer Minute ist Walter hier wieder erreichbar.</div><button class="small" id="sNeustart" style="margin-top:8px">Laptop jetzt neu starten</button><div class="small" id="sNeuMsg"></div></div></div>
     <b>Zwei-Schritt-Anmeldung</b><div class="liste" id="s2fa"></div>
     <b>Vertrauensstufe</b><div class="liste" id="sVert"></div>
     <b>Passwort ändern</b><div class="liste"><div><input id="sPw1" type="password" autocomplete="new-password" placeholder="Neues Passwort (mind. 12 Zeichen)"><input id="sPw2" type="password" autocomplete="new-password" placeholder="Wiederholen" style="margin-top:8px"><button class="primary small" id="sPwBtn" style="margin-top:8px">Passwort speichern</button><div class="small" id="sPwMsg"></div><div class="small muted" style="margin-top:6px">Danach werden alle anderen Geräte abgemeldet.</div></div></div>`;
@@ -2364,6 +2365,12 @@ async function sicherheitZeigen(m) {
   $("#sSys").onchange = async e => {
     if (e.target.checked && !confirm("System-Werkzeuge erlauben?\n\nWatson darf dann Windows-Informationen abfragen und einzelne PowerShell-Befehle ausführen. Vor JEDER Nutzung fragt er dich und erklärt, was er tun will.")) { e.target.checked = false; return; }
     const r = await sx("system_setzen", {an: e.target.checked}); $("#sSysMsg").textContent = r.error || (r.an ? "✓ Erlaubt – Watson fragt vor jeder Nutzung." : "✓ Ausgeschaltet.");
+  };
+  sx("neustart_status").then(r => { if (r && r.auto_anmeldung !== true) $("#sNeuInfo").innerHTML += `<div class="hinweis schlecht" style="margin-top:6px">Achtung: Die automatische Anmeldung nach Neustart ist in Windows ${r.auto_anmeldung === false ? "ausgeschaltet" : "nicht eingeschaltet"}. Dann wartet der Laptop nach dem Neustart auf dich. Einschalten am Laptop: Einstellungen → Konten → Anmeldeoptionen → „Meine Anmeldeinformationen verwenden …“.</div>`; });
+  $("#sNeustart").onclick = async () => {
+    if (!confirm("Laptop jetzt neu starten?\n\nOffene Programme am Laptop werden geschlossen. Windows meldet dich danach selbst an und sperrt den Bildschirm. Walter ist nach etwa einer Minute wieder erreichbar.")) return;
+    const r = await sx("laptop_neustart");
+    $("#sNeuMsg").textContent = r.error || `✓ Der Laptop startet in ${r.sekunden} Sekunden neu. Walter meldet sich gleich wieder.`;
   };
   zweistufeZeigen(s);
   const v = await sx("vertrauen"); const stufen = v.stufen || {};

@@ -909,6 +909,17 @@ class Handler(BaseHTTPRequestHandler):
             return r
         if aktion.startswith("zweistufe_"):
             return self._zweistufe_einrichten(aktion, d)
+        if aktion == "neustart_status":
+            import neustart
+            return neustart.status()
+        if aktion == "laptop_neustart":             # 25.12.2026: Neustart vom Handy, Windows meldet selbst an und sperrt
+            import neustart
+            try:
+                r = neustart.neustarten()
+            except (OSError, subprocess.SubprocessError) as e:
+                return {"error": f"Neustart ging nicht: {e}"}
+            sicherheit_log("Laptop vom Handy neu gestartet (automatische Anmeldung, Bildschirm gesperrt)")
+            return r
         if aktion == "passwort_setzen":
             neu, wdh = str(d.get("neu") or ""), str(d.get("wiederholung") or "")
             if neu != wdh:
