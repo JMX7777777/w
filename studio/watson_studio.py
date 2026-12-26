@@ -2458,7 +2458,9 @@ class Api:
         """Bibel am Laptop (23.12.2026, Wunsch Jim): dieselbe Bibel wie am Handy, in einem eigenen Fenster."""
         if not handy._server and not handy_starten():
             return {"error": "Die Bibel konnte nicht gestartet werden (Port belegt?)."}
-        webview.create_window("W – Bibel", handy.laptop_eintritt(), width=900, height=950)
+        import lesefenster
+        lesen = lesefenster.Lesefenster()
+        lesen._fenster = webview.create_window("W – Bibel", handy.laptop_eintritt(), js_api=lesen, width=900, height=950)
         return {"ok": True}
 
     def omega_status(self):

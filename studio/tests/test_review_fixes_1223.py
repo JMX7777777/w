@@ -186,3 +186,23 @@ def test_bibel_bleibt_offen_nach_neuladen():
     assert 'sessionStorage.removeItem("bibelOffen")' in zu
     start = s.split("async function start()", 1)[1].split("\n}", 1)[0]
     assert 'sessionStorage.getItem("bibelOffen")' in start
+
+
+def test_lesemodus_zeigt_nur_text_und_zwei_knoepfe():
+    """26.12.2026, Wunsch Jim: Vollbild, unten nur Vorheriges und Nächstes."""
+    s = (Path(__file__).resolve().parents[1] / "handy.html").read_text(encoding="utf-8")
+    unten = s.split('<div id="bbUnten">')[1].split("</div>")[0]
+    assert unten.count("<button") == 3 and "Vorheriges" in unten and "Nächstes" in unten and "bbLesenAus" in unten
+    assert "#bibelSeite.lesen>header,#bibelSeite.lesen #bbLeiste" in s and "if (bbLiest()) return;" in s
+    # die Zurück-Taste verlässt zuerst den Lesemodus, dann erst die Bibel
+    assert s.index("() => bbVollbild(false)]") < s.index('() => $("#bibelZu").click()]')
+
+
+def test_lesefenster_schaltet_nur_bei_aenderung():
+    import lesefenster as m
+    rufe = []
+    f = m.Lesefenster()
+    assert f.vollbild(True) is False                 # noch kein Fenster
+    f._fenster = type("F", (), {"toggle_fullscreen": lambda self: rufe.append(1)})()
+    assert f.vollbild(True) is True and f.vollbild(True) is True and f.vollbild(False) is False
+    assert len(rufe) == 2

@@ -214,6 +214,12 @@ footer.hatText #gBtn{display:none}
 #bbText .w.selw{text-decoration:underline 3px;text-decoration-color:var(--accent);text-underline-offset:5px}
 #bbMark{display:none;flex-direction:column;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line2);background:var(--bg2)}
 #bbMark.offen{display:flex;max-height:72vh;overflow-y:auto;overscroll-behavior:contain;flex-shrink:1;min-height:0}
+/* Lesemodus (26.12.2026, Wunsch Jim): nur der Bibeltext, unten Vorheriges und Nächstes */
+#bbLesenAn{white-space:nowrap;width:auto;padding:0 12px}#bbUnten{display:none}#bbText .lk{display:none}
+#bibelSeite.lesen{max-width:none}#bibelSeite.lesen>header,#bibelSeite.lesen #bbLeiste,#bibelSeite.lesen #bbWahl,#bibelSeite.lesen #bbMark,#bibelSeite.lesen .weiter,#bibelSeite.lesen .zurueck,#bibelSeite.lesen .nz{display:none}
+#bibelSeite.lesen #bbText{padding:calc(22px + env(safe-area-inset-top)) max(20px,calc(50% - 360px)) 30px}#bibelSeite.lesen #bbText .lk{display:inline}
+#bibelSeite.lesen #bbUnten{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:8px max(12px,calc(50% - 370px)) calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#bbUnten button{padding:13px 6px;border-radius:14px;font-size:15px;font-weight:600}#bbUnten button:disabled{opacity:.3}#bbUnten #bbLesenAus{padding:13px 15px;color:var(--muted)}
 #bbMark .kopf{display:flex;align-items:center;gap:8px}#bbMark .kopf b{flex:1;font-size:15px}
 #bbModus{display:grid;grid-template-columns:1fr 1fr;gap:6px}#bbModus button{padding:9px 4px;border-radius:12px;font-size:14px;font-weight:600}
 #bbModus button.an{background:var(--accentSoft);border-color:rgba(109,139,255,.65)}
@@ -480,7 +486,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
   </div>
 </div>
 <div id="bibelSeite">
-  <header><img src="/logo.png" alt=""><b>Bibel<small id="bbTitel">…</small></b><button id="bibelZu" title="Schließen"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <header><img src="/logo.png" alt=""><b>Bibel<small id="bbTitel">…</small></b><button class="ghost small" id="bbLesenAn" title="Nur den Text lesen, im Vollbild">📖 Lesen</button><button id="bibelZu" title="Schließen"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
   <div id="bbLeiste">
     <button class="ghost pfeil" id="bbZurueck" title="Voriges Kapitel">‹</button>
     <button id="bbOrt" title="Buch, Kapitel und Vers wählen">…</button>
@@ -495,6 +501,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
     <div id="bbGitter"></div>
   </div>
   <div id="bbText"></div>
+  <div id="bbUnten"><button class="ghost" id="bbUZ">‹ Vorheriges</button><button class="ghost" id="bbLesenAus" title="Lesemodus beenden">✕</button><button class="ghost" id="bbUV">Nächstes ›</button></div>
   <div id="bbMark">
     <div class="kopf"><b id="bbMarkOrt"></b><button class="ghost small" id="bbMarkZu" title="Schließen">✕</button></div>
     <div id="bbModus"><button data-m="vers">Ganzer Vers</button><button data-m="wort">Nur Wörter</button></div>
@@ -1367,6 +1374,7 @@ async function bibelOeffnen() {
   if (!BB.inhalt) await bbInhaltLaden();
   if (!BB.inhalt) return;
   if (!bbBuch(BB.code)) { BB.code = "JOH"; BB.kap = 1; BB.vers = 1; }
+  if (sessionStorage.getItem("bbLesen")) $("#bibelSeite").classList.add("lesen");
   bbLese(BB.code, BB.kap, BB.vers);
 }
 async function bbInhaltLaden() {
@@ -1387,6 +1395,7 @@ async function bbLese(code, kap, vers) {
   localStorage.setItem("bbOrt", JSON.stringify({code, kap, vers: BB.vers}));
   $("#bbOrt").textContent = `${b.name} ${kap}` + (vers > 1 ? `,${vers}` : "") + " ▾";
   const t = $("#bbText");
+  bbEnden();
   bbZeichne();
   bbWahlZu();
   const ziel = vers > 1 && t.querySelector("#bv" + vers);
@@ -1420,7 +1429,7 @@ function bbZeichne() {
   if (BB.par) return bbParZeichnen();
   t.classList.remove("par");
   const zur = BB.zurueck ? `<button class="ghost small zurueck" id="bbZur">‹ zurück zu ${esc(BB.zurueck.name)}</button>` : "";
-  t.innerHTML = `${zur}<h2>${esc(b.name)}</h2><p>${BB.verse.map(bbVersHtml).join(" ")}</p>
+  t.innerHTML = `${zur}<h2>${esc(b.name)}<span class="lk"> ${BB.kap}</span></h2><p>${BB.verse.map(bbVersHtml).join(" ")}</p>
     <div class="weiter"><button class="ghost small" id="bbZ2">‹ Voriges Kapitel</button><button class="ghost small" id="bbV2">Nächstes Kapitel ›</button></div>`;
   t.scrollTop = oben;
   $("#bbZ2").onclick = bbVoriges; $("#bbV2").onclick = bbNaechstes;
@@ -1454,6 +1463,7 @@ function bbMarkZeigen() {
 }
 function bbMarkZu() { BB.sel = null; $("#bbMark").classList.remove("offen"); $("#bbExtra").innerHTML = ""; document.querySelectorAll("#bbAktionen button").forEach(x => x.classList.remove("an")); }
 $("#bbText").onclick = e => {
+  if (bbLiest()) return;                          // im Lesemodus stört kein Antippen
   const nz = e.target.closest(".nz");
   if (nz) { const vers = +nz.dataset.nz; BB.sel = {vers, w: [1, 1], modus: "vers", erstesWort: 1}; bbZeichne(); bbMarkZeigen(); bbNotiz(); return; }
   const w = e.target.closest(".w"), v = e.target.closest(".v");
@@ -1932,6 +1942,31 @@ function bbVoriges() {
   if (BB.kap > 1) bbLese(BB.code, BB.kap - 1, 1);
   else if (BB.inhalt[i - 1]) bbLese(BB.inhalt[i - 1].code, BB.inhalt[i - 1].verse.length, 1);
 }
+// Lesemodus (26.12.2026, Wunsch Jim): Vollbild, nur der Text und unten Vorheriges / Nächstes
+const bbLiest = () => $("#bibelSeite").classList.contains("lesen");
+function bbVollbild(an) {
+  if (bbLiest() === an) return;
+  if (an) { bbMarkZu(); bbWahlZu(); bbZeichne(); }
+  $("#bibelSeite").classList.toggle("lesen", an);
+  if (an) sessionStorage.setItem("bbLesen", "1"); else sessionStorage.removeItem("bbLesen");
+  const fenster = window.pywebview && window.pywebview.api && window.pywebview.api.vollbild;   // Programmfenster am Laptop
+  if (fenster) { fenster(an); return; }
+  if (an && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({navigationUI: "hide"}).catch(() => {});
+  if (!an && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+function bbEnden() {                               // am Anfang und am Ende der Bibel geht es nicht weiter
+  const i = BB.inhalt.findIndex(b => b.code === BB.code);
+  $("#bbUZ").disabled = i === 0 && BB.kap === 1;
+  $("#bbUV").disabled = i === BB.inhalt.length - 1 && BB.kap === BB.inhalt[i].verse.length;
+}
+$("#bbLesenAn").onclick = () => BB.inhalt && bbVollbild(true);
+$("#bbLesenAus").onclick = () => bbVollbild(false);
+$("#bbUZ").onclick = bbVoriges; $("#bbUV").onclick = bbNaechstes;
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) bbVollbild(false); });   // Zurück-Taste / Esc
+document.addEventListener("keydown", e => {
+  if (!bbLiest()) return;
+  if (e.key === "Escape") bbVollbild(false); else if (e.key === "ArrowRight") bbNaechstes(); else if (e.key === "ArrowLeft") bbVoriges();
+});
 function bbWahlZu() { $("#bbWahl").classList.remove("offen"); }
 function bbWahl(reiter) {
   BB.reiter = reiter;
@@ -2872,6 +2907,7 @@ const Z_EBENEN = [                              // oberste zuerst: [ist offen?, 
   [() => $("#gSeite").classList.contains("offen"), () => gZu()],
   [() => zSichtbar("#bibelSeite") && $("#bbWahl").classList.contains("offen"), () => bbWahlZu()],
   [() => zSichtbar("#bibelSeite") && $("#bbMark").classList.contains("offen"), () => $("#bbMarkZu").click()],
+  [() => zSichtbar("#bibelSeite") && bbLiest(), () => bbVollbild(false)],
   [() => zSichtbar("#bibelSeite"), () => $("#bibelZu").click()],
   [() => zSichtbar("#videoSeite"), () => $("#vdZu").click()],
   [() => zSichtbar("#stimmeSeite"), () => $("#stimmeZu").click()],
