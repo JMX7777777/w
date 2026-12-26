@@ -1539,7 +1539,7 @@ const ORTSARTEN = {City: "Stadt", Settlement: "Ortschaft", Water: "Gewässer", M
 const sicherLink = u => /^https:\/\//.test(u || "") ? esc(u) : "";
 function belegHtml(f, sprung) {
   const l = sicherLink(f.link);
-  return `<div class="hgBeleg"><b>${esc(f.titel)}</b><span class="hgJahr">${esc(f.jahr)}${f.offen ? ' <i class="hgOffen">nicht sicher</i>' : ""}</span><div>${esc(f.text)}</div>
+  return `<div class="hgBeleg"><b>${esc(f.titel)}</b><span class="hgJahr">${esc(f.jahr)}${f.offen ? ' <i class="hgOffen">Einordnung offen</i>' : ""}</span><div>${esc(f.text)}</div>
     <div class="small muted">Quelle: ${esc(f.quelle)}${l ? ` · <a href="${l}" target="_blank" rel="noopener noreferrer">mehr dazu</a>` : ""}${sprung ? ` · ${esc(f.stelle.stelle)}` : ""}</div></div>`;
 }
 function bbSprung(q) {
@@ -1579,7 +1579,7 @@ function hgWarum(ort, w, s) {
     return;
   }
   if (w.fertig) {
-    x.innerHTML = (w.punkte.length ? w.punkte.map((p, i) => `<div class="hgBeleg"><div>${esc(p.satz)}${p.offen ? ' <i class="hgOffen">nicht sicher</i>' : ""}</div><div class="small muted">${p.stelle ? `<button class="ghost small" data-w="${i}">${esc(p.stelle.stelle)}</button>` : `Quelle: <a href="${sicherLink(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.seite || "Internetseite")}</a>`}</div></div>`).join("")
+    x.innerHTML = (w.punkte.length ? w.punkte.map((p, i) => `<div class="hgBeleg"><div>${esc(p.satz)}${p.offen ? ' <i class="hgOffen">Einordnung offen</i>' : ""}</div><div class="small muted">${p.stelle ? `<button class="ghost small" data-w="${i}">${esc(p.stelle.stelle)}</button>` : `Quelle: <a href="${sicherLink(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.seite || "Internetseite")}</a>`}</div></div>`).join("")
       : '<div class="muted small">Dazu hat Watson nichts gefunden, was sich belegen lässt.</div>') +
       `<div class="small muted">Gesucht am ${esc(w.tag)}.${w.verworfen ? " Ohne sicheren Beleg weggelassen: " + w.verworfen + "." : ""}</div>`;
     x.querySelectorAll("[data-w]").forEach(k => k.onclick = () => bbSprung(w.punkte[+k.dataset.w].stelle));

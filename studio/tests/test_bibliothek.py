@@ -45,7 +45,7 @@ def test_hintergrund():
     assert any("Gallio" in f["titel"] for f in h["belege"]) and "Etwa 30 bis 62" in h["zeit"]
     assert any(p["name"] == "Paulus" for p in h["personen"])
     h = bibliothek.hintergrund("LUK", 2, 1)
-    assert any(f["titel"] == "Kaiser Augustus" for f in h["belege"]) and any(f["offen"] for f in h["belege_kapitel"])
+    assert any(f["titel"] == "Kaiser Augustus" for f in h["belege"]) and not any(f["offen"] for f in bibliothek._geschichte()["fakten"] if "offen" in f)
     h = bibliothek.hintergrund("JOH", 3, 16)
     assert not h["belege"] and h["zeit"]
     for c, _ in bibel.BUECHER:                    # jedes Buch lässt sich öffnen
@@ -103,8 +103,10 @@ def test_warum_merkt_sich_ergebnis_und_fehler(tmp_path, monkeypatch):
 
 def test_namen_ohne_erfundene_deutungen():
     # 26.12.2026: alte Wort-Deutungen wie „Kyrus = besitze du den Ofen“ sind keine Fakten
-    alle = " | ".join(v[3] for v in bibliothek._json("namen_fakten.json.gz").values())
+    alle = " | ".join(v[3] for v in bibliothek._json("namen_fakten.json.gz").values() if "," not in v[3])   # mit Bibelstelle = die Bibel selbst
     for unsinn in ("Ofen", "Sackweber", "Kopten", "Aschehaufen", "Jehova", "ich werde"):
         assert unsinn not in alle, unsinn
     jakob = next(t for t in bibliothek.suche("jakob") if t["name"].startswith("Jakob (Israel)"))
     assert "1. Mose 25,26" in jakob["bedeutung"]
+    for name, stelle in (("samaria", "1. Könige 16,24"), ("gott", "2. Mose 3,14")):      # die Bibel erklärt den Namen selbst
+        assert stelle in bibliothek.suche(name)[0]["bedeutung"]

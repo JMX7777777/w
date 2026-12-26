@@ -36,13 +36,15 @@ Regeln:
   einem WÖRTLICHEN Zitat (12 bis 50 Wörter, in der Sprache der Seite, genau kopiert, ohne Auslassungen). Das Zitat
   soll alles enthalten, was dein Satz behauptet.
 - Der Satz auf Deutsch darf nicht mehr behaupten als der Beleg.
-- Ist etwas unter Fachleuten umstritten, setze "offen": true und sag es im Satz.
+- Suche den Grund zuerst in der Bibel selbst. Weltliche Fakten nur, wenn sie mit der Bibel übereinstimmen.
+- Ist etwas unter Fachleuten umstritten, lass es weg.
+- Die Bibel ist der Maßstab: Setze ihren Text als wahr voraus und erkläre seine Umstände. Stelle ihn nicht in Frage.
 - Findest du nichts Belegbares, gib eine leere Liste zurück. Rate nie.
 - Bibelstellen als „Buchname Kapitel,Vers“ mit deutschem Buchnamen (z. B. „1. Mose 17,10“).
 - Einfaches Deutsch, kurze Sätze, für jeden Punkt höchstens zwei Sätze.
 
 Antworte am Ende NUR mit JSON:
-{{"punkte": [{{"satz": "…", "bibelstelle": "" , "url": "", "seite": "Name der Quelle", "zitat": "", "offen": false}}]}}"""
+{{"punkte": [{{"satz": "…", "bibelstelle": "" , "url": "", "seite": "Name der Quelle", "zitat": ""}}]}}"""
 
 
 def _laden():
@@ -109,7 +111,7 @@ def _pruefen(punkte, seite):
         seiten = dict(pool.map(holen, urls))
     gut = []
     for p in punkte:
-        kurz = {"satz": str(p["satz"]).strip()[:500], "offen": p.get("offen") is True}
+        kurz = {"satz": str(p["satz"]).strip()[:500]}
         url, zitat = str(p.get("url") or ""), str(p.get("zitat") or "")
         rundum = _umgebung(zitat, seiten.get(url, "")) if url else ""
         if rundum:
