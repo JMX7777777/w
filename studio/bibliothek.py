@@ -212,9 +212,9 @@ EPOCHEN = [(-2000, "Urgeschichte"), (-1570.5, "Erzväter"), (-1450.5, "Mose, Aus
 
 
 # Beginn und Ende der Abschnitte: nur, was sich belegen oder von belegten Daten zurückrechnen lässt
-ZEITRAUM = {"Urgeschichte": "keine Jahreszahl außerhalb der Bibel", "Erzväter": "Jahreszahlen nicht belegt",
-            "Mose, Auszug und Wüste": "Jahr nicht sicher: etwa 1446 v. Chr. oder 13. Jahrhundert v. Chr.",
-            "Landnahme und Richter": "bis etwa 1050 v. Chr., Beginn nicht sicher",
+ZEITRAUM = {"Urgeschichte": "Reihenfolge nach der Bibel, keine Jahreszahl aus anderen Quellen", "Erzväter": "Reihenfolge nach der Bibel, keine Jahreszahl aus anderen Quellen",
+            "Mose, Auszug und Wüste": "nach 1. Könige 6,1 ab etwa 1446 v. Chr.",
+            "Landnahme und Richter": "nach 1. Könige 6,1 ab etwa 1406 bis etwa 1050 v. Chr.",
             "Königszeit und Propheten": "etwa 1050 bis 587/586 v. Chr.", "Exil und Rückkehr": "etwa 597 bis 430 v. Chr.",
             "Zwischen den Testamenten": "etwa 430 bis 5 v. Chr.", "Leben Jesu": "vor 4 v. Chr. bis 30 oder 33 n. Chr.",
             "Urgemeinde und Apostel": "ab 30 oder 33 n. Chr."}
