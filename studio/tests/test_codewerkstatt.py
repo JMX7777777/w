@@ -196,3 +196,43 @@ def test_n8n_baustein_version_behebt_die_ki_selbst(welt):
         time.sleep(.05)
     assert len(welt.zuege) == 2 and "typeVersion 2.2" in welt.zuege[1][1] and welt.zuege[1][3] is False
     assert cw.aufgabe(nr)["status"] == "bereit"
+
+
+def test_neues_projekt_beim_starten_und_name_aus_dem_auftrag(welt):
+    nr = cw.starten("+", "Baue eine kleine Seite mit einem Würfel. Ein Tipp würfelt.", "claude:sonnet")["nr"]; warte(nr)
+    assert cw.aufgabe(nr)["projekt"] == "Seite Würfel" and cw._name_aus("Baue eine Seite mit einem Würfel") == "Seite Würfel 2"
+    assert cw._name_aus("mach was") == "Projekt" and "error" in cw.starten("+", "x", "claude:sonnet", "../weg")
+    vorher = len(cw.projekte())
+    assert "error" in cw.starten("+", " ", "claude:sonnet", "Neu") and "error" in cw.starten("+", "x", "codex", "Neu") and len(cw.projekte()) == vorher
+
+
+def test_projekt_loeschen_zurueckholen_ausblenden(welt, monkeypatch):
+    nr = _los(welt)["nr"]
+    cw._laeuft[nr] = {"schritt": ""}
+    assert "arbeitet" in cw.projekt_loeschen("laden")["error"]
+    del cw._laeuft[nr]
+    for boese in ("..", "", "gibtsnicht", "C:/Windows"):
+        assert "error" in cw.projekt_loeschen(boese)
+    inhalt = sorted(p.name for p in welt.p.iterdir())
+    assert cw.projekt_loeschen("laden")["ok"] and not welt.p.exists() and "error" in cw.aufgabe(nr)
+    korb = cw.uebersicht()["papierkorb"]
+    assert [k["name"] for k in korb] == ["laden"] and "error" in cw.projekt_zurueck("../laden")
+    assert cw.projekt_zurueck(korb[0]["id"])["ok"] and sorted(p.name for p in welt.p.iterdir()) == inhalt
+    cw.projekt_zeigen("laden", False); u = cw.uebersicht()
+    assert "laden" not in [p["id"] for p in u["projekte"]] and u["versteckt"][0]["id"] == "laden" and welt.p.exists()
+    cw.projekt_zeigen("laden", True); assert "laden" in [p["id"] for p in cw.uebersicht()["projekte"]]
+    (welt.p / "studio").mkdir(); (welt.p / "studio" / "watson_studio.py").write_text("")
+    assert "eigenes Programm" in cw.projekt_loeschen("laden")["error"] and welt.p.exists()
+    (welt.p / "studio" / "watson_studio.py").unlink(); cw.projekt_loeschen("laden")
+    alt = next((cw.ORDNER / "papierkorb").iterdir()); alt.rename(alt.with_name(f"{int(time.time()) - 31 * 86400}__laden"))
+    assert cw.uebersicht()["papierkorb"] == [] and not list((cw.ORDNER / "papierkorb").iterdir())
+
+
+def test_vorschau_setzt_eigene_dateien_ein_und_bleibt_im_ordner(welt):
+    def bauen(k):
+        (k / "index.html").write_text('<link rel="stylesheet" href="a.css"><script src="a.js"></script><script src="../../aufgaben.json"></script>', encoding="utf-8")
+        (k / "a.css").write_text("b{}"); (k / "a.js").write_text("let x='</script>'")
+    welt.tun = bauen
+    nr = _los(welt)["nr"]; h = cw.vorschau(nr, "index.html")["html"]
+    assert "<style>b{}</style>" in h and "let x='<\\/script>'" in h and 'src="../../aufgaben.json"' in h
+    assert "error" in cw.vorschau(nr, "a.js") and "error" in cw.vorschau(nr, "../../aufgaben.json")

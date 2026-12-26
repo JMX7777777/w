@@ -42,6 +42,8 @@ textarea,input,select{font:inherit;color:var(--text);background:var(--glass);bor
 textarea:focus,input:focus,select:focus{border-color:rgba(109,139,255,.6);box-shadow:0 0 0 4px rgba(109,139,255,.15)}
 select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 20px) 52%,calc(100% - 14px) 52%;background-size:6px 6px;background-repeat:no-repeat;padding-right:38px}
 .muted{color:var(--muted)}.small{font-size:13px}
+dialog.frage{border:1px solid var(--line2);border-radius:22px;background:var(--bg2);color:var(--text);padding:20px;width:min(420px,calc(100vw - 32px));max-height:80vh;overflow:auto}dialog.frage::backdrop{background:rgba(0,0,0,.6)}
+dialog.frage .kn{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}dialog.frage .kn button{flex:1 1 120px}
 /* ---------- Kopfzeile ---------- */
 header{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:6px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;background:linear-gradient(to bottom,rgba(7,9,14,.85),rgba(7,9,14,.55));-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);border-bottom:1px solid var(--line)}
 @media (prefers-color-scheme: light){:root:not([data-design=dunkel]) header{background:linear-gradient(to bottom,rgba(244,246,251,.9),rgba(244,246,251,.65))}}
@@ -2077,6 +2079,19 @@ $("#bbZurueck").onclick = () => BB.inhalt && bbVoriges();
 $("#bbFassung").onchange = async e => { BB.ue = e.target.value; localStorage.setItem("bbUe", BB.ue); BB.inhalt = null; await bbInhaltLaden(); bbLese(BB.code, BB.kap, BB.vers); };
 $("#bibelZu").onclick = () => { $("#bibelSeite").style.display = "none"; sessionStorage.removeItem("bibelOffen"); document.documentElement.style.overscrollBehaviorY = document.body.style.overscrollBehaviorY = ""; };
 
+// ---------- Eigene Rückfragen statt der Browser-Fenster („Auf watson.….ts.net wird Folgendes angezeigt“) ----------
+function rueckfrage(text, knoepfe) {                 // -> Wert des Knopfs; Zurück-Taste = null
+  return new Promise(ok => {
+    const d = document.createElement("dialog"); d.className = "frage";
+    d.innerHTML = `<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(text)}</div><div class="kn">${knoepfe.map((k, i) => `<button data-k="${i}" class="${k[2] || ""}">${esc(k[0])}</button>`).join("")}</div>`;
+    let wert = null;
+    d.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { wert = knoepfe[+b.dataset.k][1]; d.close(); });
+    d.onclose = () => { d.remove(); ok(wert); };
+    document.body.append(d); d.showModal();
+  });
+}
+const jaNein = async text => (await rueckfrage(text, [["Abbrechen", false], ["Ja", true, "primary"]])) === true;
+const meldung = text => rueckfrage(text, [["OK", true, "primary"]]);
 // ================= Menü =================
 // 19.12.2026 (Wunsch Jim): Braucht eine Aktion den Fingerabdruck (Skill hinzufügen, Werkzeug-Wunsch, Reparatur),
 // fragt das Handy ihn sofort hier ab und macht danach von selbst weiter – kein Umweg über Menü → Sicherheit.
@@ -2128,12 +2143,12 @@ function mnNeuesGespraech() { menuSchliessen(); $("#neuBtn").click(); $("#eingab
 function wegKnoepfe(m, seite) {
   m.querySelectorAll("[data-weg]").forEach(b => b.onclick = async () => {
     const [buch, nr] = b.dataset.weg.split(":");
-    if (!confirm(nr ? "Diesen Eintrag löschen?" : buch === "alles"
+    if (!await jaNein(nr ? "Diesen Eintrag löschen?" : buch === "alles"
       ? "Wirklich alles löschen: Ideen, Meinungen, Fehlerbuch, Reparatur-Vorschläge und die Liste der Verbesserungen? Eingebaute Verbesserungen bleiben."
       : buch === "verbesserungen" ? "Alle Einträge löschen? Eingebaute Verbesserungen bleiben, damit du sie rückgängig machen kannst." : "Alle Einträge in diesem Buch löschen?")) return;
     b.disabled = true;
     const x = await hx("wachstum_loeschen", nr ? {buch, nr: +nr} : {buch});
-    if (x.error) { b.disabled = false; alert(x.error); return; }
+    if (x.error) { b.disabled = false; meldung(x.error); return; }
     menuZeige(seite);
   });
 }
@@ -2163,8 +2178,8 @@ async function menuZeige(t) {
         $("#gListe").querySelectorAll("[data-o]").forEach(b => b.onclick = () => gespraechLaden(+b.dataset.o));
         $("#gListe").querySelectorAll("[data-x]").forEach(b => b.onclick = async () => {
           const id = +b.dataset.x;
-          if (id === chatId && beschaeftigt) { alert("Watson antwortet in diesem Gespräch gerade noch."); return; }
-          if (!confirm("Dieses Gespräch löschen?")) return;
+          if (id === chatId && beschaeftigt) { meldung("Watson antwortet in diesem Gespräch gerade noch."); return; }
+          if (!await jaNein("Dieses Gespräch löschen?")) return;
           await hx("gespraech_loeschen", {id});
           if (id === chatId) $("#neuBtn").click();       // sonst schriebe das Handy in ein gelöschtes Gespräch weiter
           menuZeige("gespraeche");
@@ -2267,7 +2282,7 @@ async function menuZeige(t) {
           const b = document.createElement("button"); b.className = "primary small"; b.textContent = "Hinzufügen"; k.appendChild(b);
           if ((x.schluessel || []).length) msg.innerHTML = `<span class="muted">Braucht einen Zugangscode: ${x.schluessel.map(s => esc(s.env)).join(", ")}</span>`;
           b.onclick = async () => {
-            if (!confirm(`„${x.titel}“ kommt von einem fremden Anbieter. Watson fragt dich vor JEDER Benutzung um Erlaubnis.` + (x.art === "online" ? " Das ist ein Online-Dienst: Deine Anfragen gehen an den Anbieter im Internet." : " Das Programm wird beim ersten Start aus dem Internet geladen.") + "\n\nWirklich hinzufügen?")) return;
+            if (!await jaNein(`„${x.titel}“ kommt von einem fremden Anbieter. Watson fragt dich vor JEDER Benutzung um Erlaubnis.` + (x.art === "online" ? " Das ist ein Online-Dienst: Deine Anfragen gehen an den Anbieter im Internet." : " Das Programm wird beim ersten Start aus dem Internet geladen.") + "\n\nWirklich hinzufügen?")) return;
             b.disabled = true; b.textContent = "Wird hinzugefügt …";
             const r = await hx("werkzeug_einstecken", {id: x.id});
             if (r.error) { b.disabled = false; b.textContent = "Hinzufügen"; msg.innerHTML = `<span style="color:var(--err)">${esc(r.error)}</span>`; return; }
@@ -2293,7 +2308,7 @@ async function menuZeige(t) {
           || '<div class="muted small">Gerade keine offenen Wünsche.</div>';
         L.querySelectorAll("[data-ja],[data-nein]").forEach(b => b.onclick = async () => {
           const ja = !!b.dataset.ja, id = +(b.dataset.ja || b.dataset.nein), box = L.querySelector(`[data-w="${id}"]`);
-          if (ja && !confirm("Werkzeug einstecken? Es kommt von einem fremden Anbieter. Watson fragt trotzdem vor JEDER Benutzung.")) return;
+          if (ja && !await jaNein("Werkzeug einstecken? Es kommt von einem fremden Anbieter. Watson fragt trotzdem vor JEDER Benutzung.")) return;
           box.querySelectorAll("button").forEach(x => x.disabled = true);
           const x = await hx("werkzeug_antwort", {id, ja});
           box.querySelector(".msg3").innerHTML = x.error ? `<span style="color:var(--err)">${esc(x.error)}</span>` : (ja ? "✓ eingesteckt" : "✓ abgelehnt");
@@ -2323,8 +2338,8 @@ async function menuZeige(t) {
         r.kis.map(k => `<div style="${k.gesperrt ? "opacity:.6" : ""}"><div class="kopf"><b>${esc(k.name)}</b><button class="ghost small" data-ks="${esc(k.id)}" style="margin-left:auto">${k.gesperrt ? "Erlauben" : "Sperren"}</button></div>
           <div class="small muted">${k.gesperrt ? "gesperrt" : !k.versucht ? "noch nicht geprüft" : k.erreicht ? "geprüft am " + k.versucht : "am " + k.versucht + " nicht erreichbar"}${k.erreichbar == null ? "" : " · erreichbar " + k.erreichbar + " %"}</div>` +
           (k.noten ? `<div class="small">${Object.keys(B).map(b => B[b] + " " + k.noten[b] + " %").join(" · ")} · ${k.noten.dauer} s</div>` : "") + "</div>").join("") + "</div>";
-      m.querySelectorAll("[data-kf]").forEach(s => s.onchange = async () => { const x = await hx("ki_fest", {liste: s.dataset.kf, modell: s.value}); if (x.error) alert(x.error); menuZeige(t); });
-      m.querySelectorAll("[data-ks]").forEach(b => b.onclick = async () => { b.disabled = true; const x = await hx("ki_sperren", {modell: b.dataset.ks, an: b.textContent === "Sperren"}); if (x.error) alert(x.error); menuZeige(t); });
+      m.querySelectorAll("[data-kf]").forEach(s => s.onchange = async () => { const x = await hx("ki_fest", {liste: s.dataset.kf, modell: s.value}); if (x.error) meldung(x.error); menuZeige(t); });
+      m.querySelectorAll("[data-ks]").forEach(b => b.onclick = async () => { b.disabled = true; const x = await hx("ki_sperren", {modell: b.dataset.ks, an: b.textContent === "Sperren"}); if (x.error) meldung(x.error); menuZeige(t); });
       $("#kiJetzt").onclick = async () => { $("#kiJetzt").disabled = true; const x = await hx("ki_jetzt"); $("#kiMsg").textContent = x.error || "Der Test läuft im Hintergrund und dauert ein paar Minuten. Öffne diese Seite danach noch einmal."; };
     } else if (t === "verbesserungen") {
       // Selbst-Verbesserung: was Walter nachts an sich geändert hat – mit „Rückgängig“ bzw. „Einbauen?“ (Fingerabdruck)
@@ -2342,7 +2357,7 @@ async function menuZeige(t) {
           `<div class="small msg5"></div></div>`).join("") || '<div class="muted small">Noch nichts – die erste Selbst-Verbesserung kommt heute Nacht.</div>') + '</div>';
       wegKnoepfe(m, "verbesserungen");
       const tun = async (b, aktion, frage) => {
-        if (frage && !confirm(frage)) return;
+        if (frage && !await jaNein(frage)) return;
         const box = b.closest("[data-sv]"); box.querySelectorAll("button").forEach(x => x.disabled = true);
         const x = await hx(aktion, {nr: +box.dataset.sv});
         box.querySelector(".msg5").textContent = x.error ? "⚠ " + x.error : "✓ " + (x.hinweis || "erledigt");
@@ -2359,7 +2374,7 @@ async function menuZeige(t) {
       m.innerHTML = `<div style="display:flex;gap:8px"><input id="mNeu" placeholder="Neuer Eintrag …"><button class="primary" id="mDazu">＋</button></div><div class="liste">` +
         ((r.facts || []).map(f => `<div><div class="kopf"><span style="flex:1">${esc(f.text)}</span><button class="ghost small" data-x="${f.id}">🗑</button></div></div>`).join("") || '<div class="muted">Noch leer.</div>') + "</div>";
       $("#mDazu").onclick = async () => { const v = $("#mNeu").value.trim(); if (v) { await hx("merkzettel_neu", {text: v}); menuZeige("merkzettel"); } };
-      m.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => { if (confirm("Diesen Eintrag löschen?")) { await hx("merkzettel_loeschen", {id: +b.dataset.x}); menuZeige("merkzettel"); } });
+      m.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => { if (await jaNein("Diesen Eintrag löschen?")) { await hx("merkzettel_loeschen", {id: +b.dataset.x}); menuZeige("merkzettel"); } });
     } else if (t === "rezepte") {
       const r = await hx("rezepte");
       m.innerHTML = '<div class="liste">' + ((r.rezepte || []).map(x => `<div><b>${esc(x.titel)}</b>${x.wann ? `<div class="small muted">${esc(x.wann)}</div>` : ""}<ol class="small" style="margin:6px 0 0;padding-left:20px">${(x.schritte || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>`).join("") || '<div class="muted">Noch keine Fertigkeiten.</div>') + "</div>";
@@ -2383,14 +2398,14 @@ async function menuZeige(t) {
       m.querySelectorAll("[data-fs]").forEach(b => b.onclick = async () => { const v = m.querySelector(`[data-fe="${b.dataset.fs}"]`).value.trim(); if (!v) return; await hx("fehler_erklaeren", {id: +b.dataset.fs, text: v}); menuZeige("innen"); });
       m.querySelectorAll("[data-iu]").forEach(b => b.onclick = async () => {
         const box = b.closest("[data-i]"), u = b.dataset.iu;
-        if (u === "werkstatt" && !confirm("Einbauen lassen? Watson setzt die Idee auf seine Wunschliste und versucht nachts vielleicht wirklich, sie in sich einzubauen. Zum Zurücknehmen lösche die Idee.")) return;
+        if (u === "werkstatt" && !await jaNein("Einbauen lassen? Watson setzt die Idee auf seine Wunschliste und versucht nachts vielleicht wirklich, sie in sich einzubauen. Zum Zurücknehmen lösche die Idee.")) return;
         box.querySelectorAll("button").forEach(x => x.disabled = true);
         const x = await hx("idee_bewerten", {id: +box.dataset.i, urteil: u});
         box.querySelector(".msg5").textContent = x.error ? "⚠ " + x.error : "✓ " + ({gut: "Gefällt dir – Watson merkt es sich.", nicht: "Watson merkt sich, dass das nicht passt.", werkstatt: "Steht auf der Wunschliste."})[u];
       });
       m.querySelectorAll("[data-ja],[data-nein]").forEach(b => b.onclick = async () => {
         const ja = !!b.dataset.ja, id = +(b.dataset.ja || b.dataset.nein), box = m.querySelector(`[data-r="${id}"]`);
-        if (ja && !confirm("Watsons Programm wirklich reparieren? Vorher wird gesichert; klappt der Probestart nicht, holt Watson den alten Stand automatisch zurück. Aktiv nach dem nächsten Neustart von Watson.")) return;
+        if (ja && !await jaNein("Watsons Programm wirklich reparieren? Vorher wird gesichert; klappt der Probestart nicht, holt Watson den alten Stand automatisch zurück. Aktiv nach dem nächsten Neustart von Watson.")) return;
         box.querySelectorAll("button").forEach(x => x.disabled = true);
         const x = await hx("reparatur", {id, ja});
         box.querySelector(".msg4").innerHTML = x.error ? `<span style="color:var(--err)">${esc(x.error)}</span>` : (ja ? "✓ " + esc(x.hinweis || "repariert") : "✓ abgelehnt");
@@ -2553,7 +2568,7 @@ async function kgErgebnis(m) {
     <div class="small muted">Die KI kann sich irren. Tippe auf einen Punkt, um die Stelle im Gespräch zu sehen.${s.ton ? ` Der Ton wird nach ${s.ton_tage} Tagen gelöscht.` : ""}</div>`;
   const k = (q, f) => { const b = $(q); if (b) b.onclick = f; };
   k("#kgAlle", () => { KG.id = null; kgNeu(); });
-  k("#kgWeg", async () => { if (!confirm("Gespräch mit Ton, Mitschrift und Auswertung löschen?")) return; const x = await hx("kg_loeschen", {id}).catch(() => ({error: "Der Laptop ist nicht erreichbar."})); if (x.error && !s.error) { $("#kgMsg").textContent = "⚠ " + x.error; return; } if (!x.error) await kgWeg(id); KG.id = null; kgNeu(); });
+  k("#kgWeg", async () => { if (!await jaNein("Gespräch mit Ton, Mitschrift und Auswertung löschen?")) return; const x = await hx("kg_loeschen", {id}).catch(() => ({error: "Der Laptop ist nicht erreichbar."})); if (x.error && !s.error) { $("#kgMsg").textContent = "⚠ " + x.error; return; } if (!x.error) await kgWeg(id); KG.id = null; kgNeu(); });
   k("#kgNoch", async () => { const x = await hx("kg_nochmal", {id}); if (x.error) $("#kgMsg").textContent = "⚠ " + x.error; else kgNeu(); });
   k("#kgBau", () => { cwVor = $("#kgAuf").value; cwNr = null; menuOeffnen("werkstatt"); });
   k("#kgKopie", async () => {
@@ -2567,6 +2582,7 @@ async function kgErgebnis(m) {
     KG.uhr = setTimeout(warte, 3000);
   }, 3000);
 }
+const cwEnt = {text: "", pro: "", ki: "claude:sonnet", name: ""};      // Entwurf: überlebt jedes Neuzeichnen der Seite
 let cwNr = null, cwUhr = null;                    // offene Aufgabe; null = Übersicht
 const CW_ST = {arbeitet: "⏳ arbeitet", prueft: "🔎 wird geprüft", bereit: "👀 bereit zum Ansehen", antwort: "💬 Antwort da", fehler: "⚠ bitte ansehen",
                uebernommen: "✅ übernommen", zurueckgenommen: "↩ zurückgenommen"};
@@ -2584,21 +2600,36 @@ async function werkstattZeigen(m) {
   const u = await hx("cw_uebersicht");
   if (u.error) { m.innerHTML = `<div class="muted">${esc(u.error)}</div>`; return; }
   if (cwNr) return cwAufgabe(m, u);
+  if (cwVor) { cwEnt.text = cwVor; cwEnt.pro = "+"; cwVor = ""; }
+  if (cwEnt.pro !== "+" && !u.projekte.some(p => p.id === cwEnt.pro)) cwEnt.pro = "+";
   m.innerHTML = (u.claude ? "" : '<div class="small" style="color:var(--err)">Claude Code ist auf dem Laptop nicht eingerichtet.</div>') +
     `<div class="liste"><div><b>Neue Aufgabe</b><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
-      <select id="cwPro" aria-label="Projekt">${u.projekte.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}<option value="+">＋ Neues Projekt …</option></select>
-      <select id="cwKi" aria-label="KI">${cwKis(u, "claude:sonnet")}</select>
-      <textarea id="cwText" rows="4" style="width:100%" placeholder="Was soll gebaut, geändert oder erklärt werden?"></textarea>
+      <textarea id="cwText" rows="${cwEnt.text.length > 200 ? 10 : 4}" style="width:100%" placeholder="Was soll gebaut, geändert oder erklärt werden?">${esc(cwEnt.text)}</textarea>
+      <select id="cwPro" aria-label="Projekt"><option value="+">＋ Neues Projekt</option>${u.projekte.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>
+      <input id="cwName" maxlength="40" autocomplete="off" placeholder="Name (leer lassen: ${esc(name)} wählt einen)" aria-label="Name des neuen Projekts" value="${esc(cwEnt.name)}">
+      <select id="cwKi" aria-label="KI">${cwKis(u, cwEnt.ki)}</select>
       <button class="primary" id="cwLos">Los geht’s</button><div class="small muted" id="cwMsg">Die KI arbeitet in einer Kopie. Dein Projekt ändert sich erst, wenn du auf „Übernehmen“ tippst.</div>${u.kis.some(k => k.id === "hermes:gratis") ? '<div class="small muted">Hermes schont dein Claude-Abo. Er schickt Teile des Projekts an kostenlose KIs, und manche Anbieter dürfen damit lernen. Für Privates nimm lieber Claude.</div>' : ""}</div></div></div>
     <b>Aufgaben</b><div class="liste">${u.aufgaben.map(a => `<div data-cw="${a.nr}" role="button" tabindex="0"><div class="kopf"><b>${esc(a.titel)}</b></div><div class="small muted">${esc(a.projekt)} · ${CW_ST[a.status] || ""}${a.dateien ? ` · ${a.dateien} ${a.dateien === 1 ? "Datei" : "Dateien"}` : ""}</div></div>`).join("") || '<div class="muted small">Noch keine Aufgaben.</div>'}</div>
+    <b>Projekte</b><div class="liste">${u.projekte.filter(p => p.id !== "n8n").map(p => `<div><div class="kopf"><b>${esc(p.name)}</b><button class="ghost small" data-pw="${esc(p.id)}" aria-label="Projekt löschen">🗑</button></div></div>`).join("") || '<div class="muted small">Noch keine.</div>'}</div>
+    ${u.versteckt.length || u.papierkorb.length ? `<details><summary>Ausgeblendet und gelöscht</summary><div class="liste" style="margin-top:8px">${u.versteckt.map(p => `<div><div class="kopf"><b>${esc(p.name)}</b><button class="small" data-pz="${esc(p.id)}">Wieder zeigen</button></div></div>`).join("")}${u.papierkorb.map(p => `<div><div class="kopf"><b>🗑 ${esc(p.name)}</b><button class="small" data-pr="${esc(p.id)}">Zurückholen</button></div></div>`).join("")}</div></details>` : ""}
     <b>⚡ n8n-Abläufe</b><div class="liste">${!u.n8n ? '<div class="muted small">n8n ist auf dem Laptop gerade nicht installiert.</div>' : u.ablaeufe.map((x, i) => `<div><div class="kopf"><b>${esc(x.name || x.pfad)}</b><button class="small" data-i="${i}">▶ Starten</button></div><div class="small muted">${esc(x.beschreibung || "")}</div><div class="small erg" style="white-space:pre-wrap"></div></div>`).join("") || '<div class="muted small">Noch keine Abläufe. Wähle oben „n8n-Abläufe“ und beschreibe, was automatisch passieren soll.</div>'}</div>`;
-  if (cwVor) { $("#cwText").value = cwVor; $("#cwText").rows = 10; cwVor = ""; }
-  $("#cwPro").onchange = async e => {
-    if (e.target.value !== "+") return;
-    const n = prompt("Wie soll das neue Projekt heißen?"); e.target.selectedIndex = 0;
-    if (n) await cwTun(m, "cw_projekt", {name: n});
-  };
-  $("#cwLos").onclick = () => $("#cwPro").value === "+" ? null : cwTun(m, "cw_starten", {projekt: $("#cwPro").value, ki: $("#cwKi").value, text: $("#cwText").value}, x => { cwNr = x.nr; });
+  const pro = $("#cwPro"), nameZeigen = () => { $("#cwName").style.display = pro.value === "+" ? "" : "none"; };
+  pro.value = cwEnt.pro; nameZeigen();
+  pro.onchange = () => { cwEnt.pro = pro.value; nameZeigen(); };
+  $("#cwKi").onchange = e => { cwEnt.ki = e.target.value; };
+  $("#cwText").oninput = e => { cwEnt.text = e.target.value; };
+  $("#cwName").oninput = e => { cwEnt.name = e.target.value; };
+  $("#cwLos").onclick = () => cwTun(m, "cw_starten", {projekt: pro.value, name: $("#cwName").value, ki: $("#cwKi").value, text: $("#cwText").value}, x => { cwNr = x.nr; cwEnt.text = cwEnt.name = ""; cwEnt.pro = ""; });
+  m.querySelectorAll("[data-pw]").forEach(b => b.onclick = async () => {
+    const p = u.projekte.find(x => x.id === b.dataset.pw);
+    const w = await rueckfrage(p.eigen ? `„${p.name}“ ist ${name}s eigenes Programm. Du kannst es aus der Liste nehmen, der Ordner bleibt auf dem Laptop.`
+      : `„${p.name}“ löschen?\n\nDer Ordner und seine Aufgaben verschwinden. Den Ordner kannst du ${u.korb_tage} Tage lang zurückholen, danach ist er endgültig weg.`,
+      [...(p.eigen ? [] : [["Löschen", "weg", "primary"]]), ["Nur aus der Liste nehmen", "liste", p.eigen ? "primary" : ""], ["Abbrechen", null]]);
+    if (w === "weg") cwTun(m, "cw_projekt_loeschen", {projekt: p.id});
+    if (w === "liste") cwTun(m, "cw_projekt_zeigen", {projekt: p.id, an: false});
+  });
+  m.querySelectorAll("[data-pz]").forEach(b => b.onclick = () => cwTun(m, "cw_projekt_zeigen", {projekt: b.dataset.pz, an: true}));
+  m.querySelectorAll("[data-pr]").forEach(b => b.onclick = () => cwTun(m, "cw_projekt_zurueck", {id: b.dataset.pr}));
   m.querySelectorAll("[data-cw]").forEach(b => b.onclick = () => { cwNr = +b.dataset.cw; cwNeu(); });
   m.querySelectorAll("[data-i]").forEach(b => b.onclick = async () => {
     const erg = b.closest("div").parentNode.querySelector(".erg"); erg.textContent = "läuft …";
@@ -2612,23 +2643,34 @@ async function cwAufgabe(m, u) {
   if (a.error) { cwNr = null; return werkstattZeigen(m); }
   const an = a.status === "arbeitet" || a.status === "prueft", zu = a.status === "uebernommen" || a.status === "zurueckgenommen", g = a.geprueft;
   const ART = {neu: "neu", geloescht: "gelöscht", geaendert: "geändert"}, nein = g && !g.ok && g.stand === a.stand;
+  const seiten = a.dateien.filter(x => /\.html?$/i.test(x.datei) && x.art !== "geloescht"), seite = seiten.find(x => /(^|\/)index\.html?$/i.test(x.datei)) || seiten[0];
   m.innerHTML = `<div style="display:flex;gap:8px"><button class="small" id="cwAlle">‹ Alle Aufgaben</button><button class="ghost small" id="cwWeg" style="margin-left:auto" aria-label="Aufgabe löschen">🗑</button></div>
     <div><b>${esc(a.titel)}</b><div class="small muted">${esc(a.projekt)} · ${CW_ST[a.status] || ""}${a.schritt ? " · " + esc(a.schritt) : ""}</div></div>
-    <div class="liste">${a.verlauf.map(v => `<div style="${v.rolle === "nutzer" ? "margin-left:28px;background:var(--accentSoft)" : ""}"><div class="small muted">${v.rolle === "nutzer" ? "Du" : v.rolle === "ki" ? "KI" : "Werkstatt"}</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(v.text)}</div></div>`).join("")}</div>` +
+    <div class="liste">${a.verlauf.map(v => `<div style="${v.rolle === "nutzer" ? "margin-left:28px;background:var(--accentSoft)" : ""}"><div class="small muted">${v.rolle === "nutzer" ? "Du" : v.rolle === "ki" ? "KI" : "Werkstatt"}</div>${v.rolle === "ki" && window.watsonMarkdown ? `<div style="overflow-wrap:anywhere">${watsonMarkdown(v.text)}</div>` : `<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(v.text)}</div>`}</div>`).join("")}</div>` +
     (a.dateien.length ? `<b>Änderungen</b><div class="liste">${a.dateien.map((x, i) => `<details data-cd="${i}" style="border:1px solid var(--line);border-radius:14px;padding:10px 12px"><summary style="overflow-wrap:anywhere">${esc(x.datei)} <span class="small muted">${ART[x.art]} · +${x.plus} −${x.minus}</span></summary><div class="small" style="overflow-x:auto;margin-top:8px"></div></details>`).join("")}</div>` : "") +
+    (seite && !an ? '<button id="cwSehen">👁 Seite ansehen</button>' : "") +
     `<div id="cwMsg" class="small" style="color:var(--err)"></div>` +
     (an ? '<button id="cwStopp">■ Anhalten</button>' : a.status === "uebernommen" ? '<button id="cwRueck">↩ Rückgängig machen</button>' : zu ? "" :
-      (a.dateien.length ? (nein ? '<button class="primary" id="cwNach">Einwände beheben lassen</button><button id="cwTrotz">Trotzdem übernehmen</button>' : '<button class="primary" id="cwUeb">✓ Prüfen und übernehmen</button>') : "") +
+      (a.dateien.length ? (nein ? (g.stumm ? '<button class="primary" id="cwUeb">Nochmal prüfen</button>' : '<button class="primary" id="cwNach">Einwände beheben lassen</button>') + '<button id="cwTrotz">Trotzdem übernehmen</button>' : '<button class="primary" id="cwUeb">✓ Prüfen und übernehmen</button>') : "") +
       `<textarea id="cwText" rows="3" style="width:100%" placeholder="Antworten oder etwas ändern lassen …"></textarea><div style="display:flex;gap:8px"><select id="cwKi" aria-label="KI" style="flex:1">${cwKis(u, a.ki)}</select><button id="cwSend">Senden</button></div>`);
   const k = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   k("#cwAlle", () => { cwNr = null; cwNeu(); });
-  k("#cwWeg", () => confirm(a.status === "uebernommen" ? "Aufgabe löschen? Die Änderungen bleiben im Projekt, lassen sich dann aber nicht mehr zurücknehmen." : "Aufgabe und ihre Änderungen löschen? Dein Projekt bleibt, wie es ist.") && cwTun(m, "cw_loeschen", {nr: a.nr}, () => { cwNr = null; }));
+  k("#cwWeg", async () => await jaNein(a.status === "uebernommen" ? "Aufgabe löschen? Die Änderungen bleiben im Projekt, lassen sich dann aber nicht mehr zurücknehmen." : "Aufgabe und ihre Änderungen löschen? Dein Projekt bleibt, wie es ist.") && cwTun(m, "cw_loeschen", {nr: a.nr}, () => { cwNr = null; }));
   k("#cwStopp", () => cwTun(m, "cw_anhalten", {nr: a.nr}));
-  k("#cwRueck", () => confirm("Die übernommenen Änderungen zurücknehmen?") && cwTun(m, "cw_rueckgaengig", {nr: a.nr}));
+  k("#cwRueck", async () => await jaNein("Die übernommenen Änderungen zurücknehmen?") && cwTun(m, "cw_rueckgaengig", {nr: a.nr}));
   k("#cwUeb", () => cwTun(m, "cw_uebernehmen", {nr: a.nr}));
-  k("#cwTrotz", () => confirm("Nicht alle Prüfer sagen Ja. Trotzdem in dein Projekt übernehmen? Du kannst es danach rückgängig machen.") && cwTun(m, "cw_uebernehmen", {nr: a.nr, trotzdem: true}));
+  k("#cwTrotz", async () => await jaNein("Nicht alle Prüfer sagen Ja. Trotzdem in dein Projekt übernehmen? Du kannst es danach rückgängig machen.") && cwTun(m, "cw_uebernehmen", {nr: a.nr, trotzdem: true}));
   k("#cwNach", () => cwTun(m, "cw_schreiben", {nr: a.nr, ki: $("#cwKi").value, text: "Die Prüfer haben Einwände. Behebe sie, soweit sie berechtigt sind:\n" + g.text}));
   k("#cwSend", () => cwTun(m, "cw_schreiben", {nr: a.nr, ki: $("#cwKi").value, text: $("#cwText").value}));
+  k("#cwSehen", async () => {
+    const x = await hx("cw_vorschau", {nr: a.nr, datei: seite.datei});
+    if (x.error) { $("#cwMsg").textContent = "⚠ " + x.error; return; }
+    const d = document.createElement("dialog"), f = document.createElement("iframe"), z = document.createElement("button");
+    d.id = "cwSeite"; d.style.cssText = "border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#fff";
+    f.setAttribute("sandbox", "allow-scripts"); f.srcdoc = x.html; f.style.cssText = "border:0;width:100%;height:100%"; f.title = seite.datei;
+    z.textContent = "✕ Schließen"; z.style.cssText = "position:absolute;right:10px;bottom:16px;background:#111;color:#fff"; z.onclick = () => d.close();
+    d.append(f, z); d.onclose = () => d.remove(); document.body.append(d); d.showModal();
+  });
   m.querySelectorAll("[data-cd]").forEach(d => d.ontoggle = async () => {
     const z = d.querySelector("div"); if (!d.open || z.textContent) return;
     const x = await hx("cw_unterschied", {nr: a.nr, datei: a.dateien[+d.dataset.cd].datei});
@@ -2717,8 +2759,8 @@ async function sicherheitZeigen(m) {
     msg.textContent = r.error || "✓ Gespeichert"; if (!r.error) setTimeout(() => menuZeige("sicherheit"), 900);
   });
   $("#sSchl").querySelectorAll("[data-x]").forEach(b => b.onclick = async () => {
-    if (!confirm("Diesen Schlüssel endgültig löschen?")) return;
-    const r = await sx("schluessel_loeschen", {id: b.dataset.x}); if (r.error) alert(r.error); menuZeige("sicherheit");
+    if (!await jaNein("Diesen Schlüssel endgültig löschen?")) return;
+    const r = await sx("schluessel_loeschen", {id: b.dataset.x}); if (r.error) meldung(r.error); menuZeige("sicherheit");
   });
   $("#sNeuBtn").onclick = async () => {
     const r = await sx("schluessel_setzen", {name: $("#sNeuName").value, wert: $("#sNeuWert").value});
@@ -2726,19 +2768,19 @@ async function sicherheitZeigen(m) {
   };
   const schutzSetzen = async (feld, was, warnung) => {
     const an = feld.checked;
-    if (!an && !confirm(warnung)) { feld.checked = true; return; }
+    if (!an && !await jaNein(warnung)) { feld.checked = true; return; }
     try { const r = await sx("schutz_setzen", {was, an}); if (r.error) throw new Error(r.error); menuZeige("sicherheit"); }
     catch (err) { feld.checked = !an; $("#sSchutzMsg").textContent = err.message || "Nicht geändert."; }
   };
   $("#sDs").onchange = e => schutzSetzen(e.target, "datenschutz", "Datenschutz ganz ausschalten?\n\nDann gehen Namen, Adressen, Notizen und Dokumente ungeschützt an alle Gehirne im Internet, auch an fremde Gratis-Gehirne und nachts bei Hintergrund-Aufgaben.");
   $("#sWae").onchange = e => schutzSetzen(e.target, "waechter", "Wächter ausschalten?\n\nDann gehen Gespräche mit deinem eigenen Claude oder ChatGPT ungeschützt raus. Fremde Gehirne und Dokumente bleiben geschützt.");
   $("#sSys").onchange = async e => {
-    if (e.target.checked && !confirm("System-Werkzeuge erlauben?\n\nWatson darf dann Windows-Informationen abfragen und einzelne PowerShell-Befehle ausführen. Vor JEDER Nutzung fragt er dich und erklärt, was er tun will.")) { e.target.checked = false; return; }
+    if (e.target.checked && !await jaNein("System-Werkzeuge erlauben?\n\nWatson darf dann Windows-Informationen abfragen und einzelne PowerShell-Befehle ausführen. Vor JEDER Nutzung fragt er dich und erklärt, was er tun will.")) { e.target.checked = false; return; }
     const r = await sx("system_setzen", {an: e.target.checked}); $("#sSysMsg").textContent = r.error || (r.an ? "✓ Erlaubt – Watson fragt vor jeder Nutzung." : "✓ Ausgeschaltet.");
   };
   sx("neustart_status").then(r => { if (r && r.auto_anmeldung !== true) $("#sNeuInfo").innerHTML += `<div class="hinweis schlecht" style="margin-top:6px">Achtung: Die automatische Anmeldung nach Neustart ist in Windows ${r.auto_anmeldung === false ? "ausgeschaltet" : "nicht eingeschaltet"}. Dann wartet der Laptop nach dem Neustart auf dich. Einschalten am Laptop: Einstellungen → Konten → Anmeldeoptionen → „Meine Anmeldeinformationen verwenden …“.</div>`; });
   $("#sNeustart").onclick = async () => {
-    if (!confirm(`Laptop jetzt neu starten?\n\nOffene Programme am Laptop werden geschlossen. Windows meldet dich danach selbst an und sperrt den Bildschirm. ${name} ist nach etwa einer Minute wieder erreichbar.`)) return;
+    if (!await jaNein(`Laptop jetzt neu starten?\n\nOffene Programme am Laptop werden geschlossen. Windows meldet dich danach selbst an und sperrt den Bildschirm. ${name} ist nach etwa einer Minute wieder erreichbar.`)) return;
     const r = await sx("laptop_neustart");
     $("#sNeuMsg").textContent = r.error || `✓ Der Laptop startet in ${r.sekunden} Sekunden neu. Watson meldet sich gleich wieder.`;
   };
@@ -2748,8 +2790,8 @@ async function sicherheitZeigen(m) {
     return `<div><label class="kopf" style="cursor:pointer"><input type="radio" name="vst" value="${n}" ${v.stufe === n ? "checked" : ""} style="width:22px;height:22px;accent-color:var(--accent)"><b>${esc((st.icon || "") + " Stufe " + n + (st.name ? " – " + st.name : ""))}</b></label><div class="small muted" style="margin-top:4px">${esc(st.kurz || st.beschreibung || "")}</div></div>`; }).join("");
   $("#sVert").querySelectorAll("input[name=vst]").forEach(r => r.onchange = async () => {
     const n = +r.value;
-    if (n === 4 && !confirm("Stufe 4: Watson handelt ohne Rückfrage. Wenn er sich irrt, merkst du es vielleicht erst später. Feste Grenzen gelten weiterhin.\n\nWirklich Stufe 4 einstellen?")) { menuZeige("sicherheit"); return; }
-    const x = await sx("vertrauen_setzen", {stufe: n}); if (x.error) alert(x.error); menuZeige("sicherheit");
+    if (n === 4 && !await jaNein("Stufe 4: Watson handelt ohne Rückfrage. Wenn er sich irrt, merkst du es vielleicht erst später. Feste Grenzen gelten weiterhin.\n\nWirklich Stufe 4 einstellen?")) { menuZeige("sicherheit"); return; }
+    const x = await sx("vertrauen_setzen", {stufe: n}); if (x.error) meldung(x.error); menuZeige("sicherheit");
   });
   $("#sPwBtn").onclick = async () => {
     const r = await sx("passwort_setzen", {neu: $("#sPw1").value, wiederholung: $("#sPw2").value});
@@ -2770,9 +2812,9 @@ function zweistufeZeigen(s) {
     box.innerHTML = `<div><div class="kopf"><b>${s.zweistufe === "app" ? "Authenticator-App" : "E-Mail-Code"}</b><span class="marke gut">eingeschaltet</span></div>
       <div class="small muted" style="margin-top:4px">Nach dem Passwort fragt Watson zusätzlich nach dem Code. Mit Fingerabdruck geht es ohne Code (das ist schon zweistufig). Noch ${s.ersatz_uebrig} Ersatz-Codes übrig.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="small" id="s2Neu">Neue Ersatz-Codes</button><button class="ghost small" id="s2Aus">Ausschalten</button></div><div class="small" id="s2Msg"></div></div>`;
-    $("#s2Neu").onclick = async () => { if (!confirm("Neue Ersatz-Codes erzeugen? Die alten gelten danach nicht mehr.")) return;
+    $("#s2Neu").onclick = async () => { if (!await jaNein("Neue Ersatz-Codes erzeugen? Die alten gelten danach nicht mehr.")) return;
       const r = await sx("zweistufe_ersatz_neu"); if (r.error) $("#s2Msg").textContent = r.error; else ersatzZeigen(box, r.ersatz); };
-    $("#s2Aus").onclick = async () => { if (!confirm("Zwei-Schritt-Anmeldung ausschalten? Dann reicht wieder das Passwort allein.")) return;
+    $("#s2Aus").onclick = async () => { if (!await jaNein("Zwei-Schritt-Anmeldung ausschalten? Dann reicht wieder das Passwort allein.")) return;
       const r = await sx("zweistufe_aus"); if (r.error) $("#s2Msg").textContent = r.error; else menuZeige("sicherheit"); };
     return;
   }

@@ -103,3 +103,21 @@ def test_ton_verschwindet_nach_einer_woche_und_loeschen(welt):
     kg.alte_toene_weg(time.time() + 6 * 86400); assert ton.exists()
     kg.alte_toene_weg(time.time() + 8 * 86400); assert not ton.exists() and kg.zeigen(kid)["zeilen"]
     assert kg.loeschen(kid)["ok"] and not kg.liste()["gespraeche"]
+
+
+def test_mitschreiben_schneidet_nur_in_pausen_und_laesst_keinen_ton_aus(welt, monkeypatch):
+    gehoert, laenge = [], [60]
+    monkeypatch.setattr(kg, "_los", lambda kid: None)
+    monkeypatch.setattr(kg, "ton_lesen", lambda d: np.arange(16000 * laenge[0], dtype=np.float32))
+    monkeypatch.setattr(kg, "erkennen", lambda ton, s="": gehoert.append((ton[0] / 16000, (ton[-1] + 1) / 16000)) or [(0.0, 1.0, "Satz")])
+    monkeypatch.setattr(kg, "letzte_pause", lambda ton: None)
+    kid = kg.neu("x", "diktat", False)["id"]; kg.stueck(kid, 0, b"x")
+    assert kg._mitschreiben(kid) is False and not gehoert                 # keine Pause -> warten statt mitten im Satz schneiden
+    monkeypatch.setattr(kg, "letzte_pause", lambda ton: len(ton) / 16000 - 7)
+    kg._mitschreiben(kid); laenge[0] = 130; kg._mitschreiben(kid)
+    kg.fertig(kid); assert kg._mitschreiben(kid) is True
+    assert gehoert == [(0, 53), (53, 123), (123, 130)]
+
+
+def test_kurze_stuecke_kommen_zum_nachbarn():
+    assert kg.buendeln([(0, 3), (3.5, 3.9), (6, 9), (9.5, 12), (20, 20.3)]) == [(0, 3.9), (6, 9), (9.5, 12), (20, 20.3)]

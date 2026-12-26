@@ -29,7 +29,7 @@ SECRET_KEYS = ("api_key", "n8n_api_key", "google_client_secret")
 
 SKIP_DIRS = {".venv", "mcp-pakete", ".webview", "browser-profil", "__pycache__", ".playwright-mcp", "node_modules",
              "ffmpeg", "code-sicherungen", "video_eingang",
-             "kundengespraeche", "arbeit"}   # ffmpeg = Video-Werkzeug (groß, wird bei Bedarf neu geladen)
+             "kundengespraeche", "arbeit", "papierkorb"}   # ffmpeg = Video-Werkzeug (groß, wird bei Bedarf neu geladen)
 SKIP_FILES = {"einstellungen.json", "watson.db", "watson.db-wal", "watson.db-shm",
               "handy_sitzungen.json", "handy_passkeys.json"}   # abgemeldete Handys dürfen nicht durch eine Sicherung zurückkommen
 

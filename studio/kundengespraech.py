@@ -146,14 +146,53 @@ def ton_lesen(datei):
     return np.concatenate(teile).astype(np.float32) / 32768 if teile else np.zeros(0, np.float32)
 
 
+def redeteile(ton, pause=0.4):
+    """Wo wird gesprochen? -> [(von, bis)] in Sekunden, getrennt durch Pausen."""
+    from faster_whisper.vad import VadOptions, get_speech_timestamps
+    return [(r["start"] / 16000, r["end"] / 16000)
+            for r in get_speech_timestamps(ton, VadOptions(min_silence_duration_ms=int(pause * 1000), speech_pad_ms=0))]
+
+
+def buendeln(reden):
+    """Sehr kurze Stücke („Ja.“) versteht Whisper allein schlecht -> an den Nachbarn hängen, wenn die Pause klein ist."""
+    out = []
+    for a, b in reden:
+        if out and a - out[-1][1] < 1.0 and min(b - a, out[-1][1] - out[-1][0]) < 1.2:
+            out[-1] = (out[-1][0], b)
+        else:
+            out.append((a, b))
+    return out
+
+
 def erkennen(ton, stichwort=""):
-    """-> [(von, bis, text)] in Sekunden. Eigenes Modell, damit eine lange Mitschrift den Sprach-Chat nicht blockiert."""
+    """-> [(von, bis, text)] in Sekunden. Eigenes Modell, damit eine lange Mitschrift den Sprach-Chat nicht blockiert.
+    Jeder Redeteil wird einzeln gehört: Am Stück überspringt Whisper beim Wechsel der Stimme manchmal einen ganzen Satz (gemessen
+    26.12.2026: 5 von 20)."""
     global _modell
     from faster_whisper import WhisperModel
     with _modell_lock:
         _modell = _modell or WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)
-        teile, _ = _modell.transcribe(ton, beam_size=3, vad_filter=True, condition_on_previous_text=False, hotwords=stichwort or None)
-        return [(t.start, t.end, t.text.strip()) for t in teile if t.text.strip() and not (t.no_speech_prob > 0.6 and t.avg_logprob < -0.7)]
+        reden, out = buendeln(redeteile(ton)), []
+        if not reden:
+            return out
+        sprache = _modell.detect_language(ton[int(reden[0][0] * 16000):][:30 * 16000])[0]
+        for a, b in reden:
+            von = max(0, a - 0.2)
+            teile, _ = _modell.transcribe(ton[int(von * 16000):int((b + 0.2) * 16000)], language=sprache, beam_size=3,
+                                          condition_on_previous_text=False, hotwords=stichwort or None)
+            out += [(von + t.start, min(b + 0.2, von + t.end), t.text.strip()) for t in teile
+                    if t.text.strip() and not (t.no_speech_prob > 0.6 and t.avg_logprob < -0.7)]
+        return out
+
+
+def letzte_pause(ton):
+    """Mitte der letzten deutlichen Sprechpause (Sekunden) in der hinteren Hälfte -> oder None. Die Zeitangaben von Whisper sind dafür zu ungenau."""
+    ende, reden = len(ton) / 16000, redeteile(ton)
+    if not reden:
+        return ende                                                      # lauter Stille
+    pausen = [(a[1], b[0]) for a, b in zip(reden, reden[1:])] + [(reden[-1][1], ende)]
+    gut = [(a + b) / 2 for a, b in pausen if b - a >= 0.5 and a > ende / 2]
+    return gut[-1] if gut else None
 
 
 def _mitschreiben(kid):
@@ -164,11 +203,14 @@ def _mitschreiben(kid):
     dauer = len(ton) / 16000
     if not schluss and dauer - s["bis"] < max(45, dauer * 0.1):          # Lesen kostet mit der Länge mehr -> größere Schritte
         return False
-    neu_ = [(a + s["bis"], b + s["bis"], t) for a, b, t in erkennen(ton[int(s["bis"] * 16000):], s["titel"])]
-    bis = dauer
-    if not schluss and len(neu_) > 1:                                    # letzter Satz ist vielleicht noch nicht zu Ende
-        bis = neu_[-1][0]
-        neu_ = neu_[:-1]
+    neuer, bis = ton[int(s["bis"] * 16000):], dauer
+    if not schluss:                                                      # nur in einer Sprechpause schneiden, sonst geht ein Satz verloren
+        pause = letzte_pause(neuer)
+        if pause is None and len(neuer) < 180 * 16000:
+            return False                                                 # jemand redet ohne Punkt und Komma: auf mehr warten
+        if pause is not None:
+            neuer, bis = neuer[:int(pause * 16000)], s["bis"] + pause
+    neu_ = [(a + s["bis"], b + s["bis"], t) for a, b, t in erkennen(neuer, s["titel"])]
     _aendern(kid, zeilen=s["zeilen"] + [[round(a, 1), round(b, 1), t] for a, b, t in neu_], bis=bis, dauer=round(dauer))
     return schluss
 

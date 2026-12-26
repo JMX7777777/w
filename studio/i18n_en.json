@@ -1430,5 +1430,20 @@
  "👀 bereit zum Ansehen": "👀 ready to view",
  "💬 Antwort da": "💬 answered",
  "🔎 wird geprüft": "🔎 being reviewed",
- "✅ übernommen": "✅ applied"
+ "✅ übernommen": "✅ applied",
+ "＋ Neues Projekt": "＋ New project",
+ "Name (leer lassen: {0} wählt einen)": "Name (leave empty: {0} picks one)",
+ "Projekte": "Projects",
+ "Ausgeblendet und gelöscht": "Hidden and deleted",
+ "Wieder zeigen": "Show again",
+ "Zurückholen": "Restore",
+ "Nur aus der Liste nehmen": "Only remove from the list",
+ "👁 Seite ansehen": "👁 View page",
+ "✕ Schließen": "✕ Close",
+ "Nochmal prüfen": "Review again",
+ "Einwände beheben lassen": "Have the objections fixed",
+ "Trotzdem übernehmen": "Apply anyway",
+ "„{0}“ löschen?\n\nDer Ordner und seine Aufgaben verschwinden. Den Ordner kannst du {1} Tage lang zurückholen, danach ist er endgültig weg.": "Delete \"{0}\"?\n\nThe folder and its tasks disappear. You can restore the folder for {1} days, after that it is gone for good.",
+ "„{0}“ ist {1}s eigenes Programm. Du kannst es aus der Liste nehmen, der Ordner bleibt auf dem Laptop.": "\"{0}\" is {1}'s own program. You can remove it from the list; the folder stays on the laptop.",
+ "Die übernommenen Änderungen zurücknehmen?": "Undo the applied changes?"
 }

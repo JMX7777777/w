@@ -840,17 +840,24 @@ class Handler(BaseHTTPRequestHandler):
                 return cw.aufgabe(nr)
             if aktion == "cw_unterschied":
                 return cw.unterschied(nr, str(d.get("datei", ""))[:400])
+            if aktion == "cw_vorschau":
+                return cw.vorschau(nr, str(d.get("datei", ""))[:400])
+            if aktion == "cw_projekt_zeigen":
+                return cw.projekt_zeigen(str(d.get("projekt", ""))[:100], bool(d.get("an")))
             if aktion == "cw_anhalten":
                 return cw.anhalten(nr)
             # Ab hier arbeitet eine KI am Laptop oder ein Projekt ändert sich -> frischer Fingerabdruck (gilt 5 Minuten)
             if not self._erhoeht():
                 return {"error": "Bitte mit Fingerabdruck bestätigen.", "bestaetigen": True}
             if aktion == "cw_starten":
-                return cw.starten(str(d.get("projekt", ""))[:100], d.get("text"), str(d.get("ki", ""))[:40])
+                return cw.starten(str(d.get("projekt", ""))[:100], d.get("text"), str(d.get("ki", ""))[:40], d.get("name"))
             if aktion == "cw_schreiben":
                 return cw.schreiben(nr, d.get("text"), str(d.get("ki") or "")[:40])
-            if aktion == "cw_projekt":
-                return cw.neues_projekt(d.get("name"))
+            if aktion == "cw_projekt_loeschen":
+                sicherheit_log("Code-Werkstatt: Projekt in den Papierkorb (vom Handy)")
+                return cw.projekt_loeschen(str(d.get("projekt", ""))[:100])
+            if aktion == "cw_projekt_zurueck":
+                return cw.projekt_zurueck(str(d.get("id", ""))[:140])
             if aktion in ("cw_uebernehmen", "cw_rueckgaengig", "cw_loeschen"):
                 sicherheit_log(f"Code-Werkstatt: {aktion[3:]} Aufgabe {nr} (vom Handy)")
                 return cw.uebernehmen(nr, bool(d.get("trotzdem"))) if aktion == "cw_uebernehmen" else \

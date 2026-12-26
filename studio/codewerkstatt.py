@@ -40,6 +40,8 @@ HAEUFIG = ("webhook respondToWebhook set code if switch filter merge httpRequest
            "aggregate limit sort dateTime html rssFeedRead emailSend gmail gmailTrigger googleCalendar googleSheets googleDrive telegram noOp").split()
 MAX_KOPIE = 1500 * 2**20
 FERTIG = ("uebernommen", "zurueckgenommen")
+KORB_TAGE = 30
+FUELL = set("baue bau erstelle mach mache schreib schreibe programmiere ich du mir bitte eine einen ein der die das kannst".split())
 H = {}                    # projekte() -> Ordner mit den Projekten; massstab(); melden(dict); n8n (Modul); ablauf_merken(name, pfad);
                           # schluessel() und gratis() -> Zugang und Reihenfolge der kostenlosen Gehirne für Hermes
 _lock = threading.RLock()
@@ -135,7 +137,82 @@ def neues_projekt(name):
     return {"ok": True, "id": name}
 
 
+def _name_aus(text):
+    """Projektname aus dem Auftrag, wenn der Nutzer keinen angibt: „Baue eine kleine Seite mit einem Würfel“ -> „Seite Würfel“."""
+    worte = [w for w in re.findall(r"[A-Za-zÄÖÜäöüß0-9]+", re.split(r"[.!?\n]", text)[0]) if w[0].isupper() and w.lower() not in FUELL][:3]
+    name = " ".join(worte)[:34].strip() or "Projekt"
+    da, n = {p["id"].lower() for p in projekte()}, 2
+    basis = name
+    while name.lower() in da or name.lower() == N8N:
+        name = f"{basis} {n}"; n += 1
+    return name
+
+
+def _ist_walter(p):
+    return (p / "studio" / "watson_studio.py").exists()
+
+
+def _papierkorb():
+    """[(Ordner, Name, Zeit)] – was älter als KORB_TAGE ist, verschwindet hier endgültig."""
+    out, korb = [], ORDNER / "papierkorb"
+    for p in korb.iterdir() if korb.is_dir() else []:
+        zeit, _, name = p.name.partition("__")
+        if not zeit.isdigit() or not name:
+            continue
+        if time.time() - int(zeit) > KORB_TAGE * 86400:
+            shutil.rmtree(p, onexc=_frei)
+        else:
+            out.append((p, name, int(zeit)))
+    return sorted(out, key=lambda x: -x[2])
+
+
+def projekt_loeschen(pid):
+    """In den eigenen Papierkorb schieben (30 Tage zurückholbar). Aufgaben zu diesem Projekt gehen mit weg."""
+    try:
+        p = _projekt(pid)
+    except ValueError as e:
+        return {"error": str(e)}
+    if pid == N8N or _ist_walter(p):
+        return {"error": "Das ist Walters eigenes Programm. Du kannst es nur aus der Liste nehmen."}
+    nummern = [a["nr"] for a in _laden()["aufgaben"] if a["projekt"] == pid]
+    if any(nr in _laeuft for nr in nummern):
+        return {"error": "In diesem Projekt arbeitet gerade eine KI. Halte sie zuerst an."}
+    korb = ORDNER / "papierkorb"
+    korb.mkdir(parents=True, exist_ok=True)
+    try:
+        os.rename(p, korb / f"{int(time.time())}__{pid}")            # ganz oder gar nicht
+    except OSError:
+        return {"error": "Das Projekt ließ sich nicht verschieben. Vielleicht ist noch eine Datei davon am Laptop offen. Nichts wurde gelöscht."}
+    for nr in nummern:
+        loeschen(nr)
+    return {"ok": True}
+
+
+def projekt_zurueck(ordner):
+    for p, name, _ in _papierkorb():
+        if p.name == ordner:
+            ziel = Path(H["projekte"]()) / name
+            if ziel.exists():
+                return {"error": f"Es gibt schon ein Projekt „{name}“."}
+            os.rename(p, ziel)
+            return {"ok": True}
+    return {"error": "Das liegt nicht mehr im Papierkorb."}
+
+
+def projekt_zeigen(pid, an):
+    """Nur die Liste: Der Ordner auf dem Laptop bleibt, wie er ist."""
+    def f(d):
+        weg = set(d.get("versteckt") or []) - {pid}
+        d["versteckt"] = sorted(weg if an else weg | {pid})
+    _aendern(f)
+    return {"ok": True}
+
+
 # ---------- Kopie mit eigenem Git ----------
+def _frei(fn, p, _):                                       # Git-Dateien sind schreibgeschützt
+    os.chmod(p, 0o700); fn(p)
+
+
 def _git_exe():
     g = shutil.which("git")
     if not g:
@@ -207,7 +284,8 @@ def _prompt(text, n8n, erste):
               "Pfad) und „Respond to Webhook“ am Ende. Neueste typeVersion der Bausteine (n8n-nodes-base.…): " + _versionen() + ". Schreibe nie Passwörter oder Schlüssel hinein; Zugangsdaten richtet der Nutzer in n8n ein.\n" + n8n_wissen.WISSEN
               if n8n else
               "Lies zuerst README oder CLAUDE.md, falls vorhanden. Gibt es Tests, dann ergänze passende und lass sie laufen "
-              "(python -m pytest). Halte dich an den Stil des Projekts und ändere nur, was die Aufgabe braucht.")
+              "(python -m pytest). Halte dich an den Stil des Projekts und ändere nur, was die Aufgabe braucht. "
+              "Eine Webseite muss am Handy gut aussehen und ohne Internet laufen; der Nutzer öffnet sie dort in Walter mit „Seite ansehen“.")
     return ("Du bist ein sehr guter Programmierer und hilfst jemandem, der selbst kein Programmierer ist. Du arbeitest in einer KOPIE des Projekts "
             f"(dieser Ordner); nur hier darfst du Dateien ändern.\n{regeln}\nVeröffentliche nichts, lösche keine Daten des Nutzers. Ist etwas "
             "Wichtiges unklar, frag nach, statt zu raten. Ist es nur eine Frage, beantworte sie, ohne etwas zu ändern.\nAntworte am Ende auf Deutsch, "
@@ -300,12 +378,18 @@ def _ki(kid):
     return kid if kid in [k["id"] for k in kis()] else None
 
 
-def starten(projekt, text, ki):
+def starten(projekt, text, ki, name=None):
+    """projekt „+“ legt ein neues Projekt an (name leer -> aus dem Auftrag)."""
     text = str(text or "").strip()[:8000]
     if not text:
         return {"error": "Schreib kurz, was gebaut werden soll."}
     if not _ki(ki):
         return {"error": "Diese KI ist noch nicht eingerichtet."}
+    if projekt == "+":
+        r = neues_projekt(str(name or "").strip() or _name_aus(text))
+        if r.get("error"):
+            return r
+        projekt = r["id"]
     try:
         _projekt(projekt)
     except ValueError as e:
@@ -426,7 +510,7 @@ def _pruefen(nr):
     r = programmierer.ratgeber_urteil(_patch(nr), wunsch, H["massstab"](), programmierer.ratgeber_liste(_kopie(nr)),
                                       anlass=f"Eine KI hat im Auftrag des Nutzers das Projekt „{a['projekt']}“ geändert.")
     ok = r["ja"] == len(programmierer.PRUEFER) == len(r["urteile"])
-    _setzen(nr, geprueft={"stand": stand, "ok": ok, "ja": r["ja"], "text": "" if ok else programmierer.einwaende(r["urteile"])}, stand=stand)
+    _setzen(nr, geprueft={"stand": stand, "ok": ok, "ja": r["ja"], "stumm": not ok and not any(u["urteil"] is False for u in r["urteile"]), "text": "" if ok else programmierer.einwaende(r["urteile"])}, stand=stand)
     if ok:
         return _einbauen(nr)
     _notiz(nr, "system", f"{r['ja']} von {len(programmierer.PRUEFER)} Prüfern sagen Ja. " + programmierer.einwaende(r["urteile"]), status="bereit")
@@ -534,11 +618,9 @@ def loeschen(nr):
         return n != len(d["aufgaben"])
     if not _aendern(f):
         return {"error": "Diese Aufgabe gibt es nicht."}
-    def frei(fn, p, _):                                    # Git-Dateien sind schreibgeschützt
-        os.chmod(p, 0o700); fn(p)
     for teil in ("arbeit", "gesichert"):
         if (ORDNER / teil / str(int(nr))).exists():
-            shutil.rmtree(ORDNER / teil / str(int(nr)), onexc=frei)
+            shutil.rmtree(ORDNER / teil / str(int(nr)), onexc=_frei)
     if hermes_werkstatt._da:
         threading.Thread(target=hermes_werkstatt.aufraeumen, args=(nr,), daemon=True).start()
     return {"ok": True}
@@ -646,13 +728,36 @@ def _kurz(a):
 def uebersicht():
     d = _laden()
     pro = projekte()
-    return {"projekte": pro, "n8n": any(p["id"] == N8N for p in pro), "kis": kis(), "claude": bool(claude_code.finden()), "ordner": str(H["projekte"]()),
+    weg, wurzel = d.get("versteckt") or [], Path(H["projekte"]())
+    return {"projekte": [p | {"eigen": p["id"] == N8N or _ist_walter(wurzel / p["id"])} for p in pro if p["id"] not in weg],
+            "versteckt": [p for p in pro if p["id"] in weg], "papierkorb": [{"id": p.name, "name": n, "zeit": z} for p, n, z in _papierkorb()], "korb_tage": KORB_TAGE, "n8n": any(p["id"] == N8N for p in pro), "kis": kis(), "claude": bool(claude_code.finden()), "ordner": str(H["projekte"]()),
             "aufgaben": [_kurz(a) for a in sorted(d["aufgaben"], key=lambda a: -a["zeit"])[:40]]}
 
 
 def aufgabe(nr):
     a = _finden(_laden(), nr)
     return {**a, **_kurz(a), "dateien": a["dateien"]} if a else {"error": "Diese Aufgabe gibt es nicht."}
+
+
+def vorschau(nr, datei):
+    """Eine gebaute Webseite zum Ansehen am Handy: eine einzige HTML-Datei, eigene CSS- und JS-Dateien werden eingesetzt."""
+    a = _finden(_laden(), nr)
+    k = _kopie(nr)
+    if not a or not str(datei).lower().endswith((".html", ".htm")) or datei not in [x["datei"] for x in a["dateien"]] or not (k / datei).is_file():
+        return {"error": "Diese Seite gibt es hier nicht."}
+    def lesen(ref):
+        p = ((k / datei).parent / ref.split("?")[0]).resolve()
+        return p.read_text(encoding="utf-8", errors="replace") if p.is_relative_to(k.resolve()) and p.is_file() and p.stat().st_size < 2**20 else None
+    def js(m):
+        t = lesen(m.group(2))
+        return m.group() if t is None else "<script" + re.sub(r"""\ssrc=(["']).*?\1""", "", m.group(1)) + ">" + t.replace("</script", "<\\/script") + "</script>"
+    def css(m):
+        ref = re.search(r"""href=["']([^"']+)""", m.group())
+        t = lesen(ref.group(1)) if ref and "stylesheet" in m.group() else None
+        return m.group() if t is None else "<style>" + t.replace("</style", "") + "</style>"
+    h = (k / datei).read_text(encoding="utf-8", errors="replace")[:2**20]
+    h = re.sub(r"""<script((?:\s[^>]*)?\ssrc=["']([^"']+)["'][^>]*)>\s*</script>""", js, h, flags=re.I)
+    return {"html": re.sub(r"<link\b[^>]*>", css, h, flags=re.I)}
 
 
 def unterschied(nr, datei):
