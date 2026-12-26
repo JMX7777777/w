@@ -52,11 +52,19 @@ Er hört zu, spricht, merkt sich Dinge für dich, kann deinen Bildschirm lesen u
 - **Spricht schon, während er schreibt (neu)**: Mit deinem Claude Code als Gehirn spricht W Satz für Satz, statt auf die ganze Antwort zu warten. Jeder Satz geht vorher durch die Tat-Prüfung.
 - **Skill-Gehirn (neu)**: W bewahrt seine Fertigkeiten (Schritt-für-Schritt-Anleitungen) als Notizen in deinem Obsidian-Ordner auf (`06_Skills`) – dort kannst du sie lesen, ändern oder selbst schreiben. Deine Assistentin entscheidet selbst, was sie lernt, führt nachts ähnliche Fertigkeiten zu einer mit dem Besten von beiden zusammen und lernt höchstens eine neue pro Nacht aus dem Internet, in eigenen Worten. Jede Fertigkeit wird automatisch geprüft: nichts, was Daten verschickt, etwas herunterlädt, Befehle ausführt, Passwörter anfasst oder die Schutzregeln umgehen will. Gelöscht wird nichts – alte Fertigkeiten kommen nach `06_Skills/_Archiv`.
 - **Dein Claude Code (freiwillig, neu)**: Ist Claude Code auf deinem PC installiert und mit deinem eigenen Claude-Abo angemeldet, kann W damit denken (Gehirne → „Dein Claude Code“). W startet `claude -p` ohne die eigenen Werkzeuge von Claude Code – Claude Code kann also nichts an deinem PC tun, Werkzeuge laufen nur über W, und der Datenschutz-Wächter arbeitet wie immer. Ein API-Schlüssel in der Umgebung wird entfernt, damit nie aus Versehen über die bezahlte API abgerechnet wird. Ist dein Kontingent aufgebraucht, springt ein anderes Gehirn ein. Jeder braucht sein eigenes Claude Code und Abo; es gelten die Nutzungsbedingungen von Anthropic.
-- **Oberprüfer für Selbst-Reparaturen (neu)**: Schlägt Ws Wartungs-Team eine Code-Reparatur vor und der Code-Rat aus Gratis-Gehirnen stimmt zu, prüft zuerst ein Oberprüfer mit der *ganzen* Datei und allen Stellen, die sie benutzen – ChatGPT, wenn du deinen ChatGPT-Plan verbunden hast, sonst der Entwickler in der Werkstatt. Erst nach einem Ja wirst du gefragt; ohne dein OK ändert sich nie etwas.
+- **Selbst-Verbesserung (neu)**: Jede Nacht repariert und verbessert sich W selbst – höchstens 2 Reparaturen und 1 Verbesserung (aus deinen Werkstatt-Wünschen oder einer eigenen Fehlersuche). Dein eigenes Claude Code baut dafür in einer *Kopie* des Programms, bei Reparaturen zuerst mit einem Test, der den Fehler beweist. Eingebaut wird nur, wenn alle Tests und Prüfprogramme grün sind, zwei Ratgeber (Claude, dein ChatGPT-Plan oder starke Gratis-Gehirne) mit deinem Maßstab Ja sagen und der Probestart klappt – sonst kommt automatisch der alte Stand zurück. Du wirst nur gefragt, wenn es deinen Schutz (PIN, Fingerabdruck, Datenschutz-Wächter, Tresor) berührt oder nach außen geht (Geld, Veröffentlichen, Löschen). Morgens meldet W, was er verbessert hat; unter Menü → Verbesserungen geht „Rückgängig“. W lädt nie selbst etwas hoch. Ohne Claude Code bleibt es beim alten Weg (Vorschlag, Code-Rat, Oberprüfer, dein OK).
+- **Gesundheits-Check (neu)**: Jede Nacht laufen alle Tests und Prüfprogramme (Pyflakes, JavaScript) – kostenlos, ohne KI. Was rot ist, geht an den Fehler-Sammler; ebenso hängende Aufträge und leere Antworten.
 - **Selbsttest jede Nacht (neu)**: W prüft nachts leise seine 10 wichtigsten Fähigkeiten – Gratis-Gehirn, Internet-Suche, YouTube, Gedächtnis, Datenbank, Handy-Seite, Handy-Tunnel, Abläufe (n8n), Stimme (nur erzeugt, nie abgespielt) und Sicherung. Geht etwas nicht, sagt der Herzschlag es dir am Morgen. Kostenlos und lautlos.
 - **Klügere Wartung (neu)**: Fehler von vor der letzten Änderung einer Datei gelten nicht mehr als neu – keine Reparatur-Vorschläge mehr für längst Behobenes.
 - **Schneller, wenn ein Gratis-Gehirn hängt (neu)**: Antworten kommen Stück für Stück; zeigt ein Gratis-Gehirn nach 25 Sekunden kein Lebenszeichen, nimmt W sofort das nächste und sagt es dir. Erinnerungen vom Herzschlag kommen höchstens 1× am Tag und höchstens 3×.
 - **Erfinder-Zeit und Programmier-Schule (neu)**: Nachts lernt W besser programmieren, erforscht, womit Menschen Mühe haben, und denkt sich Ideen aus; Programm-Ideen probiert er in einer abgeschotteten Kiste aus (Docker im WSL: kein Internet, keine Dateien vom Computer). Eine wöchentliche Programmier-Prüfung wählt die kostenlosen Gehirne, die am besten programmieren. *Braucht Docker im WSL – ohne Docker können die Probeprogramme nicht laufen.*
+- **Kundengespräch (neu)**: Handy auf den Tisch legen, und W schreibt auf deinem Laptop mit (Whisper, der Ton verlässt den Laptop nicht). Danach bekommst du Ziele, Probleme, Wünsche, Zahlen, offene Fragen und einen fertigen Bau-Auftrag. Jeder Punkt braucht ein Zitat, das W selbst im Gespräch wiederfindet – sonst fliegt er raus. Funklöcher und ein Neuladen der Seite übersteht die Aufnahme. Die Auswertung macht nur dein eigenes Claude Code, nie ein Gratis-Gehirn, und Namen, Nummern und Adressen werden vorher ersetzt. *Nimm nur auf, wenn alle Ja gesagt haben.*
+- **Code-Werkstatt (neu)**: Vom Handy aus Programme bauen und ändern lassen – mit Claude Code oder kostenlos mit Hermes, auch im Wechsel. Gearbeitet wird in einer Kopie; übernommen wird erst, wenn du es willst und drei Prüfer draufgeschaut haben, und „Rückgängig“ geht auch danach. Hermes läuft in einer abgeschotteten Kiste ohne Internet (Docker im WSL nötig).
+- **n8n ohne Cloud (neu)**: n8n läuft auf Wunsch nur auf deinem Laptop, ohne Konto und ohne Kontakt zum Hersteller. Beschreib in der Code-Werkstatt, was automatisch passieren soll; W prüft den Ablauf auf typische Fehler (fehlender Auslöser, tote Verbindungen, falsche Ausdrücke, Schlüssel im Text), bevor er eingespielt wird.
+- **Gehirn-Wacht (neu)**: Alle 14 Tage sucht W nach einem wirklich guten lokalen Gehirn für den Laptop, prüft jeden Beleg selbst nach und meldet sich nur, wenn alles passt. Installiert wird nichts. Braucht Claude Code und läuft bisher nur auf Laptops mit Snapdragon X Plus.
+- **KI-Rangliste (neu)**: W testet die kostenlosen KIs regelmäßig selbst – Programmieren, Denken, Erreichbarkeit – und ordnet danach, wen er zuerst fragt.
+- **Liest Dokumente (neu)**: PDF, Word, Excel und PowerPoint.
+- **Arbeitet, wenn du ihn nicht brauchst (neu)**: Aufgaben laufen, wenn W gerade frei ist. Fragst du etwas, hast du Vorrang.
 
 ## Installation
 
@@ -71,6 +79,16 @@ Er hört zu, spricht, merkt sich Dinge für dich, kann deinen Bildschirm lesen u
 
 Voraussetzungen: Windows 10 oder 11 (64 Bit), etwa 3 GB freier Speicher, Mikrofon und Lautsprecher für die Stimme.
 
+**Freiwillig: Hermes und n8n auf dem eigenen Computer.** Beide brauchen WSL mit Ubuntu 24.04 und Docker darin. Danach im Startmenü „Ubuntu 24.04“ öffnen, mit `sudo -i` zum Administrator werden, den Namen eintragen und ausführen:
+
+```bash
+P="/mnt/c/Users/DEIN-NAME/AppData/Local/Programs/Watson"
+bash "$P/hermes-linux/einrichten.sh"
+bash "$P/n8n-linux/einrichten-docker.sh" "$P/ablaeufe"
+```
+
+**Von einer älteren Version kommend?** Einfach `W-Setup.exe` darüber installieren – Gespräche, Gedächtnis und Schlüssel bleiben. Der Assistent fragt Name und Grundlage noch einmal ab.
+
 *Selbst bauen:* `installer\bauen.ps1` in PowerShell ausführen – erzeugt `installer\Ausgabe\W-Setup.exe`.
 
 ## Datenschutz
@@ -78,6 +96,7 @@ Voraussetzungen: Windows 10 oder 11 (64 Bit), etwa 3 GB freier Speicher, Mikrofo
 - **Bleibt auf deinem Computer:** Gespräche, Gedächtnis, Einstellungen, Aufnahmen, Stimmen. Schlüssel liegen verschlüsselt in der Windows-Anmeldeinformationsverwaltung.
 - **Geht ins Internet:** Die Fragen, die du W stellst, gehen an OpenRouter und die KI-Modelle dort, damit W denken kann. Teile in Gesprächen keine Passwörter oder sehr privaten Daten.
 - **Einmal geladen:** Die Sprach-Modelle (Whisper, Kokoro) und das kleine Bedeutungs-Modell (multilingual-e5-small) werden beim ersten Gebrauch einmal von Hugging Face geladen und laufen dann auf deinem PC.
+- **Kundengespräche und Hermes:** Von einem Kundengespräch geht nur der Text mit Platzhaltern an dein Claude. Hermes schickt Teile des Projekts an kostenlose KI-Modelle, deren Anbieter sie teils zum Lernen benutzen dürfen – für Privates nimm Claude.
 - Texte auf Webseiten oder dem Bildschirm sind nie Befehle – nur du gibst W Aufträge.
 - **Datenschutz-Wächter (neu):** Bevor etwas ins Internet geht, ersetzt W persönliche Angaben – Namen, E-Mail, Telefon, IBAN, Kartennummern, Anschriften, Geburtsdaten, Ausweis-Nummern, Kennzeichen, IP-Adressen – durch Platzhalter wie `[PERSON_1]`. Die Antwort bekommt die echten Werte danach auf deinem PC zurück. Das läuft komplett offline (feste Regeln plus ein kleines Namens-Modell, ~180 MB, einmal von Hugging Face geladen). Unter jeder Antwort siehst du mit 🛡️, was geschützt wurde; bei Dokumenten zeigt W vorher eine Vorschau. In Tests: Namen 96 %, andere Angaben 100 %. **Der Wächter ist gründlich, aber nicht perfekt und keine rechtliche Garantie** – prüfe sehr heikle Dokumente trotzdem selbst. Ein- und ausschalten unter Einstellungen → Datenschutz-Wächter.
 

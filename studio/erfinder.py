@@ -1,4 +1,7 @@
-"""Erfinder-Zeit: Watson wird kreativ (Wunsch des Besitzers, 20.11.2026).
+"""Ideenbuch und Erfinder-Zeit (Wunsch des Besitzers, 20.11.2026).
+
+SEIT 25.12.2026 (Wunsch Jim): Nachts denkt sich Watson KEINE eigenen Programme mehr aus (Schritte 2–5 unten, erfinden()
+läuft nicht mehr von selbst). Stattdessen sucht er auf GitHub nach echten Verbesserungen für sich – siehe neuheiten.py.
 
 Jede Nacht in der Abendrunde (nach dem Selbststudium):
   1. Programmieren lernen – Watson wählt ein Programmier-Thema (gern dort, wo seine Probeprogramme gescheitert sind),
@@ -30,7 +33,8 @@ import pfade
 DATEI = pfade.DATEN / "ideenbuch.json"
 _lock = threading.Lock()
 _laeuft = threading.Event()
-ARTEN = {"menschen": "💡 für Menschen", "watson": "🤖 für Watson selbst", "programm": "💻 Programm"}
+ARTEN = {"menschen": "💡 für Menschen", "watson": "🤖 für Watson selbst", "programm": "💻 Programm",
+         "neuheit": "🔭 Neu auf GitHub"}
 URTEILE = {"gut": "👍 gut", "nicht": "👎 nicht so", "werkstatt": "🛠 einbauen lassen"}
 
 
@@ -89,6 +93,23 @@ def bewerten(iid, urteil, notiz="", wunsch_fn=None):
     return {"ok": True, "idee": x}
 
 
+def loeschen(iid=None, sichern=lambda datei: None):
+    """Eine Idee (oder alle) löschen, samt Eintrag auf der Wunschliste. Gelöschte GitHub-Projekte bleiben gemerkt,
+    damit sie nicht wieder vorgeschlagen werden. -> Anzahl"""
+    import selbst
+    with _lock:
+        d = _laden()
+        weg = [i for i in d["ideen"] if iid is None or i["id"] == int(iid)]
+        if not weg:
+            return 0
+        sichern(DATEI)
+        d["ideen"] = [i for i in d["ideen"] if i not in weg]
+        d["gesehen"] = sorted(set(d.get("gesehen", [])) | {i["projekt"] for i in weg if i.get("projekt")})
+        _speichern(d)
+    selbst.ideen_wuensche_streichen([i["id"] for i in weg], sichern)
+    return len(weg)
+
+
 def neue_ungezeigt():
     """Für den Herzschlag: gute neue Ideen, die der Nutzer noch nicht gesehen hat – und als gezeigt markieren."""
     with _lock:
@@ -105,6 +126,7 @@ def neue_ungezeigt():
 def fuer_oberflaeche(n=40):
     return {"ideen": list(reversed(alle()[-n:])), "laeuft": _laeuft.is_set(), "arten": ARTEN, "urteile": URTEILE,
             "gelernt": list(reversed(_laden().get("gelernt", [])[-10:])),
+            "versionen": _laden().get("versionen") or {}, "suche": _laden().get("neuheit_bericht") or {},
             "pruefung": _laden().get("programmier_pruefung") or {}, "lehren": list(reversed(programmier_lehren()[-10:]))}
 
 
@@ -547,6 +569,25 @@ def erfinden(H, internet, json_aus, massstab="", max_ideen=2):
     return {"problem": problem, "quellen": len(quellen), "ideen": ergebnis}
 
 
+def neuheiten_suchen(H, json_aus, massstab=""):
+    """GitHub nach echten Verbesserungen durchsuchen (neuheiten.py); höchstens ein Vorschlag ins Ideenbuch."""
+    import neuheiten
+    d = _laden()
+    gesehen = set(d.get("gesehen", [])) | {i["projekt"] for i in d["ideen"] if i.get("projekt")}
+    r = neuheiten.nachts(lambda n: _gehirn(H, n), json_aus, d, gesehen, massstab)
+    with _lock:
+        d = _laden()
+        d["neuheit_bereich"] = r["naechster_bereich"]
+        d["versionen"] = r["versionen"]
+        d["neuheit_bericht"] = {**r["bericht"], "datum": time.strftime("%d.%m.%Y %H:%M")}
+        _speichern(d)
+    ideen = []
+    if r["idee"]:
+        i = idee_speichern(r["idee"], "GitHub-Suche")
+        ideen = [{"id": i["id"], "titel": i["titel"], "art": i["art"], "bewertung": i["bewertung"], "probe": None}]
+    return {"neuheiten": r["bericht"], "ideen": ideen}
+
+
 def nachts(H, internet, json_aus, lernbuch, massstab=""):
     """Ganze Erfinder-Zeit (aus der Abendrunde oder von Hand)."""
     if _laeuft.is_set():
@@ -570,7 +611,7 @@ def nachts(H, internet, json_aus, lernbuch, massstab=""):
             out["programmier_pruefung"] = {"fehler": str(e)[:200]}
             if "fehler_melden" in H:
                 H["fehler_melden"]("Erfinder/Programmier-Prüfung", e)
-        out.update(erfinden(H, internet, json_aus, massstab))
+        out.update(neuheiten_suchen(H, json_aus, massstab))
         return out
     finally:
         _laeuft.clear()
@@ -579,7 +620,7 @@ def nachts(H, internet, json_aus, lernbuch, massstab=""):
 # ---------------- im Gespräch ----------------
 TOOL = {"type": "function", "function": {
     "name": "watson__ideenbuch",
-    "description": "Dein Ideenbuch aus der Erfinder-Zeit. aktion „lesen“: deine Ideen mit Bewertung, Probeprogramm-Ergebnis "
+    "description": "Dein Ideenbuch: Verbesserungen, die du nachts auf GitHub gefunden hast, und eigene Ideen. aktion „lesen“: deine Ideen mit Bewertung, Probeprogramm-Ergebnis "
                    "und dem Urteil des Nutzers (benutze das bei Fragen wie „Was hast du dir ausgedacht?“ – nie aus der "
                    "Erinnerung). aktion „aufschreiben“: eine eigene neue Idee festhalten, die dir im Gespräch kommt "
                    "(titel, idee, nutzen, art). aktion „urteil“: NUR wenn der Nutzer selbst klar sagt, wie er eine Idee "
@@ -592,9 +633,9 @@ TOOL = {"type": "function", "function": {
         "required": ["aktion"]}}}
 NAME = TOOL["function"]["name"]
 
-HINWEIS = ("\n\nERFINDER-ZEIT: Nachts erforschst du im Internet, womit Menschen Mühe haben, lernst besser programmieren und "
-           "erdenkst Ideen (Ideenbuch, Werkzeug watson__ideenbuch). Probeprogramme laufen nur nachts in einem geschützten "
-           "Kasten – im Gespräch kannst du weiterhin kein Python ausführen. Eine Idee ist NICHT eingebaut, nur aufgeschrieben; "
+HINWEIS = ("\n\nNEUHEITEN: Nachts suchst du auf GitHub nach echten Verbesserungen für deine Fähigkeiten (Ideenbuch, Werkzeug "
+           "watson__ideenbuch). Schlage keine kleinen Python-Programme vor, wenn du etwas schon kannst oder eine Fertigkeit "
+           "reicht. Im Gespräch kannst du kein Python ausführen. Eine Idee ist NICHT eingebaut, nur aufgeschrieben; "
            "eingebaut wird sie erst, wenn der Nutzer „einbauen lassen“ sagt und die Werkstatt es tut.")
 
 

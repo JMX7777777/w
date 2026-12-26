@@ -1,0 +1,46 @@
+Lutherbibel 1912 (The Holy Bible in German, Luther 1912) – Public Domain.
+Quelle: eBible.org, Datei deu1912_vpl.zip (Stand 07.12.2026), nur Bibeltext ohne Anmerkungen.
+
+Menge-Bibel 1939 (Hermann Menge, gest. 1939) – in Deutschland seit 2010 gemeinfrei.
+Quelle: github.com/renehamburger/Menge-Bibel (CC0 1.0; Vorlage mit ausdrücklicher Erlaubnis der Deutschen
+Bibelgesellschaft), Stand 21.12.2026. Nur die 66 Bücher, ohne Apokryphen, Überschriften und Fußnoten.
+
+Querverweise (querverweise.txt.gz) – OpenBible.info „Bible Cross References“, Creative Commons Attribution (CC BY),
+https://www.openbible.info/labs/cross-references/ (Stand 21.12.2026). Größtenteils aus dem gemeinfreien
+„Treasury of Scripture Knowledge“. Nur Stellenangaben und Stimmen, kein Bibeltext. Umgewandelt mit
+tools/bibel_daten.py (Verweise mit negativen Stimmen weggelassen).
+
+Verszählung Menge -> Luther (menge_zuordnung.txt.gz) – selbst berechnet (tools/bibel_daten.py) durch Abgleich der
+Verse beider gemeinfreien Bibeln.
+
+Omega-Bibel – eigene Übertragung der Lutherbibel 1912 in heutiges Deutsch (bibel_modern.py), liegt in den Daten.
+
+Grundtext (grundtext.txt.gz) und Lexikon (lexikon.json.gz) – STEPBible-Data von Tyndale House, Cambridge
+(www.STEPBible.org), Creative Commons Attribution 4.0 (CC BY 4.0), github.com/STEPBible/STEPBible-Data (Stand 22.12.2026):
+TAHOT (hebräisches AT, Leningrad-Kodex) und TAGNT (griechisches NT; hier nach dem Textus Receptus wie Luther 1912,
+wo vorhanden, sonst Nestle-Aland), Kurz-Lexika TBESH/TBESG. Umgewandelt mit tools/bibel_daten.py (Psalm-Überschriften
+in Vers 1 wie bei Luther). Deutsche Kurzbedeutungen (lexikon_de.json.gz) von Walter übersetzt (tools/lexikon_deutsch.py).
+
+Bibliothek (Stufe 3, Stand 22.12.2026):
+Kommentare (kommentare/*.json.gz) aus der Free Use Bible API, bible.helloao.org (CrossWire-/Wikisource-Ausgaben):
+  - Carl Heinrich Rieger, Betrachtungen über das NT, die Psalmen und die kleinen Propheten – gemeinfrei (CrossWire: Public Domain)
+  - Matthias Ansorgs Kommentar – laut CrossWire „Public Domain“
+  - Matthew Henry, Jamieson-Fausset-Brown, Keil & Delitzsch – gemeinfrei (Public Domain Mark 1.0)
+  - Tyndale Open Study Notes – © Tyndale House Publishers, Creative Commons BY-SA 4.0 (tyndaleopenresources.com)
+Personen, Orte, Ereignisse und Easton's Bible Dictionary (personen_orte.json.gz): Theographic Bible Metadata
+  von Robert Rouse, github.com/robertrouse/theographic-bible-metadata, Creative Commons BY-SA 4.0
+  (Easton's Bible Dictionary 1897 selbst gemeinfrei; Ortskoordinaten teils von OpenBible.info, CC BY).
+Deutsche Namen (namen_de.json.gz) und deutsche Übersetzungen auf Wunsch von Walter (tools/namen_deutsch.py, bibliothek.py).
+Umgewandelt mit tools/bibel_daten.py bibliothek. Änderungen an CC-BY-SA-Daten (Auszug, Übersetzung) stehen unter derselben Lizenz.
+
+Karte (karte.json.gz): Natural Earth 1:10m Land, Seen, Flüsse – gemeinfrei (naturalearthdata.com), zugeschnitten mit tools/bibel_daten.py karte.
+Zeitleiste: Ereignisse aus Theographic Bible Metadata (CC BY-SA 4.0), Jahreszahlen nach überlieferter Zeitrechnung (Ussher).
+- eBible.org eng-kjv2006 (King James Version, Public Domain): Kennzeichnung der Worte Jesu (\wj) -> jesus_kjv.json.gz; Übertragung auf Menge/Luther/Omega durch Walter.
+
+Themen (themen.json.gz) – OpenBible.info „Topical Bible“, Creative Commons Attribution 4.0 (CC BY 4.0),
+https://www.openbible.info/topics/ (Daten: topic-votes.txt, Stand 21.12.2026). Nur Thema→Bibelstelle und Stimmen,
+kein Bibeltext (die ESV-Texte der Webseite werden nicht übernommen). Die 2.500 Themen mit den meisten Stimmen,
+je höchstens 20 Stellen. Deutsche Themennamen: eigene Arbeit (CC BY-SA 4.0) – rund 170 von Hand übersetzt
+(im Omega-Bibel-Projekt: tools/themen_de_hand.tsv), der Rest von einem KI-Gratismodell über OpenRouter übersetzt
+bzw. überprüft (tools/themen_de_or.tsv), nicht einzeln von Hand geprüft. Gebaut mit
+tools/themen_holen.py im Omega-Bibel-Projekt.

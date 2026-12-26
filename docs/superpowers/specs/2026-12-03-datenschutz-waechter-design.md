@@ -59,12 +59,12 @@ Der Wächter ist ein neuer Baustein, der **komplett offline auf dem Laptop** lä
 
 ### Wo gebaut wird (Jim, 2026-12-03)
 
-- Gebaut wird **direkt im installierten Watson**: `C:\Users\jimme\AppData\Local\Programs\Watson`
+- Gebaut wird **direkt im installierten Watson**: `C:\Users\NAME\AppData\Local\Programs\Watson`
   (entspricht `studio/` im Repo, Stand v1.5.2). Jim sammelt dort mehrere Neuerungen und lädt sie später
   gesammelt auf GitHub hoch.
 - **Vor der ersten Änderung** eine vollständige Sicherung des Programmordners (ohne `.venv`) anlegen,
-  z. B. unter `C:\Users\jimme\OneDrive\Watson-Sicherungen\vor-waechter-2026-12-03\`.
-- Der Klon `C:\Users\jimme\Code\watson` bleibt unverändert als Brücke zu GitHub: Beim späteren Hochladen werden
+  z. B. unter `C:\Users\NAME\OneDrive\Watson-Sicherungen\vor-waechter-2026-12-03\`.
+- Der Klon `C:\Users\NAME\Code\watson` bleibt unverändert als Brücke zu GitHub: Beim späteren Hochladen werden
   die geänderten Dateien aus dem Programmordner nach `studio/` kopiert, dieser Bauplan liegt schon in `docs/`.
 - Neue Python-Pakete werden in Watsons eigene `.venv` installiert **und** in `requirements.txt` eingetragen,
   damit der Installer sie später auch mitbringt.

@@ -197,6 +197,11 @@ def pruef_auftraege(d):
     out = []
     for x in a.alle(nur_offene=True):
         seit = x.get("gestartet") or 0
+        if x["status"] == "läuft" and seit and time.time() - seit > 30 * 60 and H.get("fehler_melden") \
+                and x["id"] not in d.setdefault("haengend_gemeldet", []):
+            # Selbst-Beobachtung: die Selbst-Verbesserung geht der Ursache nachts nach
+            d["haengend_gemeldet"] = (d["haengend_gemeldet"] + [x["id"]])[-50:]
+            H["fehler_melden"]("Hängender Auftrag", text=f"{x['titel']} läuft seit {round((time.time() - seit) / 60)} Min.")
         if x["status"] == "läuft" and seit and time.time() - seit > 45 * 60:
             out.append(_b("auftrag", f"Hintergrund-Auftrag „{x['titel']}“ läuft schon "
                           f"{round((time.time() - seit) / 60)} Min. – hängt er?", "wichtig", f"auftrag:{x['id']}"))
@@ -322,7 +327,7 @@ def pruef_werkzeug_wuensche(d):
 
 
 def pruef_ideen(d):
-    """Gute neue Ideen aus der Erfinder-Zeit einmal vorlegen (nachts gesammelt, morgens gemeldet)."""
+    """Neue Verbesserungs-Vorschläge einmal vorlegen (nachts gesammelt, morgens gemeldet)."""
     try:
         import erfinder
         neu = erfinder.neue_ungezeigt()
@@ -331,9 +336,37 @@ def pruef_ideen(d):
     if not neu:
         return []
     namen = ", ".join(f"„{i['titel']}“" for i in neu[:3])
-    return [_b("ideen", f"💡 Erfinder-Zeit: Ich habe mir {'eine neue Idee' if len(neu) == 1 else f'{len(neu)} neue Ideen'} "
-               f"ausgedacht: {namen}. Schau sie dir unter „Wachstum“ → Ideenbuch an (Laptop oder Handy) und sag mir, "
+    return [_b("ideen", f"🔭 Ich habe {'eine mögliche Verbesserung' if len(neu) == 1 else f'{len(neu)} mögliche Verbesserungen'} "
+               f"für mich gefunden: {namen}. Schau sie dir unter „Wachstum“ → Ideenbuch an (Laptop oder Handy) und sag mir, "
                "wie du sie findest.", "wichtig", f"ideen:{max(i['id'] for i in neu)}")]
+
+
+def pruef_selbstverbesserung(d):
+    """Was Walter nachts an sich verbessert hat (und was auf Jims Ja wartet) – einmal melden."""
+    try:
+        import selbstverbesserung
+        alle = selbstverbesserung.liste(2)
+        neu = [e for e in alle if e["status"] in ("eingebaut", "wartet_auf_jim")
+               or (e["status"] == "fehlgeschlagen" and any(a in e.get("grund", "") for a in selbstverbesserung.ABBRUCH))]
+    except Exception:
+        return []
+    if not neu:
+        return []
+    ein = [e for e in neu if e["status"] == "eingebaut"]
+    warten = [e for e in neu if e["status"] == "wartet_auf_jim"]
+    nicht = [e for e in neu if e["status"] == "fehlgeschlagen"]
+    teile = []
+    if nicht:
+        teile.append("⚠ Heute Nacht konnte ich nicht an mir arbeiten: " + nicht[0]["grund"])
+    if ein:
+        teile.append("🛠 Heute Nacht habe ich mich selbst verbessert:\n" +
+                     "\n".join(f"• {e['titel']}: {e.get('erklaerung') or ''}".rstrip(": ") for e in ein) +
+                     "\nAktiv nach meinem nächsten Neustart.")
+    if warten:
+        teile.append("🔐 Das berührt deinen Schutz und wartet auf dein Ja:\n" +
+                     "\n".join(f"• {e['titel']} ({'; '.join(e.get('gruende') or [])})" for e in warten))
+    teile.append("Alles unter Menü → Verbesserungen (dort geht auch „Rückgängig“).")
+    return [_b("selbst", "\n".join(teile), "wichtig", "selbst:" + str(max(e["nr"] for e in neu)))]
 
 
 def pruef_wartung(d):
@@ -384,11 +417,19 @@ def pruef_morgenbericht(d):
     return [_b("morgen", eingerueckt, "wichtig", "morgen:" + time.strftime("%Y-%m-%d", time.localtime(mtime)))]
 
 
+def pruef_lokales_gehirn(d):
+    """Hat die Gehirn-Wacht etwas gefunden? Jeder Fund wird genau einmal gemeldet."""
+    import gehirn_wacht
+    return [_b("lokales_gehirn", text, "wichtig", s) for text, s in gehirn_wacht.befunde(d["gemeldet"])]
+
+
 PRUEFUNGEN = [("Morgenbericht", pruef_morgenbericht), ("Termine", pruef_termine), ("Sicherung", pruef_sicherung), ("Speicher", pruef_speicher),
               ("Gehirne", pruef_netz), ("Abläufe", pruef_n8n), ("Aufträge", pruef_auftraege),
               ("Fehler", pruef_fehler), ("Abendrunde", pruef_abendrunde), ("Ehrlichkeit", pruef_tatpruefung),
               ("Updates", pruef_updates), ("Werkzeug-Wünsche", pruef_werkzeug_wuensche),
-              ("Wartung", pruef_wartung), ("Ideen", pruef_ideen), ("Selbsttest", pruef_selbsttest)]
+              ("Wartung", pruef_wartung), ("Ideen", pruef_ideen), ("Selbsttest", pruef_selbsttest),
+              ("Selbst-Verbesserung", pruef_selbstverbesserung),
+              ("Lokales Gehirn", pruef_lokales_gehirn)]
 
 
 # ---------------- Ein Schlag ----------------

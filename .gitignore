@@ -26,6 +26,12 @@ vertrauen.json
 dirigent_extra.json
 rezepte.json
 fehler.jsonl
+ki_rangliste.json
+gehirn_wacht.json
+studio/waechter/
+kundengespraeche/
+sicherung-vor-*/
+studio/claude-code/
 stimmen/
 stimm-training/
 hermes-austausch/

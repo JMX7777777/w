@@ -25,7 +25,8 @@ _fehler = None
 # Wörter, die das Modell manchmal für Namen hält (Grüße, Anreden) – nie eine Person
 KEIN_NAME = {"hallo", "hi", "hey", "moin", "servus", "liebe", "lieber", "liebes", "danke", "grüße", "gruß", "hello",
              "dear", "guten", "tag", "morgen", "abend", "sehr", "geehrte", "geehrter", "herr", "frau", "dr", "prof",
-             "familie", "team", "kollegen", "ciao", "tschüss", "bye", "thanks", "regards", "watson"}
+             "familie", "team", "kollegen", "ciao", "tschüss", "bye", "thanks", "regards", "watson",
+             "ki", "ai", "gpt", "chatgpt", "claude", "gemini", "llm", "bot", "app"}   # „KI“ ist kein Name (22.12.2026)
 _merk = {}                               # Zwischenspeicher: Text -> Treffer
 
 

@@ -1,7 +1,7 @@
 # Datenschutz-Wächter – Änderungen im installierten Watson (für das spätere Hochladen)
 
-Gebaut am 2026-12-03 in `C:\Users\jimme\AppData\Local\Programs\Watson` (= `studio/` im Repo).
-Sicherung des Stands vorher: `C:\Users\jimme\OneDrive\Watson-Sicherungen\vor-waechter-2026-12-03\`.
+Gebaut am 2026-12-03 in `C:\Users\NAME\AppData\Local\Programs\Watson` (= `studio/` im Repo).
+Sicherung des Stands vorher: `C:\Users\NAME\OneDrive\Watson-Sicherungen\vor-waechter-2026-12-03\`.
 
 ## Neue Dateien → nach `studio/` kopieren
 - `waechter.py` – Platzhalter, Sitzungen, Nachrichten schützen/zurücksetzen, Nebentüren, Vorschau

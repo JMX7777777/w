@@ -300,6 +300,11 @@ class Memory:
         rows = [dict(r) for r in self._x(sql, (chat_id,)).fetchall()]
         return rows[-limit:] if limit else rows
 
+    def letztes_gespraech(self, limit=24):
+        """Die letzten Nachrichten des Gesprächs, in dem zuletzt geschrieben wurde."""
+        row = self._x("SELECT chat_id FROM messages ORDER BY id DESC LIMIT 1").fetchone()
+        return self.messages(row["chat_id"], limit=limit) if row else []
+
     def kuerzen_ab(self, chat_id, msg_id):
         """Löscht die Nachricht msg_id und alle späteren im Gespräch (für „Nachricht bearbeiten“). Gibt die Anzahl zurück."""
         ids = [r["id"] for r in self._x("SELECT id FROM messages WHERE chat_id=? AND id>=?", (chat_id, msg_id)).fetchall()]

@@ -151,12 +151,15 @@ def finde(text, sitzung, namen=()):
     funde += waechter_regeln.finde_regeln(text)
     alle_namen = list(namen or []) + _bekannte_namen()
     # Nachnamen bekannter / schon geschützter Personen zeigen auf denselben Platzhalter („Herr Müller“)
-    for n in set(alle_namen + [w for _, w in sitzung.personen()]):
+    import waechter_modell
+    # Abkürzungen wie „KI“ (früher fälschlich als Person gemerkt) nie als Namen behandeln
+    kein = lambda w: w.lower().strip(".") in waechter_modell.KEIN_NAME or (len(w) <= 3 and w.isupper())
+    for n in {w for w in alle_namen + [w for _, w in sitzung.personen()] if not kein(w)}:
         funde += _wort_treffer(text, n, "PERSON")
         teile = n.split()
         if len(teile) >= 2 and len(teile[-1]) >= 3:
             funde += [Fund(f.start, f.ende, "PERSON:" + n, f.wert) for f in _wort_treffer(text, teile[-1], "PERSON")]
-    funde += _modell_personen(text)
+    funde += [f for f in _modell_personen(text) if not kein(f.wert)]
     frei = set(_listen["frei"]) | {_assistent[0], "Watson"}
     return [f for f in ohne_ueberlappung(funde) if f.wert not in frei]
 
@@ -203,8 +206,19 @@ class BildGesperrt(Exception):
     """Ein Bild kann der Wächter nicht prüfen – es wird nur nach ausdrücklicher Bestätigung gesendet."""
 
 
+def datenschutz_an(cfg):
+    """Hauptschalter (25.12.2026, Wunsch Jim). Aus = nichts wird ersetzt, auch nicht bei fremden Gehirnen und Dokumenten.
+    Fehlt der Eintrag, ist der Datenschutz an."""
+    return (cfg or {}).get("datenschutz", True) is not False
+
+
 def aktiv(cfg):
-    return bool((cfg or {}).get("waechter", True))
+    return datenschutz_an(cfg) and bool((cfg or {}).get("waechter", True))
+
+
+def vorwaermen(text):
+    """Lange, gleichbleibende Anweisungen vorab prüfen: die Funde landen nur im Zwischenspeicher (Tempo)."""
+    _modell_personen(text)
 
 
 def sitzung_setzen(name, speichern=True):

@@ -46,6 +46,8 @@ def werkzeug_text(name, args):
     """Werkzeug-Aufruf in Jims Worten."""
     args = args if isinstance(args, dict) else {}
     n = (name or "").lower()
+    if n.endswith("bibel_nachschlagen"):
+        return "Schlägt in der Bibel nach" + (f": {str(args.get('stelle'))[:40]}" if args.get("stelle") else "")
     if n.endswith("youtube_lesen"):
         teil = args.get("teil") or 1
         return "Liest das YouTube-Video" + (f" · Teil {teil}" if int(teil or 1) > 1 else "")

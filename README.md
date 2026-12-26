@@ -50,11 +50,19 @@ You can also talk to him from your phone through a private, encrypted tunnel.
 - **Speaks while he writes (new)**: with your Claude Code as the brain, W speaks sentence by sentence instead of waiting for the whole answer. Every sentence passes the deed check first.
 - **Skill brain (new)**: W keeps its skills (step-by-step guides) as notes in your Obsidian vault (`06_Skills`) – you can read, change or write them there. Your assistant decides herself what to learn, merges similar skills at night into one with the best of both and learns at most one new skill per night from the internet, written in her own words. Every skill is checked automatically: nothing that sends data, downloads, runs commands, touches passwords or tries to get around the safety rules. Nothing is deleted – old skills go to `06_Skills/_Archiv`.
 - **Your Claude Code (optional, new)**: if Claude Code is installed on your PC and signed in with your own Claude subscription, W can think with it (Brains → "Your Claude Code"). W starts `claude -p` without any of Claude Code's own tools, so Claude Code cannot touch your PC – tools only run through W, and the privacy guard works as usual. An API key in the environment is removed, so nothing is ever billed to the paid API by accident. If your allowance runs out, another brain takes over. Everyone needs their own Claude Code and subscription; Anthropic's terms of use apply.
-- **Senior reviewer for self-repairs (new)**: when W's maintenance team proposes a code fix and the free-model code council agrees, a senior reviewer checks it first with the *whole* file and every place that uses it – ChatGPT if you connected your ChatGPT plan, otherwise the developer in the workshop. Only after a "yes" are you asked; nothing is ever changed without your OK.
+- **Self-improvement (new)**: every night W repairs and improves himself – at most 2 repairs and 1 improvement (from your workshop wishes or his own bug hunt). Your own Claude Code builds in a *copy* of the program, for repairs first with a test that proves the bug. It is only installed if all tests and checkers are green, two advisers (Claude, your ChatGPT plan or strong free models) say yes with your standard in mind, and the trial start works – otherwise the old version comes back automatically. You are only asked when it touches your protection (PIN, fingerprint, privacy guard, vault) or goes outside (money, publishing, deleting). In the morning W tells you what he improved; Menu → Improvements has an "Undo" button. W never uploads anything himself. Without Claude Code the old way stays (proposal, code council, senior reviewer, your OK).
+- **Health check (new)**: every night all tests and checkers (Pyflakes, JavaScript) run – free, no AI. Anything red goes to the error collector, as do stuck tasks and empty answers.
 - **Faster when a free brain hangs (new)**: answers arrive piece by piece; if a free model shows no sign of life within 25 seconds, W switches to the next one at once and tells you. Reminders from the heartbeat come at most once a day and at most 3 times.
 - **Nightly self-test (new)**: every night W quietly checks his 10 most important abilities – free brain, web search, YouTube, memory, database, phone page, phone tunnel, automations (n8n), voice (generated silently, never played) and backup. If something fails, the heartbeat tells you in the morning. Costs nothing and makes no sound.
 - **Smarter maintenance (new)**: errors that happened before a file was last changed are no longer treated as new – so no repair proposals for problems that are already fixed.
 - **Inventor time and programming school (new)**: at night W learns to program better, researches what people struggle with and comes up with ideas; program ideas are tried in a locked-down sandbox (Docker in WSL: no internet, no files from your computer). A weekly programming exam picks the free brains that program best. *Needs Docker in WSL – without it the test programs cannot run.*
+- **Customer conversation (new)**: put your phone on the table and W takes notes on your laptop (Whisper; the audio never leaves the laptop). Afterwards you get goals, problems, wishes, figures, open questions and a ready-to-build brief. Every point needs a quote that W itself finds in the conversation – otherwise it is dropped. The recording survives dead zones and a page reload. Only your own Claude Code does the evaluation, never a free brain, and names, numbers and addresses are replaced first. *Only record when everyone has said yes.*
+- **Code workshop (new)**: have programs built and changed from your phone – with Claude Code or for free with Hermes, switching any time. Work happens in a copy; it is applied only when you want it and three reviewers have looked at it, and "Undo" still works afterwards. Hermes runs in a sealed box without internet (needs Docker in WSL).
+- **n8n without the cloud (new)**: n8n can run on your laptop only, without an account and without contacting the vendor. Describe in the code workshop what should happen automatically; W checks the workflow for typical mistakes (missing trigger, dead connections, wrong expressions, keys in the text) before importing it.
+- **Local brain watch (new)**: every 14 days W looks for a really good local AI model for your laptop, verifies every piece of evidence himself and only reports when everything fits. Nothing is installed. Needs Claude Code and so far only runs on laptops with Snapdragon X Plus.
+- **AI ranking (new)**: W regularly tests the free AIs itself – coding, reasoning, availability – and uses the result to decide whom to ask first.
+- **Reads documents (new)**: PDF, Word, Excel and PowerPoint.
+- **Works when you don't need him (new)**: tasks run while W is idle. When you ask something, you come first.
 
 ## Installation
 
@@ -69,6 +77,16 @@ You can also talk to him from your phone through a private, encrypted tunnel.
 
 Requirements: Windows 10 or 11 (64-bit), about 3 GB free disk space, microphone and speakers for voice.
 
+**Optional: Hermes and n8n on your own computer.** Both need WSL with Ubuntu 24.04 and Docker inside it. Then open "Ubuntu 24.04" from the start menu, become administrator with `sudo -i`, fill in your name and run:
+
+```bash
+P="/mnt/c/Users/YOUR-NAME/AppData/Local/Programs/Watson"
+bash "$P/hermes-linux/einrichten.sh"
+bash "$P/n8n-linux/einrichten-docker.sh" "$P/ablaeufe"
+```
+
+**Coming from an older version?** Just install `W-Setup.exe` over it – conversations, memory and keys are kept. The assistant asks for name and basis again.
+
 *Build it yourself:* run `installer\bauen.ps1` in PowerShell – it creates `installer\Ausgabe\W-Setup.exe`.
 
 ## Privacy
@@ -76,6 +94,7 @@ Requirements: Windows 10 or 11 (64-bit), about 3 GB free disk space, microphone 
 - **Stays on your computer:** conversations, memory, settings, recordings, voices. Keys are stored encrypted in the Windows Credential Manager.
 - **Goes to the internet:** the questions you ask W are sent to OpenRouter and the AI models it routes to, so that W can think. Do not share passwords or very private data in conversations.
 - **Downloaded once:** the speech models (Whisper, Kokoro) and the small meaning model (multilingual-e5-small) are downloaded once from Hugging Face on first use, then run on your computer.
+- **Customer conversations and Hermes:** only the text with placeholders goes to your Claude. Hermes sends parts of the project to free AI models whose providers may partly use them for training – use Claude for private things.
 - Texts on web pages or the screen are never treated as commands – only you give W tasks.
 - **Privacy guard (new):** before anything goes to the internet, W replaces personal details – names, e-mail, phone, IBAN, card numbers, addresses, birth dates, ID numbers, licence plates, IP addresses – with placeholders such as `[PERSON_1]`. The real values are put back into the answer on your computer. This runs fully offline (fixed rules plus a small name model, ~180 MB, downloaded once from Hugging Face). Under every answer a 🛡️ line shows what was protected; for documents W shows a preview first. In tests: names 96 %, other details 100 %. **The guard is thorough but not perfect and no legal guarantee** – still check very sensitive documents yourself. Switch it on or off under Settings → Privacy guard (the guard's on-screen texts are German for now).
 
