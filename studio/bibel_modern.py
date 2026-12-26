@@ -5,6 +5,7 @@ Kapitel für Kapitel schreibt Claude Code (Jims Abo) um; jeder Vers wird geprüf
 Zahlen erhalten?). Fehlerhafte Kapitel werden einmal neu gemacht, sonst bleiben sie offen und kommen später dran.
 Ergebnis: DATEN/bibel_modern/<BUCH>.txt im selben Zeilenformat wie die anderen Bibeln ("JOH 3:16 Text").
 """
+import namen
 import json
 import os
 import re
@@ -242,7 +243,7 @@ color:#7a5c2e;text-transform:uppercase;letter-spacing:.08em}}p{{text-align:justi
 text-align:center}}@media(prefers-color-scheme:dark){{body{{background:#1b1a18;color:#e8e4dc}}h2{{color:#d0a96a}}}}</style>
 </head><body><h1>{h.escape(name)}</h1>
 <p class="hinweis">Omega-Bibel – nach der Lutherbibel 1912 (gemeinfrei), in heutiges Deutsch übertragen.
-Eine Lesehilfe – der Originaltext steht bei Walter zum Vergleich bereit.</p>
+Eine Lesehilfe – der Originaltext steht bei {h.escape(namen.name())} zum Vergleich bereit.</p>
 {''.join(teile)}</body></html>"""
     ziel = d / f"{name}.html"
     ziel.write_text(seite, encoding="utf-8")

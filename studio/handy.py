@@ -99,8 +99,8 @@ def _mail_code_senden(code, wofuer):
     if not adresse:
         return {"error": "Keine E-Mail-Adresse eingerichtet."}
     try:
-        r = H["api"].mail_schicken(adresse, f"Watson – dein Code: {code}",
-                                   f"Dein Code für Watson auf dem Handy ({wofuer}): {code}\n\n"
+        r = H["api"].mail_schicken(adresse, f"{H['name']()} – dein Code: {code}",
+                                   f"Dein Code für {H['name']()} auf dem Handy ({wofuer}): {code}\n\n"
                                    "Er gilt 10 Minuten. Wenn du dich gerade NICHT anmeldest, kennt jemand dein Passwort – "
                                    "ändere es bitte sofort am Laptop.\n\nGib diesen Code niemandem weiter.")
     except Exception as e:
@@ -479,8 +479,8 @@ class Handler(BaseHTTPRequestHandler):
                                                 "eingerichteten Fingerabdruck bestätigt hat.", "bestaetigen": True})
         if pfad == "/api/passkey/einrichten_start":
             opt = webauthn.generate_registration_options(
-                rp_id=rp, rp_name="Watson", user_name=H["name"]() + "-Nutzer", user_id=b"watson-nutzer-1",
-                user_display_name="Watson auf dem Handy",
+                rp_id=rp, rp_name=H["name"](), user_name=H["name"]() + "-Nutzer", user_id=b"watson-nutzer-1",
+                user_display_name=H["name"]() + " auf dem Handy",
                 authenticator_selection=AuthenticatorSelectionCriteria(
                     user_verification=UserVerificationRequirement.REQUIRED,
                     resident_key=ResidentKeyRequirement.PREFERRED),

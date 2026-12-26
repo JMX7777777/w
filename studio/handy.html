@@ -166,7 +166,7 @@ footer.hatText #gBtn{display:none}
 #menuSeite .inhalt,#stimmeSeite .inhalt,#videoSeite .inhalt{flex:1;overflow-y:auto;padding:16px 14px calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
 /* Menü als ruhige Liste (25.12.2026, Wunsch Jim): Startseite + jeder Punkt als eigene Seite */
 #menuSeite header button{border-radius:50%}
-#menuSeite:not(.unter) #menuZurueck,#menuSeite.unter header img,#menuSeite.unter #menuZustand,#menuSeite:not(.gespraeche) #menuPlus,#menuSeite.unter #menuStart,#menuSeite:not(.unter) #menuInhalt,#menuSeite.unter #abBtn2{display:none!important}
+#menuSeite:not(.unter) #menuZurueck,#menuSeite.unter header img,#menuSeite.unter #menuZustand,#menuSeite:not(.gespraeche) #menuPlus,#menuSeite.unter #menuStart,#menuSeite:not(.unter) #menuInhalt,#menuSeite.unter #abBtn2,#menuSeite.unter #alsApp{display:none!important}
 #menuStart{animation:rein .25s ease}
 #menuStart h4,.mnTag{margin:20px 4px 8px;font-size:13px;font-weight:600;color:var(--muted)}
 #mnNeu{display:flex;gap:8px;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:17px;font-weight:650}
@@ -438,6 +438,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
       </div>
     </div>
     <div id="menuInhalt"></div>
+    <button class="small" id="alsApp" style="display:none;align-self:center;margin-top:10px">📲 Watson als App auf den Startbildschirm</button>
     <button class="ghost small" id="abBtn2" style="align-self:center;display:flex;gap:8px;align-items:center;margin-top:10px"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg> Abmelden</button>
   </div>
 </div>
@@ -646,13 +647,13 @@ function meldungenStarten() {
   holen(); meldUhr = setInterval(holen, 20000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) holen(); });
 }
+// Als App vom Startbildschirm steht nirgends die Adresse, nur der gewählte Name (26.12.2026, Wunsch Jim)
+let appFrage = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); appFrage = e; $("#alsApp").style.display = ""; });
+addEventListener("appinstalled", () => { appFrage = null; $("#alsApp").style.display = "none"; });
+$("#alsApp").onclick = async () => { if (!appFrage) return; const f = appFrage; appFrage = null; $("#alsApp").style.display = "none"; await f.prompt(); };
 let status0 = {};
 function nameZeigen(n) {
-  if (name !== n && name !== "Watson") {         // schon angezeigte Texte (außer dem Gespräch) auf den neuen Namen umstellen
-    const re = new RegExp("(?<![\\p{L}\\d])" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\d])", "gu"), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    while (w.nextNode()) { const k = w.currentNode; if (!k.parentElement.closest("#chat,script,style") && re.test(k.data)) k.data = k.data.replace(re, () => n); }
-    document.querySelectorAll("[placeholder],[title]").forEach(e => ["placeholder", "title"].forEach(x => { const v = e.getAttribute(x); if (v && v.match(re)) e.setAttribute(x, v.replace(re, () => n)); }));
-  }
   name = n; if (window.watsonName) window.watsonName(n); $("#loginName").textContent = n; $("#kopfName").textContent = n; document.title = n;
 }
 const LAPTOP_BIBEL = new URLSearchParams(location.search).has("bibel");   // Bibel-Fenster am Laptop (23.12.2026)
@@ -1943,6 +1944,7 @@ function bbVoriges() {
   else if (BB.inhalt[i - 1]) bbLese(BB.inhalt[i - 1].code, BB.inhalt[i - 1].verse.length, 1);
 }
 // Lesemodus (26.12.2026, Wunsch Jim): Vollbild, nur der Text und unten Vorheriges / Nächstes
+const ALS_APP = matchMedia("(display-mode: standalone)").matches;
 const bbLiest = () => $("#bibelSeite").classList.contains("lesen");
 function bbVollbild(an) {
   if (bbLiest() === an) return;
@@ -1951,6 +1953,7 @@ function bbVollbild(an) {
   if (an) sessionStorage.setItem("bbLesen", "1"); else sessionStorage.removeItem("bbLesen");
   const fenster = window.pywebview && window.pywebview.api && window.pywebview.api.vollbild;   // Programmfenster am Laptop
   if (fenster) { fenster(an); return; }
+  if (ALS_APP) return;                           // als App gibt es keine Adresszeile; das Vollbild würde nur Chromes Hinweis mit der Adresse zeigen
   if (an && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({navigationUI: "hide"}).catch(() => {});
   if (!an && document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }

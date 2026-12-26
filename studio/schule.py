@@ -8,6 +8,7 @@ und Folien (Präsentation). Gespeichert in %LOCALAPPDATA%\\Watson\\bibelschule\\
 Lesepläne: Bibel in einem Jahr, NT in 90 Tagen, Evangelien in 30 Tagen, Psalmen & Sprüche in 31 Tagen –
 gleichmäßig nach Versen aufgeteilt, mit Häkchen pro Tag.
 """
+import namen
 import datetime as dt
 import html
 import json
@@ -170,7 +171,7 @@ Regeln:
 - Antworte NUR mit einem JSON-Objekt, ohne Erklärung davor oder danach, ohne ```.
 - Bibelstellen IMMER als „Buchname Kapitel,Vers“ oder „Buchname Kapitel,Vers-Vers“ mit vollem deutschem Buchnamen
   der Lutherbibel (z. B. „Johannes 3,16“, „1. Mose 12,1-3“, „Römer 8,28-30“, „Psalm 23“). Keine Bibeltexte selbst
-  abschreiben: Walter setzt den Wortlaut der Omega-Bibel automatisch ein.
+  abschreiben: Das Programm setzt den Wortlaut der Omega-Bibel automatisch ein.
 - „hintergrund“ und „erklaerung“: sagen, was im Text steht, wo und wann es war und welche Sitten oder Umstände es
   erklären. Keine Deutung als Tatsache hinstellen. Jahreszahlen, Funde und antike Schreiber nur aus dem Material
   nennen, immer mit Quelle. Ist eine Jahreszahl, ein Fund oder eine Deutung nicht sicher, das offen
@@ -243,7 +244,7 @@ def lektion_starten(eingabe, zielgruppe, dauer):
     if len(eingabe) < 3:
         return {"error": "Bitte eine Bibelstelle oder ein Thema eingeben."}
     if any(j["stand"] == "laeuft" for j in JOBS.values()):
-        return {"error": "Walter bereitet gerade schon eine Lektion vor. Bitte kurz warten."}
+        return {"error": "Watson bereitet gerade schon eine Lektion vor. Bitte kurz warten."}
     job = f"j{int(time.time())}"
     JOBS[job] = {"stand": "laeuft", "eingabe": eingabe, "start": time.time()}
 
@@ -321,9 +322,9 @@ def aendern_starten(lek_id, wunsch, aufruf=None):
     if not p.exists():
         return {"error": "Diese Lektion gibt es nicht mehr."}
     if len((wunsch or "").strip()) < 3:
-        return {"error": "Was soll Walter ändern?"}
+        return {"error": "Was soll Watson ändern?"}
     if any(j["stand"] == "laeuft" for j in JOBS.values()):
-        return {"error": "Walter arbeitet gerade schon an einer Lektion. Bitte kurz warten."}
+        return {"error": "Watson arbeitet gerade schon an einer Lektion. Bitte kurz warten."}
     job = f"a{int(time.time())}"
     lek = json.loads(p.read_text(encoding="utf-8"))
     JOBS[job] = {"stand": "laeuft", "eingabe": f"Änderung: {wunsch[:60]}", "start": time.time(), "id": lek_id}
@@ -387,7 +388,7 @@ def _absaetze(text):
 def _seite(titel, inhalt, dateiname):
     return (f'<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{E(titel)}</title>{STIL}</head><body><button class="knopf" onclick="print()">🖨 Drucken / PDF</button>'
-            f'{inhalt}<div class="quelle">Erstellt mit Walter · Bibeltext: {_bibelname()} ({"nach der Lutherbibel 1912, " if _bibelname() == "Omega-Bibel" else ""}gemeinfrei) · '
+            f'{inhalt}<div class="quelle">Erstellt mit {E(namen.name())} · Bibeltext: {_bibelname()} ({"nach der Lutherbibel 1912, " if _bibelname() == "Omega-Bibel" else ""}gemeinfrei) · '
             f'Grundtext: STEPBible.org (CC BY 4.0) · Querverweise: OpenBible.info (CC BY) · Kommentare: gemeinfrei · {E(dateiname)}</div></body></html>')
 
 

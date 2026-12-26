@@ -75,7 +75,7 @@ from pathlib import Path as _Path
 
 WETTER = [{"type": "function", "function": {"name": "wetter", "description": "Wetter für eine Stadt holen",
            "parameters": {"type": "object", "properties": {"stadt": {"type": "string"}}, "required": ["stadt"]}}}]
-SYSTEM = "Du bist Walter, ein freundlicher, ehrlicher Assistent. Antworte kurz auf Deutsch."
+SYSTEM = "Du bist Watson, ein freundlicher, ehrlicher Assistent. Antworte kurz auf Deutsch."
 
 
 def _text(msg):

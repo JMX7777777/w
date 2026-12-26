@@ -2,6 +2,7 @@
 
 Walter hat höchstens MAX_AKTIV eigene Ziele, die seinem Nutzer helfen. Jede Nacht arbeitet er ein Stück an einem davon:
 er sucht und liest im Internet und schreibt auf, was er herausgefunden hat. Nur Denken und Lesen, keine Handlung."""
+import namen
 import json
 import time
 import uuid
@@ -43,7 +44,7 @@ def nachts(frage, modelle, json_aus, internet, kontext):
     aktiv = [z for z in d["ziele"] if z.get("status") == "aktiv"]
     platz = len(aktiv) < MAX_AKTIV
     text, _ = frage([
-        {"role": "system", "content": "Du bist Walter, ein persönlicher Assistent mit eigenen Zielen. Deine Ziele "
+        {"role": "system", "content": f"Du bist {namen.name()}, ein persönlicher Assistent mit eigenen Zielen. Deine Ziele "
          "sollen deinem Nutzer wirklich helfen und zu deinem Charakter passen – etwas, woran du über mehrere Tage "
          "denkend und lesend arbeiten kannst (z. B. „herausfinden, welche Nebenverdienste für Jim ehrlich "
          "funktionieren“). Keine Ziele, für die du etwas tun, kaufen, senden oder verändern müsstest. "

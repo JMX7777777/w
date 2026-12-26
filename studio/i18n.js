@@ -33,7 +33,7 @@ window.WATSON_EN = {"exakt": {"(Keine Antwort – sag es gern nochmal.)": "(No a
   const trWert = w => { const t = tr(w); return t === null ? w : t; };   // eingesetzte Werte auch übersetzen (auch Muster)
   // Name der Assistentin (Einstellung „Charakter“): überall in der Oberfläche statt „Watson“ (z. B. „Hey Wendy“)
   let name = "Watson";
-  const tausch = s => (name === "Watson" || !s || s.indexOf("Watson") < 0) ? s : s.replace(/\bWatson\b/g, name);
+  const tausch = s => (name === "Watson" || !s || s.indexOf("Watson") < 0) ? s : s.replace(/\bWatson(s?)\b/g, (_, e) => name + (e && (/[sßxz]$/i.test(name) ? "’" : "s")));   // auch „Watsons Wünsche“
   const zurueck = s => s.split(name).join("Watson");          // schon getauschter Text: für die Übersetzung zurück
   const neu = s => {
     if (!an || !s) return tausch(s);
@@ -81,8 +81,15 @@ window.WATSON_EN = {"exakt": {"(Keine Antwort – sag es gern nochmal.)": "(No a
     beobachten();
   };
   window.watsonName = function (n) {
-    n = String(n || "").trim().slice(0, 40);
-    name = n || "Watson";
+    n = String(n || "").trim().slice(0, 40) || "Watson";
+    if (name !== n && name !== "Watson") {       // schon angezeigter alter Name: erst zurück auf „Watson“, dann neu einsetzen
+      const re = new RegExp("(?<![\\p{L}\\d])" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (/[sßxz]$/i.test(name) ? "(’|s)?" : "(s)?") + "(?![\\p{L}\\d])", "gu"), um = s => s.replace(re, (_, e) => e ? "Watsons" : "Watson");
+      if (beob) { beob.disconnect(); beob = null; }
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) { const k = w.currentNode, s = istTabu(k.parentElement) ? k.data : um(k.data); if (s !== k.data) k.data = s; }
+      document.querySelectorAll("[title],[placeholder],[aria-label]").forEach(e => ["title", "placeholder", "aria-label"].forEach(a => { const v = e.getAttribute(a); if (v && um(v) !== v) e.setAttribute(a, um(v)); }));
+    }
+    name = n;
     beobachten();
   };
   window.watsonTr = t => neu(t);   // für Texte, die per JavaScript in Dialoge gehen

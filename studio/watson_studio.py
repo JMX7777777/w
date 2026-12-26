@@ -20,6 +20,7 @@ einbau_retter.retten_beim_start()   # (nur Standardbibliothek – läuft, bevor 
 
 import webview
 
+import namen
 from gedaechtnis_db import Memory
 from mcp_hub import McpHub
 from bildschirm_text import read_screen
@@ -593,11 +594,10 @@ def selbstauskunft(cfg, brain):
         if brain in (dirigent.ID, RANK_ID):
             name = "ein kostenloses Gehirn aus deiner Rangliste" if cfg.get("nur_gratis", True) else "ein Gehirn aus deiner Rangliste"
         ich = ((cfg.get("charakter") or {}).get("name") or "Watson").strip()[:40]
-        programm = "" if ich == "W" else " (das Programm heißt W)"
         werkstatt = ("Claude ist die Werkstatt, die dich baut, und gerade auch dein Gehirn (über Claude Code des Nutzers)."
                      if claude_code.ist_claude(brain) else "Claude ist die Werkstatt, die dich baut, aber nicht dein Gehirn.")
         return (f"\n\nÜBER DICH SELBST (wahr, aus deinen Einstellungen): {kosten} Diese Antwort schreibt: {name}. "
-                f"Du bist {ich}{programm}, ein eigenes Programm auf dem Laptop – nicht Claude, nicht ChatGPT. " + werkstatt)
+                f"Du bist {ich}, ein eigenes Programm auf dem Laptop – nicht Claude, nicht ChatGPT. " + werkstatt)
     except Exception:
         return ""
 
@@ -997,6 +997,9 @@ claude_code.init(load_config=load_config, save_config=save_config, daten=pfade.D
 def fenstertitel(cfg):
     """Fenstertitel = Name der Assistentin (z. B. „Wanda“); ohne Namen „W“."""
     return ((cfg.get("charakter") or {}).get("name") or "").strip()[:40] or "W"
+
+
+namen.holen = lambda: (load_config().get("charakter") or {}).get("name")
 
 
 def fenstertitel_setzen(name):
@@ -2460,7 +2463,7 @@ class Api:
             return {"error": "Die Bibel konnte nicht gestartet werden (Port belegt?)."}
         import lesefenster
         lesen = lesefenster.Lesefenster()
-        lesen._fenster = webview.create_window("W – Bibel", handy.laptop_eintritt(), js_api=lesen, width=900, height=950)
+        lesen._fenster = webview.create_window(fenstertitel(load_config()) + " – Bibel", handy.laptop_eintritt(), js_api=lesen, width=900, height=950)
         return {"ok": True}
 
     def omega_status(self):
@@ -3119,7 +3122,7 @@ class Api:
         """n8n in einem eigenen Watson-Fenster zeigen (kein Browser)."""
         if not n8n_hub.running() and not n8n_hub.start():
             return {"error": "n8n konnte nicht gestartet werden."}
-        webview.create_window("W – Abläufe (n8n)", n8n_hub.BASE, width=1300, height=850)
+        webview.create_window(fenstertitel(load_config()) + " – Abläufe (n8n)", n8n_hub.BASE, width=1300, height=850)
         return {"ok": True}
 
     def zusatz_stand(self):
@@ -3373,7 +3376,7 @@ class Api:
             from winrt.windows.ui.notifications import (
                 ToastNotificationManager, ToastNotification)
             from winrt.windows.data.xml.dom import XmlDocument
-            app_id = "W"
+            app_id = fenstertitel(load_config())
             xml_str = f"""<toast>
   <visual><binding template="ToastGeneric">
     <text>{titel}</text>
@@ -3392,11 +3395,13 @@ class Api:
                       f'ContentType = WindowsRuntime] | Out-Null; '
                       f'$t = [Windows.UI.Notifications.ToastTemplateType]::ToastText02; '
                       f'$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent($t); '
-                      f'$xml.GetElementsByTagName("text")[0].AppendChild($xml.CreateTextNode("{titel}")) | Out-Null; '
-                      f'$xml.GetElementsByTagName("text")[1].AppendChild($xml.CreateTextNode("{text}")) | Out-Null; '
+                      f'$xml.GetElementsByTagName("text")[0].AppendChild($xml.CreateTextNode($env:W_TITEL)) | Out-Null; '
+                      f'$xml.GetElementsByTagName("text")[1].AppendChild($xml.CreateTextNode($env:W_TEXT)) | Out-Null; '
                       f'$toast = [Windows.UI.Notifications.ToastNotification]::new($xml); '
-                      f'[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("W").Show($toast)')
-                subprocess.Popen(["powershell", "-WindowStyle", "Hidden", "-Command", ps],
+                      f'[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:W_NAME).Show($toast)')
+                import os
+                subprocess.Popen(["powershell", "-WindowStyle", "Hidden", "-Command", ps],   # Texte nur über die Umgebung, nie im Befehl
+                                 env=dict(os.environ, W_TITEL=str(titel), W_TEXT=str(text), W_NAME=fenstertitel(load_config())),
                                  creationflags=0x08000000, stdin=subprocess.DEVNULL)
                 return {"ok": True}
             except Exception as e2:
@@ -3900,7 +3905,7 @@ if __name__ == "__main__":
                                                                       system=_kurz_auftrag(), nachschlagen=_nachschlagen),
                                  daemon=True).start()
         if selbstverbesserung.aufraeumen_nach_start():     # beim Einbau beendet worden? -> alter Stand zurück
-            fehler_melden("Selbst-Verbesserung", text="Beim letzten Einbau wurde Walter beendet – alter Stand wiederhergestellt.")
+            fehler_melden("Selbst-Verbesserung", text="Beim letzten Einbau wurde Watson beendet – alter Stand wiederhergestellt.")
     except Exception as e:
         fehler_melden("Selbst-Verbesserung/Start", e)
     auftraege.init(ausfuehren=API._hintergrund_ausfuehren, fertig=API._hintergrund_fertig)
