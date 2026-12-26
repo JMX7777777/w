@@ -275,11 +275,29 @@ def fehlerjagd(max_bloecke=1):
     return bericht
 
 
+def gesundheit_nacht():
+    """Alle Tests + Prüfprogramme für das echte Programm; Rotes geht an den Fehler-Sammler (20.12.2026)."""
+    import gesundheit
+    r = gesundheit.pruefen(pfade.PROGRAMM)
+    if not r["ok"] and H.get("fehler_melden"):
+        fehl = [z for z in r["tests"]["ausgabe"].splitlines() if z.startswith(("FAILED", "ERROR"))][:5]
+        schlimm = [f for f in r["pyflakes"] if gesundheit.SCHLIMM.search(f)][:5]
+        H["fehler_melden"]("Gesundheits-Check", text="\n".join(fehl + schlimm + r["js"][:3]) or
+                           r["tests"]["ausgabe"][-500:])
+    return {"ok": r["ok"], "bestanden": r["tests"]["bestanden"], "fehlgeschlagen": r["tests"]["fehlgeschlagen"],
+            "funde": len(r["pyflakes"]) + len(r["js"])}
+
+
 def nachtpruefung(max_vorschlaege=2):
+    try:
+        gesund = gesundheit_nacht()
+    except Exception as e:
+        gesund = {"ok": None, "fehler": str(e)[:200]}
     code = code_pruefung()
     gruppen = _fehler_gruppen()
     vorschlaege = []
-    for g in gruppen[:max_vorschlaege]:
+    selbst = bool(H.get("selbst_aktiv") and H["selbst_aktiv"]())     # Claude Code da -> Selbst-Verbesserung repariert
+    for g in ([] if selbst else gruppen[:max_vorschlaege]):
         try:
             r = reparatur_vorschlagen(g)
             if r.get("id"):
@@ -288,14 +306,14 @@ def nachtpruefung(max_vorschlaege=2):
         except Exception as e:
             vorschlaege.append({"ergebnis": "Fehler", "grund": str(e)[:200]})
     try:
-        jagd = fehlerjagd(max_bloecke=2)               # Wartungs-Team: Fehler suchen, bevor sie passieren
+        jagd = [] if selbst else fehlerjagd(max_bloecke=2)   # Wartungs-Team: Fehler suchen, bevor sie passieren
     except Exception as e:
         jagd = [{"fehler": str(e)[:200]}]
     try:
         netz = im_netz_lernen()
     except Exception as e:
         netz = [{"fehler": str(e)[:200]}]
-    eintrag = {"datum": time.strftime("%d.%m.%Y %H:%M"), "code": code, "fehlerarten": len(gruppen),
+    eintrag = {"datum": time.strftime("%d.%m.%Y %H:%M"), "gesundheit": gesund, "code": code, "fehlerarten": len(gruppen),
                "vorschlaege": vorschlaege, "jagd": jagd, "netz": netz}
     with _lock:
         d = _laden(); d["pruefungen"].append(eintrag); _speichern(d)

@@ -27,6 +27,13 @@ official sources. Their own licenses apply. This list was checked carefully, but
 | webauthn (Duo Labs) | fingerprint sign-in on the phone | BSD-3-Clause |
 | mcp, mcp-server-fetch, mcp-server-time | tool socket (Model Context Protocol) | MIT |
 | Tabler Icons | icons | MIT (`studio/assets/TABLER-LICENSE.txt`) |
+| Lutherbibel 1912, Menge-Bibel 1939 (`studio/bibel/`) | Bible texts | public domain (Menge source file CC0, see `studio/bibel/QUELLE.txt`) |
+| STEPBible-Data TAHOT/TAGNT/TBESH/TBESG (`studio/bibel/grundtext.txt.gz`, `lexikon.json.gz`) | Hebrew/Greek original text, Strong numbers, lexicon | **CC-BY-4.0** (credit: Tyndale House, Cambridge – www.STEPBible.org) |
+| OpenBible.info Bible Cross References (`studio/bibel/querverweise.txt.gz`) | cross references | **CC-BY** (credit: OpenBible.info; mostly Treasury of Scripture Knowledge, public domain) |
+| Free Use Bible API commentaries (`studio/bibel/kommentare/`) | Rieger, Ansorg, Matthew Henry, Jamieson-Fausset-Brown, Keil-Delitzsch | **Public domain** (via bible.helloao.org / CrossWire) |
+| Tyndale Open Study Notes (`studio/bibel/kommentare/tyndale.json.gz`) | study notes | **CC-BY-SA-4.0** (credit: Tyndale House Publishers) |
+| Theographic Bible Metadata (`studio/bibel/personen_orte.json.gz`, `namen_de.json.gz`) | people, places, events, Easton's Bible Dictionary | **CC-BY-SA-4.0** (credit: Robert Rouse; Easton 1897 public domain) |
+| Natural Earth 1:10m (studio/bibel/karte.json.gz) | offline map outlines (land, lakes, rivers) | **Public domain** (naturalearthdata.com) |
 
 ## Optional components (only if you install them yourself)
 
@@ -34,6 +41,14 @@ official sources. Their own licenses apply. This list was checked carefully, but
 |---|---|
 | **n8n** (`n8n-linux/installieren.sh`) | Sustainable Use License (fair-code) – free for personal and internal use; read the license before commercial use. |
 | **omnivoice.cpp** (own voice, `studio/eigene-stimme/`) | code MIT; the **OmniVoice model weights do not allow commercial use**. Clone only your own voice or a voice you have written permission for. |
+| **Hermes Agent** (Nous Research, `hermes-linux/`) | MIT; runs in a sealed Docker box, downloaded only when you set it up |
 | **FFmpeg** (Video Studio) | downloaded only when you choose it, from the official BtbN builds (GitHub), checked with SHA-256; GPL-3.0 build. You can also point Watson to your own FFmpeg. |
 | **Tailscale** (phone access) | proprietary client, free for personal use |
 | **OpenRouter** | online AI service – its terms of service apply; questions you ask Watson are sent there |
+
+## Ideas learned from other projects (no code copied)
+
+- [Meetily](https://github.com/Zackriya-Solutions/meetily) (MIT) – structured meeting summaries and saving audio in chunks (`studio/kundengespraech.py`)
+- [n8n-skills](https://github.com/czlonkowski/n8n-skills) (MIT) – typical workflow mistakes (`studio/n8n_wissen.py`)
+
+- **Worte Jesu (Red-Letter)** – Vorlage: King James Version (eng-kjv2006) von eBible.org, gemeinfrei (Public Domain). Daraus nur die Kennzeichnung, welche Worte Jesus spricht (`studio/bibel/jesus_kjv.json.gz`).

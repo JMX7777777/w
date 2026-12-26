@@ -1,7 +1,7 @@
 """
 Watson wächst – vom Baby zum Professor.
 
-Abendrunde (nachts, lautlos):
+Abendrunde (einmal am Tag, lautlos, sobald Watson nicht gebraucht wird – siehe leerlauf.py):
   1. Tagesrückblick  – Was lief gut, was nicht, was habe ich gelernt? Vorschläge für den Nutzer (nichts ohne sein OK).
   2. Neugier         – Offene Fragen selbst im Internet nachforschen (mehrere Quellen, mit Adressen) -> Wissensbuch.
   2c. Erfinder-Zeit – Programmieren lernen, Probleme der Menschen erforschen, Ideen erdenken (erfinder.py).
@@ -20,11 +20,11 @@ import urllib.parse
 import urllib.request
 
 import pfade
+import leerlauf
 import lernbuch
 import rezepte
 
 DATEI = pfade.DATEN / "wachstum.json"
-EXTRA = pfade.DATEN / "dirigent_extra.json"
 _lock = threading.Lock()
 _laeuft = threading.Event()
 H = {}            # Helfer aus watson_studio: frage(messages, modelle) -> (text, modell), modelle() -> [ids], mem, wartung, stufe_vertrauen
@@ -420,29 +420,17 @@ def neugier(max_fragen=3):
     return bericht
 
 
-# ---------------- Neue kostenlose Gehirne entdecken ----------------
-def neue_gehirne(max_tests=2):
-    try:
-        # „stealth“-Gehirne (anonyme Testmodelle, die Daten oft für Training nutzen) nie aufnehmen
-        alle = [m for m in H["modelle"]() if str(m).endswith(":free") and "stealth" not in str(m).lower()]
-    except Exception:
-        return {"fehler": "Liste der Gehirne nicht erreichbar"}
-    d = _laden()
-    if not d["bekannte_modelle"]:                       # erster Lauf: nur merken, nicht alles auf einmal testen
-        _aendern(lambda dd: dd.update(bekannte_modelle=alle))
-        return {"neu": [], "getestet": [], "hinweis": f"{len(alle)} kostenlose Gehirne als bekannt gemerkt."}
-    neu = [m for m in alle if m not in d["bekannte_modelle"]]
-    getestet = []
-    for m in neu[:max_tests]:
-        e = pruefung(m, name=m)
-        getestet.append({"modell": m, "note": e["note"]})
-        _aendern(lambda dd, m=m, n=e["note"]: dd["modell_noten"].__setitem__(m, n))
-    _aendern(lambda dd: dd.update(bekannte_modelle=sorted(set(dd["bekannte_modelle"]) | set(neu[:max_tests]))))
-    # gute neue Gehirne (mind. 75 % und mind. so gut wie das schwächste der Stammgehirne) dem Dirigenten geben
-    noten = _laden()["modell_noten"]
-    gute = [m for m, n in noten.items() if n >= 75]
-    pfade.sicher_schreiben(EXTRA, json.dumps(gute, ensure_ascii=False))
-    return {"neu": neu, "getestet": getestet, "aufgenommen": gute}
+# ---------------- Kostenlose Gehirne prüfen und einordnen ----------------
+def neue_gehirne():
+    """Jede Nacht zwei Gratis-KIs testen, danach die Ranglisten neu ordnen (siehe ki_test.py)."""
+    import ki_test
+    return ki_test.runde()
+
+
+def gehirn_wacht_nachts():
+    """Alle 14 Tage: Gibt es ein wirklich gutes lokales Gehirn für diesen Laptop? (siehe gehirn_wacht.py)"""
+    import gehirn_wacht
+    return gehirn_wacht.nachts()
 
 
 # ---------------- Tagesrückblick ----------------
@@ -486,6 +474,15 @@ def abendrunde(grund="nachts"):
         d = _laden()
         seit = d.get("letzte_runde") or (time.time() - 86400)
         eintrag = {"zeit": time.strftime("%d.%m.%Y %H:%M"), "grund": grund}
+        offen = _offene_runde(d)
+        if offen:                            # unterbrochen (Laptop aus, Neustart): dort weitermachen, nichts doppelt
+            eintrag = offen["eintrag"]
+            if offen.get("schritt") and offen.get("schritt") not in eintrag:
+                eintrag[offen["schritt"]] = {"fehler": "Unterbrochen – morgen wieder."}
+        beginn = offen["beginn"] if offen else t0
+        def merken(schritt):
+            stand = json.loads(json.dumps({"beginn": beginn, "schritt": schritt, "eintrag": eintrag}, ensure_ascii=False, default=str))
+            _aendern(lambda dd: dd.update(offene_runde=stand))
         import selbsttest
         for name, schritt in (("selbsttest", selbsttest.lauf),
                               ("rueckblick", lambda: tagesrueckblick(seit)),
@@ -500,10 +497,20 @@ def abendrunde(grund="nachts"):
                               ("meinungen", meinungen_nachdenken),
                               ("werkzeuge", werkzeug_wunsch_nachts),
                               ("gehirne", neue_gehirne),
+                              ("gehirn_wacht", gehirn_wacht_nachts),
                               ("wartung", lambda: H["wartung"].nachtpruefung()),
+                              # Selbst-Verbesserung (20.12.2026): Walter repariert/verbessert sich selbst (Werkbank)
+                              ("eigenes_gehirn", lambda: H["eigenes_gehirn"]() if H.get("eigenes_gehirn") else None),
+                              ("selbstverbesserung", lambda: H["selbstverbesserung"].nachtlauf()
+                               if H.get("selbstverbesserung") else None),
                               ("pruefung", lambda: pruefung(H["dirigent_modelle"]) if _pruefung_faellig() else None)):
+            if name in eintrag:
+                continue                     # vor der Unterbrechung schon erledigt
+            merken(name)
             try:
-                eintrag[name] = schritt()
+                with leerlauf.aufgabe():
+                    leerlauf.vortritt()
+                    eintrag[name] = schritt()
             except Exception as e:
                 eintrag[name] = {"fehler": str(e)[:300]}
                 if "fehler_melden" in H:
@@ -526,6 +533,7 @@ def abendrunde(grund="nachts"):
             dd["tagebuch"].append(eintrag)
             dd["abendrunden"] = dd.get("abendrunden", 0) + 1
             dd["letzte_runde"] = time.time()
+            dd.pop("offene_runde", None)
         _aendern(f)
         return eintrag
     finally:
@@ -653,22 +661,35 @@ def _pruefung_faellig():
     return not p or time.time() - time.mktime(time.strptime(p[-1]["datum"], "%d.%m.%Y %H:%M")) > 6 * 86400
 
 
+def _offene_runde(d):
+    o = d.get("offene_runde")
+    return o if o and time.time() - o.get("beginn", 0) < 20 * 3600 else None
+
+
+def runde_faellig(d, jetzt=None):
+    """Einmal pro Kalendertag – oder eine unterbrochene Runde zu Ende bringen."""
+    jetzt = jetzt or time.time()
+    if _offene_runde(d):
+        return True
+    letzte = d.get("letzte_runde") or 0
+    tag = lambda t: time.strftime("%Y-%m-%d", time.localtime(t))
+    return tag(letzte) != tag(jetzt) and jetzt - letzte > 6 * 3600
+
+
 def nachtwaechter():
-    """Läuft im Hintergrund: einmal pro Nacht (1–5 Uhr) die Abendrunde – oder nachholen, wenn sie > 30 Std. her ist."""
+    """Läuft im Hintergrund: Ist die Runde fällig und wird Watson gerade nicht gebraucht (leerlauf.py), legt er los –
+    egal zu welcher Uhrzeit. Ist sie über 30 Std. her, wartet er nicht länger auf Ruhe."""
     time.sleep(600)                      # nach dem Start erst Ruhe
     while True:
         try:
             d = _laden()
-            jetzt = time.localtime()
-            heute_schon = d.get("letzte_runde") and time.strftime("%Y-%m-%d", time.localtime(d["letzte_runde"])) == \
-                time.strftime("%Y-%m-%d", jetzt) and jetzt.tm_hour >= 1
-            ueberfaellig = time.time() - (d.get("letzte_runde") or 0) > 30 * 3600
-            if (1 <= jetzt.tm_hour <= 5 and not heute_schon) or (ueberfaellig and d.get("letzte_runde")):
-                abendrunde("nachts" if 1 <= jetzt.tm_hour <= 5 else "nachgeholt")
+            ueberfaellig = d.get("letzte_runde") and time.time() - d["letzte_runde"] > 30 * 3600
+            if runde_faellig(d) and (leerlauf.ist_frei() or ueberfaellig):
+                abendrunde("nachts" if time.localtime().tm_hour < 6 else "im Leerlauf")
         except Exception as e:
             if "fehler_melden" in H:
                 H["fehler_melden"]("Nachtwächter", e)
-        time.sleep(600)
+        time.sleep(60)
 
 
 def vorschlag_erledigt(datum_zeit, index, status):

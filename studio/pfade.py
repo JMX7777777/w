@@ -18,7 +18,11 @@ from pathlib import Path
 PROGRAMM = Path(__file__).resolve().parent
 INSTALLIERT = (PROGRAMM / "installiert.txt").exists()
 
-if INSTALLIERT:
+if os.environ.get("WATSON_DATEN"):       # Tests der Selbst-Verbesserung: nie die echten Daten anfassen
+    DATEN = Path(os.environ["WATSON_DATEN"])
+    WATSON_HOME = DATEN / "home"
+    STIMMEN = DATEN / "stimmen"
+elif INSTALLIERT:
     DATEN = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "Watson"
     WATSON_HOME = Path.home() / "Watson"
     STIMMEN = DATEN / "stimmen"

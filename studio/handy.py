@@ -31,7 +31,22 @@ import zweistufe
 
 PORT = 8765
 HIER = Path(__file__).resolve().parent
+JESUS_BUECHER = {"MAT", "MAR", "LUK", "JOH", "ACT", "1CO", "2CO", "REV"}   # Bücher mit Worten Jesu
+SW_JS = """// Walter: Seite auch ohne Verbindung öffnen (nur die Seite selbst, nie /api)
+const C = "walter-v1";
+self.addEventListener("install", e => self.skipWaiting());
+self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api")) return;
+  if (!["/", "/index.html", "/markdown.js", "/i18n.js", "/logo.png", "/manifest.json"].includes(u.pathname)) return;
+  e.respondWith(fetch(e.request).then(r => { if (r.ok) { const k = r.clone(); caches.open(C).then(c => c.put(e.request, k)); } return r; })
+    .catch(() => caches.match(e.request)));
+});
+"""
 SITZUNGEN = {}                    # sha256(token) -> ablauf (nur Hashes werden gespeichert)
+LAPTOP_SITZUNGEN = set()          # Sitzungen des Bibel-Fensters am Laptop (zählen nicht als Handy-Nutzung)
+EINTRITTE = {}                    # sha256(einmal-schlüssel) -> ablauf, für das Bibel-Fenster am Laptop (23.12.2026)
 SITZUNGS_DATEI = pfade.DATEN / "handy_sitzungen.json"
 
 
@@ -169,6 +184,11 @@ def pin_gesetzt():
 
 
 ERST_PIN_SPERRE = threading.Lock()
+
+
+def seitenstand():
+    """Kennung der ausgelieferten Handy-Seite; ändert sich bei jeder neuen Fassung."""
+    return str(max((HIER / f).stat().st_mtime_ns for f in ("handy.html", "i18n.js", "markdown.js")))
 
 
 def _ueber_tunnel(host):
@@ -338,7 +358,7 @@ class Handler(BaseHTTPRequestHandler):
         for teil in (self.headers.get("Cookie") or "").split(";"):
             k, _, v = teil.strip().partition("=")
             if k == "watson_sitzung" and v and SITZUNGEN.get(_h(v), 0) > time.time():
-                if self.command == "POST":           # echte Handlung am Handy -> Laptop still
+                if self.command == "POST" and _h(v) not in LAPTOP_SITZUNGEN:   # echte Handlung am Handy -> Laptop still
                     _benutzt()                       # (Nachfragen einer offenen Seite im Hintergrund zählen nicht)
                 return True
         return False
@@ -357,6 +377,23 @@ class Handler(BaseHTTPRequestHandler):
             return None, None
         origin = f"http://{host}" if rp == "localhost" else f"https://{rp}"
         return rp, origin
+
+    def _laptop_eintritt(self):
+        """Nur direkt auf diesem Computer (nicht über den Tunnel), Schlüssel gilt einmal und 60 Sekunden."""
+        from urllib.parse import parse_qs, urlparse
+        t = (parse_qs(urlparse(self.path).query).get("t") or [""])[0]
+        host = self.headers.get("Host") or ""
+        direkt = not self.headers.get("X-Forwarded-Host") and not self.headers.get("X-Forwarded-For") \
+            and host.split(":")[0] in ("127.0.0.1", "localhost")
+        with DATEN_SPERRE:
+            ablauf = EINTRITTE.pop(_h(t), 0) if t else 0
+        if not direkt or ablauf < time.time():
+            return self._antwort(403, {"error": "Dieser Link gilt nur einmal, direkt am Laptop."})
+        token = secrets.token_urlsafe(32)
+        SITZUNGEN[_h(token)] = time.time() + 12 * 3600
+        LAPTOP_SITZUNGEN.add(_h(token))
+        return self._antwort(302, b"", "text/plain", {"Location": "/?bibel=1",
+            "Set-Cookie": f"watson_sitzung={token}; Path=/; Max-Age={12 * 3600}; HttpOnly; Secure; SameSite=Strict"})
 
     def _neue_sitzung(self):
         token = secrets.token_urlsafe(32)
@@ -482,12 +519,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         pfad = self.path.split("?")[0]
         if pfad in ("/", "/index.html"):
-            return self._antwort(200, (HIER / "handy.html").read_bytes(), "text/html; charset=utf-8")
+            return self._antwort(200, (HIER / "handy.html").read_bytes().replace(b"__SEITENSTAND__", seitenstand().encode()),
+                                 "text/html; charset=utf-8")
         if pfad == "/manifest.json":
             return self._antwort(200, {"name": H["name"](), "short_name": H["name"](), "start_url": "/",
                                        "display": "standalone", "background_color": "#16181c", "theme_color": "#185FA5",
                                        "icons": [{"src": "/logo.png", "sizes": "512x512", "type": "image/png"}]},
                                  "application/manifest+json")
+        if pfad == "/sw.js":                        # Offline-Lesen (22.12.2026): Seite aus dem Speicher, wenn der Laptop aus ist
+            return self._antwort(200, SW_JS.encode("utf-8"), "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"})
         if pfad == "/markdown.js":
             return self._antwort(200, (HIER / "markdown.js").read_bytes(), "text/javascript; charset=utf-8")
         if pfad == "/i18n.js":
@@ -495,6 +535,8 @@ class Handler(BaseHTTPRequestHandler):
         if pfad == "/logo.png":
             return self._antwort(200, (HIER / "assets" / "watson-logo.png").read_bytes(), "image/png",
                                  {"Cache-Control": "max-age=86400"})
+        if pfad == "/laptop":                       # Bibel-Fenster am Laptop: einmaliger Schlüssel statt PIN
+            return self._laptop_eintritt()
         if pfad == "/api/status":
             rp, _ = self._rp_origin()
             return self._antwort(200, {"angemeldet": self._angemeldet(), "pin_gesetzt": pin_gesetzt(), "passwort": ist_passwort(),
@@ -512,6 +554,7 @@ class Handler(BaseHTTPRequestHandler):
         if pfad == "/api/lebenszeichen":               # was Walter gerade wirklich tut (lebenszeichen.py)
             z = H["api"].lebenszeichen()
             z["fragen"] = len(H["offene_fragen"]())
+            z["seite"] = seitenstand()                  # neuer als die offene Seite? -> sie erneuert sich selbst
             return self._antwort(200, z)
         if pfad == "/api/saetze":                      # Satz für Satz: nur die Sätze der eigenen Handy-Frage
             from urllib.parse import parse_qs, urlparse
@@ -542,24 +585,167 @@ class Handler(BaseHTTPRequestHandler):
         return self._antwort(404, {"error": "Nicht gefunden"})
 
     # Was das Handy darf (bewusst begrenzt: keine Schlüssel, kein Tresor, keine Vertrauensstufe)
-    HANDY_EINSTELLUNGEN = ("model", "piper_voice", "tts_engine", "voice")
+    HANDY_EINSTELLUNGEN = ("model", "piper_voice", "tts_engine", "voice", "rangliste")
 
     def _handy_aktion(self, aktion, d):
         api = H["api"]
         if aktion == "einstellungen":
             cfg = api.get_config()
-            return {k: cfg.get(k) for k in self.HANDY_EINSTELLUNGEN}
+            return {**{k: cfg.get(k) for k in self.HANDY_EINSTELLUNGEN},
+                    "assistent": (cfg.get("charakter") or {}).get("name") or "Watson"}
+        if aktion == "name_setzen":                     # Name des Assistenten (25.12.2026, Wunsch Jim)
+            roh = str(d.get("name") or "").strip(" ")
+            neu = re.sub(r" +", " ", roh)
+            if not re.fullmatch(r"[^\W\d_][\w .'’-]{0,29}", neu) or re.search(r"[\r\n\t]", neu):
+                return {"error": "Bitte einen Namen mit höchstens 30 Zeichen eingeben, der mit einem Buchstaben beginnt."}
+            api.save_config({"charakter": {"name": neu}})
+            return {"ok": True, "name": neu}
         if aktion == "einstellungen_setzen":
             teil = {k: d[k] for k in self.HANDY_EINSTELLUNGEN if k in d}
             if "voice" in teil:
                 teil["voice"] = bool(teil["voice"])
+            if "rangliste" in teil:                     # Ersatz-Rangliste vom Handy (Wunsch Jim, 22.12.2026)
+                rl = teil["rangliste"] if isinstance(teil["rangliste"], list) else []
+                teil["rangliste"] = [{"rang": i + 1, "model": str(r.get("model") or "")[:120]}
+                                     for i, r in enumerate(rl[:20]) if isinstance(r, dict) and r.get("model")]
             api.save_config(teil)
             return {"ok": True}
+        if aktion == "sicherung_status":                # tägliche Sicherung nach OneDrive (sicherung.py)
+            return api.backup_status()
+        if aktion == "sicherung_jetzt":
+            return api.backup_now()
+        if aktion == "lokal_status":                    # eigenes Gehirn: wie gut gemessen, geladen, zuerst an/aus
+            return api.lokal_status()
+        if aktion == "lokal_zuerst":
+            api.save_config({"lokal_zuerst": bool(d.get("an"))})
+            return {"ok": True}
+        if aktion == "lokal_messen":
+            return api.lokal_messen()
         if aktion == "gehirne":
             m = api.get_models()
             if isinstance(m, dict):
                 return m
             return {"gehirne": [{"id": x.get("id"), "name": x.get("name"), "free": x.get("free")} for x in m]}
+        if aktion.startswith("schule_"):
+            import schule
+            if aktion == "schule_lektionen":
+                return schule.lektionen()
+            if aktion == "schule_neu":
+                return schule.lektion_starten(str(d.get("eingabe") or ""), str(d.get("zielgruppe") or "Erwachsene in der Bibelschule"),
+                                              int(d.get("dauer") or 60))
+            if aktion == "schule_datei":
+                return schule.datei(str(d.get("id") or ""), str(d.get("art") or ""))
+            if aktion == "schule_omega":
+                import omega
+                return omega.liste(str(d.get("stand") or "offen"))
+            if aktion == "schule_omega_entscheiden":
+                import omega
+                return omega.entscheiden(str(d.get("schluessel") or ""), bool(d.get("annehmen")), d.get("text"))
+            if aktion == "schule_nacht":
+                try:
+                    st = json.loads((Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "nacht_uebersetzen.json").read_text(encoding="utf-8"))
+                except Exception:
+                    st = {}
+                st.pop("omega_fertig", None)
+                return st
+            if aktion == "schule_laden":
+                return schule.lektion_laden(str(d.get("id") or ""))
+            if aktion == "schule_speichern":
+                return schule.lektion_speichern(str(d.get("id") or ""), d.get("lektion"))
+            if aktion == "schule_aendern":
+                return schule.aendern_starten(str(d.get("id") or ""), str(d.get("wunsch") or ""))
+            if aktion == "schule_loeschen":
+                return schule.lektion_loeschen(str(d.get("id") or ""))
+            if aktion == "schule_plaene":
+                return {"plaene": schule.plaene()}
+            if aktion == "schule_plan_start":
+                return schule.plan_starten(str(d.get("plan") or ""))
+            if aktion == "schule_plan_ende":
+                return schule.plan_beenden(str(d.get("plan") or ""))
+            if aktion == "schule_plan_haken":
+                return schule.plan_haken(str(d.get("plan") or ""), int(d.get("tag") or 0), bool(d.get("fertig")))
+            if aktion == "schule_plan_druck":
+                return schule.plan_html(str(d.get("plan") or ""))
+            return {"error": "Unbekannte Aktion."}
+        if aktion.startswith("bibel_"):                 # Bibel-Leser (Wählregister Buch -> Kapitel -> Vers)
+            import bibel
+            hat_walter = bibel.WALTER_ORDNER.is_dir() and any(bibel.WALTER_ORDNER.glob("*.txt"))
+            ue = d.get("uebersetzung") if d.get("uebersetzung") in bibel.TITEL else ("walter" if hat_walter else bibel.STANDARD)
+            if ue == "walter" and not hat_walter:
+                ue = bibel.STANDARD
+            if aktion == "bibel_offline":             # ganze Bibel fürs Handy (Lesen ohne Laptop)
+                return {"uebersetzung": ue, "titel": bibel.TITEL.get(ue, ue), "buecher": bibel.inhalt(ue),
+                        "verse": [[v["buch"], v["kapitel"], v["vers"], v["text"]] for v in bibel.laden(uebersetzung=ue)],
+                        "jesus": {f"{b['code']} {k + 1}": bibel.jesusworte(b["code"], k + 1, ue)
+                                  for b in bibel.inhalt(ue) if b["code"] in JESUS_BUECHER for k in range(len(b["verse"]))}}
+            if aktion == "bibel_inhalt":
+                return {"buecher": bibel.inhalt(ue), "uebersetzung": ue,
+                        "fassungen": [[k, v] for k, v in bibel.TITEL.items()
+                                      if k != "walter" or hat_walter]}
+            if aktion == "bibel_kapitel":
+                code = str(d.get("code") or "")
+                if code not in bibel.BUCHNAME:
+                    return {"error": "Unbekanntes Buch."}
+                return {"code": code, "name": bibel.BUCHNAME[code], "kapitel": int(d.get("kapitel") or 1),
+                        "verse": bibel.kapitel(code, int(d.get("kapitel") or 1), ue), "uebersetzung": ue,
+                        "markierungen": bibel.markierungen(code, int(d.get("kapitel") or 1), ue=ue),
+                        "notizen": bibel.notizen(code, int(d.get("kapitel") or 1), ue=ue),
+                        "jesus": bibel.jesusworte(code, int(d.get("kapitel") or 1), ue)}
+            if aktion == "bibel_querverweise":
+                return {"verweise": bibel.querverweise(str(d.get("code") or ""), int(d.get("kapitel") or 1),
+                                                       int(d.get("vers") or 1), ue)}
+            if aktion == "bibel_parallel":
+                return bibel.parallel(str(d.get("code") or ""), int(d.get("kapitel") or 1), ue,
+                                      [u for u in ("walter", "menge", "luther") if u != "walter" or hat_walter])
+            if aktion == "bibel_grundtext":
+                return bibel.grundtext(str(d.get("code") or ""), int(d.get("kapitel") or 1), int(d.get("vers") or 1), ue)
+            if aktion == "bibel_lexikon":
+                return bibel.lexikon(str(d.get("strong") or ""), ue, int(d.get("anzahl") or 60))
+            if aktion in ("bibel_kommentare", "bibel_uebersetzen", "bibel_uebersetzung", "bibel_eintrag", "bibel_lexsuche",
+                          "bibel_zeitleiste", "bibel_karte", "bibel_kopiervorlage", "bibel_eigene_uebersetzung"):
+                import bibliothek
+                if aktion == "bibel_kopiervorlage":
+                    return bibliothek.kopiervorlage(str(d.get("schluessel") or ""))
+                if aktion == "bibel_eigene_uebersetzung":
+                    return bibliothek.eigene_uebersetzung(str(d.get("schluessel") or ""), str(d.get("text") or ""))
+                if aktion == "bibel_zeitleiste":
+                    return {"ereignisse": bibliothek.zeitleiste(ue)}
+                if aktion == "bibel_karte":
+                    return bibliothek.karte()
+                if aktion == "bibel_kommentare":
+                    c, k, v = str(d.get("code") or ""), int(d.get("kapitel") or 1), int(d.get("vers") or 1)
+                    return {"kommentare": bibliothek.kommentare(c, k, v, ue), "im_vers": bibliothek.im_vers(c, k, v, ue)}
+                if aktion == "bibel_uebersetzen":
+                    return bibliothek.uebersetzen_starten(str(d.get("schluessel") or ""))
+                if aktion == "bibel_uebersetzung":
+                    return bibliothek.uebersetzung_stand(str(d.get("schluessel") or ""))
+                if aktion == "bibel_eintrag":
+                    return bibliothek.eintrag(str(d.get("art") or ""), str(d.get("id") or ""), ue)
+                return {"treffer": bibliothek.suche(str(d.get("text") or ""))}
+            if aktion == "bibel_notiz":
+                try:
+                    return {"notizen": bibel.notiz_setzen(str(d.get("code") or ""), int(d.get("kapitel") or 1),
+                                                          int(d.get("vers") or 1), str(d.get("text") or ""), ue=ue)}
+                except (ValueError, TypeError) as e:
+                    return {"error": str(e)}
+            if aktion == "bibel_register":
+                return {"markierungen": bibel.register(ue)}
+            if aktion == "bibel_markieren":
+                try:
+                    w = d.get("w")
+                    return {"markierungen": bibel.markieren(str(d.get("code") or ""), d.get("kapitel") or 1,
+                                                            d.get("vers") or 1, d.get("farbe") or None,
+                                                            w=w if isinstance(w, list) and len(w) == 2 else None, ue=ue)}
+                except (ValueError, TypeError) as e:
+                    return {"error": str(e)}
+            if aktion == "bibel_volltext":
+                return bibel.volltext(str(d.get("text") or ""), ue, str(d.get("bereich") or ""))
+            if aktion == "bibel_themen":
+                return {"themen": bibel.themen_suche(str(d.get("text") or ""))}
+            if aktion == "bibel_thema":
+                return bibel.thema(str(d.get("id") or ""), ue)
+            if aktion == "bibel_springen":
+                return bibel.springen(str(d.get("text") or "")) or {"error": "Diese Stelle kenne ich nicht."}
         if aktion == "gespraeche":
             return {"gespraeche": api.list_chats()}
         if aktion == "gespraech":
@@ -594,6 +780,17 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 r["interessen"] = []
             return r
+        if aktion == "selbst_liste":                    # Selbst-Verbesserung: was Walter nachts geändert hat
+            return api.selbst_liste()
+        if aktion == "selbst_rueckgaengig":
+            sicherheit_log(f"Verbesserung {int(d.get('nr', 0))}: rückgängig (vom Handy)")
+            return api.selbst_rueckgaengig(int(d.get("nr", 0)))
+        if aktion in ("selbst_erlauben", "selbst_ablehnen"):
+            if aktion == "selbst_erlauben" and not self._erhoeht():
+                return {"error": "Diese Verbesserung berührt deinen Schutz – bitte mit Fingerabdruck bestätigen.",
+                        "bestaetigen": True}
+            sicherheit_log(f"Verbesserung {int(d.get('nr', 0))}: {'Ja' if aktion == 'selbst_erlauben' else 'Nein'} (vom Handy)")
+            return (api.selbst_erlauben if aktion == "selbst_erlauben" else api.selbst_ablehnen)(int(d.get("nr", 0)))
         if aktion == "auftrag_abbrechen":
             api.auftrag_abbrechen(str(d.get("id", ""))[:20])
             return {"ok": True}
@@ -623,8 +820,78 @@ class Handler(BaseHTTPRequestHandler):
                     "meinungen": api.meinungen_liste(), "fehler": api.fehler_liste(), "reparaturen": rep,
                     "wachstum": api.wachstum_status() if hasattr(api, "wachstum_status") else {},
                     "ideen": api.ideen_liste()}
+        if aktion.startswith("kg_"):     # Kundengespräche (kundengespraech.py)
+            import kundengespraech as kg
+            kid = str(d.get("id") or "")
+            try:
+                if aktion == "kg_liste":
+                    return kg.liste()
+                if aktion == "kg_neu":
+                    return kg.neu(d.get("titel"), d.get("art"), d.get("einverstanden"), kid or None)
+                if aktion == "kg_fertig":
+                    return kg.fertig(kid, d.get("stuecke"))
+                if aktion == "kg_zeigen":
+                    return kg.zeigen(kid)
+                if aktion == "kg_nochmal":
+                    return kg.nochmal(kid)
+                if aktion == "kg_loeschen":
+                    return kg.loeschen(kid)
+            except ValueError as e:
+                return {"error": str(e)}
+        if aktion.startswith("cw_"):     # Code-Werkstatt: Projekte und n8n-Abläufe (codewerkstatt.py)
+            import codewerkstatt as cw
+            if aktion == "cw_uebersicht":
+                return {**cw.uebersicht(), "ablaeufe": H["config_laden"]().get("ablaeufe") or []}
+            nr = int(d.get("nr") or 0)
+            if aktion == "cw_aufgabe":
+                return cw.aufgabe(nr)
+            if aktion == "cw_unterschied":
+                return cw.unterschied(nr, str(d.get("datei", ""))[:400])
+            if aktion == "cw_vorschau":
+                return cw.vorschau(nr, str(d.get("datei", ""))[:400])
+            if aktion == "cw_projekt_zeigen":
+                return cw.projekt_zeigen(str(d.get("projekt", ""))[:100], bool(d.get("an")))
+            if aktion == "cw_anhalten":
+                return cw.anhalten(nr)
+            # Ab hier arbeitet eine KI am Laptop oder ein Projekt ändert sich -> frischer Fingerabdruck (gilt 5 Minuten)
+            if not self._erhoeht():
+                return {"error": "Bitte mit Fingerabdruck bestätigen.", "bestaetigen": True}
+            if aktion == "cw_starten":
+                return cw.starten(str(d.get("projekt", ""))[:100], d.get("text"), str(d.get("ki", ""))[:40], d.get("name"))
+            if aktion == "cw_schreiben":
+                return cw.schreiben(nr, d.get("text"), str(d.get("ki") or "")[:40])
+            if aktion == "cw_projekt_loeschen":
+                sicherheit_log("Code-Werkstatt: Projekt in den Papierkorb (vom Handy)")
+                return cw.projekt_loeschen(str(d.get("projekt", ""))[:100])
+            if aktion == "cw_projekt_zurueck":
+                return cw.projekt_zurueck(str(d.get("id", ""))[:140])
+            if aktion in ("cw_uebernehmen", "cw_rueckgaengig", "cw_loeschen"):
+                sicherheit_log(f"Code-Werkstatt: {aktion[3:]} Aufgabe {nr} (vom Handy)")
+                return cw.uebernehmen(nr, bool(d.get("trotzdem"))) if aktion == "cw_uebernehmen" else \
+                    cw.rueckgaengig(nr) if aktion == "cw_rueckgaengig" else cw.loeschen(nr)
+        if aktion.startswith("wacht_"):  # Gehirn-Wacht: lokales Gehirn für diesen Laptop (gehirn_wacht.py)
+            import gehirn_wacht
+            if aktion == "wacht_jetzt" and gehirn_wacht.passt() and not gehirn_wacht.stand()["laeuft"]:
+                threading.Thread(target=gehirn_wacht.runde, daemon=True).start()
+                return {"ok": True}
+            return gehirn_wacht.stand()
+        if aktion.startswith("ki_"):     # KI-Test: Ranglisten der kostenlosen KIs (ki_test.py)
+            import ki_test
+            if aktion == "ki_stand":
+                return ki_test.stand()
+            if aktion == "ki_fest":
+                return ki_test.fest_setzen(str(d.get("liste", "")), str(d.get("modell") or "")[:120] or None)
+            if aktion == "ki_sperren":
+                return ki_test.sperren(str(d.get("modell", ""))[:120], bool(d.get("an")))
+            if aktion == "ki_jetzt":
+                if not ki_test.stand()["laeuft"]:
+                    threading.Thread(target=ki_test.runde, daemon=True).start()
+                return {"ok": True}
         if aktion == "idee_bewerten":   # Urteil zu einer Idee (Werkstatt-Wunsch = nur aufschreiben, baut nichts ein)
             return api.idee_bewerten(int(d.get("id", 0)), str(d.get("urteil", "")), str(d.get("notiz", ""))[:400])
+        if aktion == "wachstum_loeschen":
+            nr = d.get("nr")
+            return api.wachstum_loeschen(str(d.get("buch", ""))[:20], None if nr is None else int(nr))
         if aktion == "herz_jetzt":
             return api.herzschlag_jetzt()
         if aktion == "updates_jetzt":
@@ -673,6 +940,8 @@ class Handler(BaseHTTPRequestHandler):
                     "fingerabdruecke": [p.get("name") for p in _passkeys() if p.get("rp_id") == rp],
                     "fingerabdruck_moeglich": bool(rp), "protokoll": sicherheit_log_lesen(),
                     "use_system": bool(H["config_laden"]().get("use_system")),
+                    "waechter": bool(H["config_laden"]().get("waechter", True)),
+                    "datenschutz": H["config_laden"]().get("datenschutz", True) is not False,
                     "zweistufe": zweistufe.art(), "ersatz_uebrig": zweistufe.ersatz_uebrig(),
                     "mail_adresse": zweistufe.mail_maskiert(_mail_adresse())}
         if not self._erhoeht():
@@ -717,6 +986,14 @@ class Handler(BaseHTTPRequestHandler):
             api.save_config({"use_system": an})
             sicherheit_log(f"System-Werkzeuge (Auskunft + PowerShell) {'ERLAUBT' if an else 'ausgeschaltet'} (vom Handy)")
             return {"ok": True, "an": an}
+        if aktion == "schutz_setzen":               # Wächter / Datenschutz (25.12.2026, Wunsch Jim)
+            namen = {"waechter": "Wächter (eigenes Claude/ChatGPT)", "datenschutz": "Datenschutz (alle Gehirne und Dokumente)"}
+            was, an = d.get("was"), bool(d.get("an"))
+            if was not in namen:
+                return {"error": "Diesen Schalter gibt es nicht."}
+            api.save_config({was: an})
+            sicherheit_log(f"{namen[was]} {'eingeschaltet' if an else 'AUSGESCHALTET'} (vom Handy)")
+            return {"ok": True, "an": an}
         if aktion == "vertrauen":
             v = api.vertrauen_status()
             return {"stufe": v.get("stufe"), "stufen": v.get("stufen"), "grenzen": v.get("grenzen")}
@@ -727,6 +1004,17 @@ class Handler(BaseHTTPRequestHandler):
             return r
         if aktion.startswith("zweistufe_"):
             return self._zweistufe_einrichten(aktion, d)
+        if aktion == "neustart_status":
+            import neustart
+            return neustart.status()
+        if aktion == "laptop_neustart":             # 25.12.2026: Neustart vom Handy, Windows meldet selbst an und sperrt
+            import neustart
+            try:
+                r = neustart.neustarten()
+            except (OSError, subprocess.SubprocessError) as e:
+                return {"error": f"Neustart ging nicht: {e}"}
+            sicherheit_log("Laptop vom Handy neu gestartet (automatische Anmeldung, Bildschirm gesperrt)")
+            return r
         if aktion == "passwort_setzen":
             neu, wdh = str(d.get("neu") or ""), str(d.get("wiederholung") or "")
             if neu != wdh:
@@ -954,7 +1242,7 @@ class Handler(BaseHTTPRequestHandler):
         r = H["api"].dokument_lesen(str(pfad))
         r["gespeichert"] = str(pfad)
         try:                                   # 🛡️ Datenschutz-Wächter: Vorschau, was davon rausginge
-            if r.get("text"):                  # Dokumente schützt der Wächter immer (auch Schalter aus)
+            if r.get("text") and H["config_laden"]().get("datenschutz", True) is not False:   # nur Hauptschalter schaltet das ab
                 r["vorschau"] = H["api"].waechter_vorschau(r["text"])
         except Exception:
             pass
@@ -1021,6 +1309,20 @@ class Handler(BaseHTTPRequestHandler):
                 H["fehler_melden"]("Handy/Hören", e)
             return self._antwort(500, {"error": f"Spracherkennung: {e}"})
 
+    def _kunde_ton(self):
+        """Ein Tonstück eines Kundengesprächs: /api/kunde/ton?id=…&nr=… (kundengespraech.py)."""
+        from urllib.parse import parse_qs, urlparse
+        import kundengespraech as kg
+        n = int(self.headers.get("Content-Length") or 0)
+        if not self._angemeldet() or not 0 < n <= kg.MAX_STUECK:
+            self.rfile.read(min(max(n, 0), kg.MAX_STUECK))
+            return self._antwort(400 if self._angemeldet() else 401, {"error": "Bitte zuerst anmelden." if not self._angemeldet() else "Das Tonstück ist leer oder zu groß."})
+        daten, q = self.rfile.read(n), parse_qs(urlparse(self.path).query)
+        try:
+            return self._antwort(200, kg.stueck(q.get("id", [""])[0], int(q.get("nr", ["-1"])[0]), daten))
+        except ValueError as e:
+            return self._antwort(404, {"error": str(e)})
+
     def _sitzung_antwort(self):
         token = secrets.token_urlsafe(32)
         with DATEN_SPERRE:
@@ -1068,6 +1370,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._video_hochladen()
         if pfad == "/api/hoeren":
             return self._hoeren()
+        if pfad == "/api/kunde/ton":
+            return self._kunde_ton()
         if pfad == "/api/handy/datei":
             try:
                 return self._handy_datei()
@@ -1213,6 +1517,16 @@ def _benutzt():
     LETZTE_NUTZUNG[0] = time.time()
     if LETZTE_NUTZUNG[0] - alt > 60:      # höchstens einmal pro Minute auf die Platte schreiben
         _zuletzt_merken()
+
+
+def laptop_eintritt():
+    """Einmal-Adresse für das Bibel-Fenster am Laptop (gilt 60 Sekunden, nur von diesem Computer aus)."""
+    t = secrets.token_urlsafe(32)
+    with DATEN_SPERRE:
+        for k in [k for k, v in list(EINTRITTE.items()) if v < time.time()]:
+            EINTRITTE.pop(k, None)
+        EINTRITTE[_h(t)] = time.time() + 60
+    return f"http://127.0.0.1:{PORT}/laptop?t={t}"
 
 
 def laptop_benutzt():

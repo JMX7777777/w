@@ -37,6 +37,12 @@ ENV = {
     "N8N_PERSONALIZATION_ENABLED": "false",
     "N8N_VERSION_NOTIFICATIONS_ENABLED": "false",
     "N8N_HIRING_BANNER_ENABLED": "false",
+    # 25.12.2026 (Wunsch des Besitzers: n8n ganz ohne Verbindung zur Firma n8n)
+    "N8N_VERSION_NOTIFICATIONS_WHATS_NEW_ENABLED": "false",
+    "N8N_TEMPLATES_ENABLED": "false",             # keine Online-Vorlagen
+    "N8N_DYNAMIC_BANNERS_ENABLED": "false",
+    "N8N_LICENSE_AUTO_RENEW_ENABLED": "false",
+    "N8N_COMMUNITY_PACKAGES_ENABLED": "false",    # keine fremden Zusatzpakete aus dem Internet
     "GENERIC_TIMEZONE": "Europe/Berlin",
     "TZ": "Europe/Berlin",
     "N8N_DEFAULT_LOCALE": "de",
@@ -54,6 +60,10 @@ TOKEN_FILE = "/opt/watson-n8n/runner_token"      # Geheimnis zwischen n8n und Ru
 DOCKER_ENV = {k: v for k, v in ENV.items() if k not in ("PATH", "N8N_USER_FOLDER")}
 DOCKER_ENV.update({"N8N_RUNNERS_ENABLED": "true", "N8N_RUNNERS_MODE": "external",
                    "N8N_RUNNERS_BROKER_LISTEN_ADDRESS": "127.0.0.1"})
+
+# n8n fragt trotz aller Schalter noch bei api.n8n.io nach (25.12.2026 mitgehört) -> diese Namen führen in der Kiste ins Leere
+GESPERRT = ("api.n8n.io", "license.n8n.io", "telemetry.n8n.io", "ph.n8n.io")
+SPERRE = " ".join(f"--add-host {h}:127.0.0.1" for h in GESPERRT)
 
 _proc = None
 _installed = None
@@ -97,7 +107,7 @@ def _docker_start_skript():
             f"T=$(cat {TOKEN_FILE}); "
             f"docker run -d --rm --name {RUNNER_CONTAINER} --network host "
             f"-e N8N_RUNNERS_TASK_BROKER_URI=http://127.0.0.1:5679 -e N8N_RUNNERS_AUTH_TOKEN=\"$T\" {RUNNER_IMAGE} >/dev/null; "
-            f"docker run --rm --name {CONTAINER} --network host -v {DATA_DIR}/.n8n:/home/node/.n8n "
+            f"docker run --rm --name {CONTAINER} --network host {SPERRE} -v {DATA_DIR}/.n8n:/home/node/.n8n "
             f"-e N8N_RUNNERS_AUTH_TOKEN=\"$T\" {e} {IMAGE} start; rc=$?; "
             f"docker stop -t 5 {RUNNER_CONTAINER} >/dev/null 2>&1; exit $rc")
 

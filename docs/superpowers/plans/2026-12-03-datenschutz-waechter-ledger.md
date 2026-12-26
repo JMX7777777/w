@@ -1,5 +1,5 @@
-﻿# SDD ledger — plan: C:\Users\jimme\Code\watson\docs\superpowers\plans\2026-12-03-datenschutz-waechter.md
-Ruling: kein Git/Worktree, gebaut direkt in C:\Users\jimme\AppData\Local\Programs\Watson — Jims ausdrücklicher Wunsch; Sicherung statt Commits — kostet: keine Einzelschritt-Historie
+﻿# SDD ledger — plan: C:\Users\NAME\Code\watson\docs\superpowers\plans\2026-12-03-datenschutz-waechter.md
+Ruling: kein Git/Worktree, gebaut direkt in C:\Users\NAME\AppData\Local\Programs\Watson — Jims ausdrücklicher Wunsch; Sicherung statt Commits — kostet: keine Einzelschritt-Historie
 Pre-flight: Task1->2 Fund/finde_regeln ok; Task2->3 Modell als 4. Quelle ok; Task2->4 Sitzung/schuetze_text ok; Task4->5/6/7 Bericht/bericht_text ok
 Task 0: Sicherung 64 (64 Dateien)
 Task 0: complete (Sicherung, pytest 9.2.0, python-docx 1.2.0 fehlte -> installiert + requirements.txt; Word-Lesen war vorher kaputt)
