@@ -1,9 +1,7 @@
 """Bibelschule (Stufe 4, 22.12.2026 – Jims „eigenes Logos“ für seinen Unterricht).
 
 Lektionen: Jim gibt eine Bibelstelle oder ein Thema ein. Walter sammelt offline Bibeltext (Omega-Bibel), Querverweise,
-Grundtext-Wörter, Personen/Orte und Auszüge aus gemeinfreien Kommentaren (Rieger, Ansorg, Matthew Henry,
-Jamieson-Fausset-Brown, Keil-Delitzsch – bewusst NICHT die Tyndale-Notizen, damit die Lektion frei von
-CC-BY-SA-Pflichten bleibt) und lässt Claude Code (Sonnet, still im Hintergrund) daraus eine Lektion schreiben.
+Grundtext-Wörter, Personen/Orte mit Namensbedeutung, Zeit und geschichtliche Belege (keine Kommentare) und lässt Claude Code (Sonnet, still im Hintergrund) daraus eine Lektion schreiben.
 Daraus entstehen drei druckbare Seiten: Lektion (für den Lehrer), Arbeitsblatt (für die Schüler, ohne Lösungen)
 und Folien (Präsentation). Gespeichert in %LOCALAPPDATA%\\Watson\\bibelschule\\.
 
@@ -25,7 +23,6 @@ ORDNER = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibelschule"
 PLAN_DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_leseplaene.json"
 JOBS = {}            # id -> {"stand": "laeuft"|"fertig"|"fehler", "text": …, "start": …}
 UE = "walter"        # Lektionen zitieren die Omega-Bibel
-FREIE_KOMMENTARE = ("rieger", "mak", "matthew-henry", "jamieson-fausset-brown", "keil-delitzsch")
 
 
 def _ue():
@@ -120,22 +117,24 @@ def material(eingabe, ue=None):
         namen = []
         for v in verse:
             for p in bibliothek.im_vers(v["buch"], v["kapitel"], v["vers"], ue):
-                if p["name"] not in namen:
-                    namen.append(p["name"])
+                bed = bibliothek._fakt(p["art"], p["id"])["bedeutung"]
+                eintrag = p["name"] + (f" (= {bed})" if bed else "")
+                if eintrag not in namen:
+                    namen.append(eintrag)
         if namen:
             teile.append("PERSONEN UND ORTE IM TEXT: " + ", ".join(namen[:30]))
-        # Gemeinfreie Kommentare: die Abschnitte, die den Text abdecken
+        # Zeit und geschichtliche Belege (mit Quelle) statt Kommentaren
         a = verse[0]
-        for m in bibliothek.verzeichnis():
-            if m["id"] not in FREIE_KOMMENTARE:
-                continue
-            eintraege = bibliothek._komm(m["id"]).get("kapitel", {}).get(f"{a['buch']} {a['kapitel']}", [])
-            relevant = [t for ab, t in eintraege if (ab or 1) <= verse[-1]["vers"] + 1]
-            relevant = [t for ab, t in eintraege if a["vers"] - 25 <= (ab or 1) <= verse[-1]["vers"] + 1] or relevant[-1:]
-            if relevant:
-                text = "\n".join(relevant)
-                teile.append(f"KOMMENTAR {m['name']} ({'deutsch' if m['sprache'] == 'de' else 'englisch'}, gemeinfrei), Auszug:\n"
-                             + text[:3500])
+        h = bibliothek.hintergrund(a["buch"], a["kapitel"], a["vers"], ue)
+        teile.append(f"ZEIT ({h['buch']}): {h['zeit']}. {h['zeit_grund']}")
+        bel, titel = [], set()
+        for v in verse:
+            for f in bibliothek.belege(v["buch"], v["kapitel"], v["vers"], ue)[0]:
+                if f["titel"] not in titel:
+                    titel.add(f["titel"])
+                    bel.append(f"- {f['titel']} ({f['jahr']}): {f['text']} [Quelle: {f['quelle']}]")
+        if bel:
+            teile.append("GESCHICHTLICHE BELEGE:\n" + "\n".join(bel))
     else:
         # Thema: Volltextsuche (alle Wörter, sonst je Wort) + thematische Suche + Querverweise der besten Verse
         gesehen, liste = set(), []
@@ -163,18 +162,20 @@ def material(eingabe, ue=None):
 
 
 ANWEISUNG = """Du bist ein erfahrener, bibeltreuer Bibelschullehrer und hilfst einem Lehrer, eine Unterrichtsstunde
-vorzubereiten. Grundlage ist die Bibel; die Auszüge aus alten, gemeinfreien Kommentaren und die Grundtext-Angaben
-helfen dir. Schreibe auf Deutsch, klar, warm und verständlich, ohne Fachchinesisch.
+vorzubereiten. Grundlage ist die Bibel; die Grundtext-Angaben, die Zeitangaben und die geschichtlichen Belege
+helfen dir. Der Lehrer will Fakten und Zusammenhang, keine Meinungen von Auslegern. Schreibe auf Deutsch, klar, warm und verständlich, ohne Fachchinesisch.
 
 Regeln:
 - Antworte NUR mit einem JSON-Objekt, ohne Erklärung davor oder danach, ohne ```.
 - Bibelstellen IMMER als „Buchname Kapitel,Vers“ oder „Buchname Kapitel,Vers-Vers“ mit vollem deutschem Buchnamen
   der Lutherbibel (z. B. „Johannes 3,16“, „1. Mose 12,1-3“, „Römer 8,28-30“, „Psalm 23“). Keine Bibeltexte selbst
   abschreiben: Walter setzt den Wortlaut der Omega-Bibel automatisch ein.
-- Kommentare nicht wörtlich abschreiben, sondern mit eigenen Worten zusammenfassen. Keine Zitate aus geschützten
-  Büchern oder Bibelübersetzungen.
+- „hintergrund“ und „erklaerung“: sagen, was im Text steht, wo und wann es war und welche Sitten oder Umstände es
+  erklären. Keine Deutung als Tatsache hinstellen. Jahreszahlen, Funde und antike Schreiber nur aus dem Material
+  nennen, immer mit Quelle. Ist etwas nicht sicher, das offen sagen.
+- Keine Zitate aus geschützten Büchern oder Bibelübersetzungen.
 - Griechische/hebräische Wörter nur aus den gelieferten Grundtext-Angaben (mit Strong-Nummer).
-- Bei umstrittenen Fragen fair die wichtigsten Sichtweisen nennen.
+- Bei umstrittenen Fragen sagen, dass sie offen sind, und nicht Partei ergreifen.
 
 JSON-Aufbau:
 {

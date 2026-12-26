@@ -701,24 +701,18 @@ class Handler(BaseHTTPRequestHandler):
                 return bibel.grundtext(str(d.get("code") or ""), int(d.get("kapitel") or 1), int(d.get("vers") or 1), ue)
             if aktion == "bibel_lexikon":
                 return bibel.lexikon(str(d.get("strong") or ""), ue, int(d.get("anzahl") or 60))
-            if aktion in ("bibel_kommentare", "bibel_uebersetzen", "bibel_uebersetzung", "bibel_eintrag", "bibel_lexsuche",
-                          "bibel_zeitleiste", "bibel_karte", "bibel_kopiervorlage", "bibel_eigene_uebersetzung"):
+            if aktion in ("bibel_hintergrund", "bibel_warum", "bibel_eintrag", "bibel_lexsuche", "bibel_zeitleiste", "bibel_karte"):
                 import bibliothek
-                if aktion == "bibel_kopiervorlage":
-                    return bibliothek.kopiervorlage(str(d.get("schluessel") or ""))
-                if aktion == "bibel_eigene_uebersetzung":
-                    return bibliothek.eigene_uebersetzung(str(d.get("schluessel") or ""), str(d.get("text") or ""))
                 if aktion == "bibel_zeitleiste":
                     return {"ereignisse": bibliothek.zeitleiste(ue)}
                 if aktion == "bibel_karte":
                     return bibliothek.karte()
-                if aktion == "bibel_kommentare":
+                if aktion in ("bibel_hintergrund", "bibel_warum"):
+                    import bibel_warum
                     c, k, v = str(d.get("code") or ""), int(d.get("kapitel") or 1), int(d.get("vers") or 1)
-                    return {"kommentare": bibliothek.kommentare(c, k, v, ue), "im_vers": bibliothek.im_vers(c, k, v, ue)}
-                if aktion == "bibel_uebersetzen":
-                    return bibliothek.uebersetzen_starten(str(d.get("schluessel") or ""))
-                if aktion == "bibel_uebersetzung":
-                    return bibliothek.uebersetzung_stand(str(d.get("schluessel") or ""))
+                    if aktion == "bibel_warum":
+                        return bibel_warum.starten(c, k, v, ue) if d.get("starten") else bibel_warum.stand(c, k, v, ue)
+                    return {**bibliothek.hintergrund(c, k, v, ue), "warum": bibel_warum.stand(c, k, v, ue)}
                 if aktion == "bibel_eintrag":
                     return bibliothek.eintrag(str(d.get("art") or ""), str(d.get("id") or ""), ue)
                 return {"treffer": bibliothek.suche(str(d.get("text") or ""))}
