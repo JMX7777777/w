@@ -338,7 +338,8 @@ function Install {
     $env:UV_PYTHON_INSTALL_DIR = Join-Path $Ziel "python"; $env:UV_CACHE_DIR = Join-Path $Daten "uv-cache"; $env:UV_LINK_MODE = "copy"
     $uv = Join-Path $Ziel "uv.exe"
     Say (L "s_py") 6
-    Run $uv @("venv", "--allow-existing", "--python", "cpython-3.12-windows-x86_64-none", (Join-Path $Ziel ".venv")) 6 18 40
+    # Immer das eigene Python: ein schon vorhandenes (Store, Python-Manager) kann ein falsches sein (26.12.2026)
+    Run $uv @("venv", "--managed-python", "--allow-existing", "--python", "cpython-3.12-windows-x86_64-none", (Join-Path $Ziel ".venv")) 6 18 40
     Say (L "s_pkg") 18
     Run $uv @("pip", "install", "--python", (Join-Path $Ziel ".venv\Scripts\python.exe"), "-r", (Join-Path $Ziel "requirements.txt")) 18 82 ([Math]::Max(90, $script:schaetzung * 45))
     $stimme = $null

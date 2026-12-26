@@ -61,7 +61,7 @@ Er hört zu, spricht, merkt sich Dinge für dich, kann deinen Bildschirm lesen u
 - **Kundengespräch (neu)**: Handy auf den Tisch legen, und W schreibt auf deinem Laptop mit (Whisper, der Ton verlässt den Laptop nicht). Danach bekommst du Ziele, Probleme, Wünsche, Zahlen, offene Fragen und einen fertigen Bau-Auftrag. Jeder Punkt braucht ein Zitat, das W selbst im Gespräch wiederfindet – sonst fliegt er raus. Funklöcher und ein Neuladen der Seite übersteht die Aufnahme. Die Auswertung macht nur dein eigenes Claude Code, nie ein Gratis-Gehirn, und Namen, Nummern und Adressen werden vorher ersetzt. *Nimm nur auf, wenn alle Ja gesagt haben.*
 - **Code-Werkstatt (neu)**: Vom Handy aus Programme bauen und ändern lassen – mit Claude Code oder kostenlos mit Hermes, auch im Wechsel. Gearbeitet wird in einer Kopie; übernommen wird erst, wenn du es willst und drei Prüfer draufgeschaut haben, und „Rückgängig“ geht auch danach. Hermes läuft in einer abgeschotteten Kiste ohne Internet (Docker im WSL nötig).
 - **n8n ohne Cloud (neu)**: n8n läuft auf Wunsch nur auf deinem Laptop, ohne Konto und ohne Kontakt zum Hersteller. Beschreib in der Code-Werkstatt, was automatisch passieren soll; W prüft den Ablauf auf typische Fehler (fehlender Auslöser, tote Verbindungen, falsche Ausdrücke, Schlüssel im Text), bevor er eingespielt wird.
-- **Gehirn-Wacht (neu)**: Alle 14 Tage sucht W nach einem wirklich guten lokalen Gehirn für den Laptop, prüft jeden Beleg selbst nach und meldet sich nur, wenn alles passt. Installiert wird nichts. Braucht Claude Code; die Technik-Angaben stehen in `studio/gehirn_wacht.py` und sind auf einen Snapdragon-X-Plus-Laptop eingestellt.
+- **Gehirn-Wacht (neu)**: Alle 14 Tage sucht W nach einem wirklich guten lokalen Gehirn für den Laptop, prüft jeden Beleg selbst nach und meldet sich nur, wenn alles passt. Installiert wird nichts. Braucht Claude Code und läuft bisher nur auf Laptops mit Snapdragon X Plus.
 - **KI-Rangliste (neu)**: W testet die kostenlosen KIs regelmäßig selbst – Programmieren, Denken, Erreichbarkeit – und ordnet danach, wen er zuerst fragt.
 - **Liest Dokumente (neu)**: PDF, Word, Excel und PowerPoint.
 - **Arbeitet, wenn du ihn nicht brauchst (neu)**: Aufgaben laufen, wenn W gerade frei ist. Fragst du etwas, hast du Vorrang.
@@ -78,6 +78,16 @@ Er hört zu, spricht, merkt sich Dinge für dich, kann deinen Bildschirm lesen u
 4. Beim ersten Start hilft W dir, einen kostenlosen OpenRouter-Schlüssel anzulegen (etwa 2 Minuten).
 
 Voraussetzungen: Windows 10 oder 11 (64 Bit), etwa 3 GB freier Speicher, Mikrofon und Lautsprecher für die Stimme.
+
+**Freiwillig: Hermes und n8n auf dem eigenen Computer.** Beide brauchen WSL mit Ubuntu 24.04 und Docker darin. Danach im Startmenü „Ubuntu 24.04“ öffnen, mit `sudo -i` zum Administrator werden, den Namen eintragen und ausführen:
+
+```bash
+P="/mnt/c/Users/DEIN-NAME/AppData/Local/Programs/Watson"
+bash "$P/hermes-linux/einrichten.sh"
+bash "$P/n8n-linux/einrichten-docker.sh" "$P/ablaeufe"
+```
+
+**Von einer älteren Version kommend?** Einfach `W-Setup.exe` darüber installieren – Gespräche, Gedächtnis und Schlüssel bleiben. Der Assistent fragt Name und Grundlage noch einmal ab.
 
 *Selbst bauen:* `installer\bauen.ps1` in PowerShell ausführen – erzeugt `installer\Ausgabe\W-Setup.exe`.
 

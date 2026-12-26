@@ -192,6 +192,7 @@ def test_verszaehlung_menge():
     assert bibel.nach_luther("menge", "JOH", 3, 16) == ("JOH", 3, 16)
 
 
+@pytest.mark.skipif(not bibel.laden(uebersetzung="walter"), reason="Omega-Bibel nicht angelegt")
 def test_querverweise():
     q = bibel.querverweise("JOH", 3, 16, "walter", 5)
     assert q[0]["stelle"] == "Römer 5,8" and q[0]["text"] and q[0]["stimmen"] >= q[1]["stimmen"]
@@ -218,6 +219,7 @@ def test_notizen(tmp_path):
     assert bibel.notizen("JOH", 3, d) == []
 
 
+@pytest.mark.skipif(not bibel.laden(uebersetzung="walter"), reason="Omega-Bibel nicht angelegt")
 def test_parallel():
     p = bibel.parallel("MAL", 4, "walter")
     assert p["fassungen"][:2] == ["walter", "menge"]
@@ -225,6 +227,7 @@ def test_parallel():
     assert z["vers"] == 1 and z["texte"]["menge"].startswith("Denn wisset") and "[3:19]" not in z["texte"]["luther"]
 
 
+@pytest.mark.skipif(not bibel.laden(uebersetzung="walter"), reason="Omega-Bibel nicht angelegt")
 def test_grundtext_und_lexikon():
     g = bibel.grundtext("JOH", 3, 16, "walter")
     assert g["sprache"] == "griech" and g["woerter"][2]["strong"] == "G0025"

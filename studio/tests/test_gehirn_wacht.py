@@ -93,3 +93,11 @@ def test_zitat():
     assert g.zitat_steht("Runs at **18 tokens/s** on", "it runs at 18 tokens/s on ARM")
     assert not g.zitat_steht("runs at 28 tokens/s on", "it runs at 18 tokens/s on ARM")
     assert not g.zitat_steht("18 tokens", "18 tokens")
+
+
+def test_nur_auf_dem_passenden_laptop(monkeypatch):
+    monkeypatch.setattr(g, "runde", lambda: "gesucht")
+    monkeypatch.setattr(g, "passt", lambda: False)
+    assert g.nachts() is None and g.stand()["passt"] is False
+    monkeypatch.setattr(g, "passt", lambda: True)
+    assert g.nachts() == "gesucht"

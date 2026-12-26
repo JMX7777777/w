@@ -4,7 +4,7 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Studio = Join-Path (Split-Path -Parent $Root) "studio"
 $Bau = Join-Path $Root "bau"; $Prog = Join-Path $Bau "programm"; $Aus = Join-Path $Root "Ausgabe"
-$Version = "1.11." + (Get-Date -Format "yyMMdd")
+$Version = "1.12." + (Get-Date -Format "yyMMdd")
 Remove-Item $Bau -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $Prog, $Aus | Out-Null
 $utf8bom = New-Object System.Text.UTF8Encoding($true)
@@ -14,15 +14,28 @@ Get-ChildItem $Studio -Filter *.py | Where-Object { $_.Name -notlike "test*" } |
 "app.html", "handy.html", "i18n.js", "markdown.js", "n8n_bausteine.json", "ANLEITUNG-HANDY.md", "mcp-vorlage.json", "requirements.txt", "requirements-pocket.txt" | ForEach-Object { Copy-Item (Join-Path $Studio $_) $Prog }
 Copy-Item (Join-Path $Studio "assets") (Join-Path $Prog "assets") -Recurse
 Copy-Item (Join-Path $Studio "tests") (Join-Path $Prog "tests") -Recurse -Exclude "__pycache__"   # Gesundheits-Check braucht die Tests
+# Diese Tests brauchen Dateien aus dem Quell-Ordner und würden installiert jede Nacht falschen Alarm geben
+"test_bibel_modern.py", "test_omega_app.py", "test_hermes_werkstatt.py", "test_n8n_offline.py" | ForEach-Object { Remove-Item (Join-Path $Prog "tests\$_") }
+Get-ChildItem $Prog -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
+# Freiwillig einzurichten: Hermes und n8n im Docker (WSL). Bash verträgt keine Windows-Zeilenenden.
+Copy-Item (Join-Path $Studio "ablaeufe") (Join-Path $Prog "ablaeufe") -Recurse
+foreach ($o in "hermes-linux", "n8n-linux") {
+    New-Item -ItemType Directory -Force (Join-Path $Prog $o) | Out-Null
+    foreach ($d in "Dockerfile", "einrichten.sh", "einrichten-docker.sh") {
+        $q = Join-Path (Join-Path (Split-Path -Parent $Root) $o) $d
+        if (Test-Path $q) { [IO.File]::WriteAllText((Join-Path $Prog "$o\$d"), [IO.File]::ReadAllText($q).Replace("`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false))) }
+    }
+}
 Copy-Item (Join-Path $Studio "eigene-stimme") (Join-Path $Prog "eigene-stimme") -Recurse   # Anleitung + Einrichtung eigene Stimme
 Copy-Item (Join-Path $Studio "bibel") (Join-Path $Prog "bibel") -Recurse   # Menge-Bibel 1939 + Lutherbibel 1912 (gemeinfrei) zum Nachschlagen offline
 [IO.File]::WriteAllText((Join-Path $Prog "deinstallieren.ps1"), [IO.File]::ReadAllText((Join-Path $Root "deinstallieren.ps1")), $utf8bom)
 # Sicherheits-Prüfung: nichts Persönliches im Paket
-$verboten = "einstellungen.json", "watson.db", "protokoll.log", "mcp.json"
+$verboten = "einstellungen.json", "watson.db", "protokoll.log", "mcp.json", "gehirn_wacht.json", "ki_rangliste.json", "herzschlag.json", "wachstum.json"
 $fund = Get-ChildItem $Prog -Recurse -File | Where-Object { $verboten -contains $_.Name }
 if ($fund) { throw "Persönliche Datei im Paket gefunden: $($fund.Name -join ', ')" }
 $text = (Get-ChildItem $Prog -Recurse -File -Include *.py, *.html, *.json, *.txt, *.ps1 | Get-Content -Raw) -join "`n"
 if ($text -match "sk-or-v1-[0-9a-f]{20,}") { throw "Ein Schlüssel steckt im Programm-Code!" }
+if ($text -match [regex]::Escape("\Users\$env:USERNAME") -or $text -match "/Users/$([regex]::Escape($env:USERNAME))\b" -or $text -match "[a-z0-9-]+\.tail[0-9a-f]{4,}\.ts\.net") { throw "Ein persönlicher Pfad oder die Tunnel-Adresse steckt im Programm!" }
 Compress-Archive -Path (Join-Path $Prog "*") -DestinationPath (Join-Path $Bau "watson-programm.zip") -Force
 Remove-Item $Prog -Recurse -Force
 

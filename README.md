@@ -59,6 +59,7 @@ You can also talk to him from your phone through a private, encrypted tunnel.
 - **Customer conversation (new)**: put your phone on the table and W takes notes on your laptop (Whisper; the audio never leaves the laptop). Afterwards you get goals, problems, wishes, figures, open questions and a ready-to-build brief. Every point needs a quote that W itself finds in the conversation – otherwise it is dropped. The recording survives dead zones and a page reload. Only your own Claude Code does the evaluation, never a free brain, and names, numbers and addresses are replaced first. *Only record when everyone has said yes.*
 - **Code workshop (new)**: have programs built and changed from your phone – with Claude Code or for free with Hermes, switching any time. Work happens in a copy; it is applied only when you want it and three reviewers have looked at it, and "Undo" still works afterwards. Hermes runs in a sealed box without internet (needs Docker in WSL).
 - **n8n without the cloud (new)**: n8n can run on your laptop only, without an account and without contacting the vendor. Describe in the code workshop what should happen automatically; W checks the workflow for typical mistakes (missing trigger, dead connections, wrong expressions, keys in the text) before importing it.
+- **Local brain watch (new)**: every 14 days W looks for a really good local AI model for your laptop, verifies every piece of evidence himself and only reports when everything fits. Nothing is installed. Needs Claude Code and so far only runs on laptops with Snapdragon X Plus.
 - **AI ranking (new)**: W regularly tests the free AIs itself – coding, reasoning, availability – and uses the result to decide whom to ask first.
 - **Reads documents (new)**: PDF, Word, Excel and PowerPoint.
 - **Works when you don't need him (new)**: tasks run while W is idle. When you ask something, you come first.
@@ -75,6 +76,16 @@ You can also talk to him from your phone through a private, encrypted tunnel.
 4. On first start W helps you to create a free OpenRouter key (about 2 minutes).
 
 Requirements: Windows 10 or 11 (64-bit), about 3 GB free disk space, microphone and speakers for voice.
+
+**Optional: Hermes and n8n on your own computer.** Both need WSL with Ubuntu 24.04 and Docker inside it. Then open "Ubuntu 24.04" from the start menu, become administrator with `sudo -i`, fill in your name and run:
+
+```bash
+P="/mnt/c/Users/YOUR-NAME/AppData/Local/Programs/Watson"
+bash "$P/hermes-linux/einrichten.sh"
+bash "$P/n8n-linux/einrichten-docker.sh" "$P/ablaeufe"
+```
+
+**Coming from an older version?** Just install `W-Setup.exe` over it – conversations, memory and keys are kept. The assistant asks for name and basis again.
 
 *Build it yourself:* run `installer\bauen.ps1` in PowerShell – it creates `installer\Ausgabe\W-Setup.exe`.
 

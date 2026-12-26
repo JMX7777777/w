@@ -54,6 +54,17 @@ STAND = ("Bekannter Stand vom 26.12.2026 (NICHT als neu melden): AnythingLLM lä
          "Token Kontext. Die kleinen lokalen Modelle waren dem Nutzer zu schwach.")
 
 
+def passt():
+    """Der Maßstab oben gilt nur für einen Snapdragon X Plus. Auf anderen Computern bleibt die Wacht aus."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+            name = str(winreg.QueryValueEx(k, "ProcessorNameString")[0])
+    except (ImportError, OSError):
+        return False
+    return bool(re.search(r"snapdragon.*x\s*plus|x1p", name, re.I))
+
+
 # ---------------- Stand ----------------
 def _laden():
     try:
@@ -84,7 +95,7 @@ def _tag(t):
 def stand():
     """Für die Handy-Seite."""
     d = _laden()
-    return {"laeuft": _laeuft.is_set(), "zuletzt": _tag(d.get("zuletzt_gut")), "fehler": d.get("fehler", ""),
+    return {"passt": passt(), "laeuft": _laeuft.is_set(), "zuletzt": _tag(d.get("zuletzt_gut")), "fehler": d.get("fehler", ""),
             "naechste": _tag(max(time.time(), d["zuletzt_gut"] + ALLE)) if d.get("zuletzt_gut") else "",
             "fazit": d.get("fazit", ""), "fund": d.get("fund"), "beinahe": d.get("beinahe", [])[:3]}
 
@@ -299,7 +310,7 @@ def runde(claude=_claude, seite=_seite):
 
 
 def nachts():
-    return runde() if faellig() else None
+    return runde() if passt() and faellig() else None
 
 
 # ---------------- Meldung über den Herzschlag ----------------

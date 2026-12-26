@@ -32,6 +32,11 @@ def _ue():
     return UE if bibel.laden(uebersetzung=UE) else bibel.STANDARD
 
 
+def _bibelname():
+    """Welche Bibel wirklich zitiert wird: Die Omega-Bibel hat nur, wer sie sich angelegt hat."""
+    return "Omega-Bibel" if _ue() == UE else bibel.TITEL[bibel.STANDARD]
+
+
 # ---------------------------------------------------------------- Bibelstellen lesen
 _STELLE = re.compile(r"^\s*((?:[1-5]\.?\s*)?[A-Za-zÄÖÜäöüß]+)\s*(\d+)(?:\s*[,:]\s*(\d+)(?:\s*[-–]\s*(\d+))?)?"
                      r"(?:\s*[-–]\s*(\d+)(?:\s*[,:]\s*(\d+))?)?\s*$")
@@ -97,7 +102,7 @@ def material(eingabe, ue=None):
     verse = stellen_lesen(eingabe, ue)
     teile = []
     if verse:
-        teile.append(f"BIBELTEXT {_kopf(verse)} (Omega-Bibel):\n" + "\n".join(f"{v['vers']} {v['text']}" for v in verse))
+        teile.append(f"BIBELTEXT {_kopf(verse)} ({_bibelname()}):\n" + "\n".join(f"{v['vers']} {v['text']}" for v in verse))
         # Grundtext: Schlüsselwörter (Nomen/Verben) mit Strong und Bedeutung
         gt = []
         for v in verse[:30]:
@@ -152,7 +157,7 @@ def material(eingabe, ue=None):
             for q in bibel.querverweise(t["code"], t["kap"], t["vers"], ue, anzahl=3):
                 dazu(q["stelle"], q["text"])
         if liste:
-            teile.append(f"VERSE ZUM THEMA „{eingabe}“ (Omega-Bibel; Volltextsuche, thematische Suche, Querverweise):\n"
+            teile.append(f"VERSE ZUM THEMA „{eingabe}“ ({_bibelname()}; Volltextsuche, thematische Suche, Querverweise):\n"
                          + "\n".join(liste))
     return verse, "\n\n".join(teile)
 
@@ -378,7 +383,7 @@ def _absaetze(text):
 def _seite(titel, inhalt, dateiname):
     return (f'<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{E(titel)}</title>{STIL}</head><body><button class="knopf" onclick="print()">🖨 Drucken / PDF</button>'
-            f'{inhalt}<div class="quelle">Erstellt mit Walter · Bibeltext: Omega-Bibel (nach der Lutherbibel 1912, gemeinfrei) · '
+            f'{inhalt}<div class="quelle">Erstellt mit Walter · Bibeltext: {_bibelname()} ({"nach der Lutherbibel 1912, " if _bibelname() == "Omega-Bibel" else ""}gemeinfrei) · '
             f'Grundtext: STEPBible.org (CC BY 4.0) · Querverweise: OpenBible.info (CC BY) · Kommentare: gemeinfrei · {E(dateiname)}</div></body></html>')
 
 

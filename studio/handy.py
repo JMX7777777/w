@@ -871,7 +871,7 @@ class Handler(BaseHTTPRequestHandler):
                     cw.rueckgaengig(nr) if aktion == "cw_rueckgaengig" else cw.loeschen(nr)
         if aktion.startswith("wacht_"):  # Gehirn-Wacht: lokales Gehirn für diesen Laptop (gehirn_wacht.py)
             import gehirn_wacht
-            if aktion == "wacht_jetzt" and not gehirn_wacht.stand()["laeuft"]:
+            if aktion == "wacht_jetzt" and gehirn_wacht.passt() and not gehirn_wacht.stand()["laeuft"]:
                 threading.Thread(target=gehirn_wacht.runde, daemon=True).start()
                 return {"ok": True}
             return gehirn_wacht.stand()

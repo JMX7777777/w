@@ -1,4 +1,6 @@
 """Stufe 3: Bibliothek – Kommentare, Personen, Orte, Lexikon (ohne Netz, ohne Claude)."""
+import bibel
+import pytest
 import bibliothek
 
 
@@ -19,6 +21,7 @@ def test_personen_und_orte_im_vers():
     assert {"Herodes", "Bethlehem", "Jerusalem"} <= namen
 
 
+@pytest.mark.skipif(not bibel.laden(uebersetzung="walter"), reason="Omega-Bibel nicht angelegt")
 def test_eintrag_und_suche():
     t = bibliothek.suche("abraham")
     assert t and t[0]["name"] == "Abraham" and t[0]["art"] == "p"

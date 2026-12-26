@@ -2,6 +2,8 @@
 import datetime as dt
 import json
 
+import bibel
+import pytest
 import bibliothek
 import schule
 
@@ -32,6 +34,7 @@ def test_material_ohne_tyndale():
     assert "Tyndale" not in mat
 
 
+@pytest.mark.skipif(not bibel.laden(uebersetzung="walter"), reason="Omega-Bibel nicht angelegt")
 def test_lektion_erstellen_und_seiten(tmp_path, monkeypatch):
     monkeypatch.setattr(schule, "ORDNER", tmp_path)
     gesehen = {}
@@ -76,6 +79,7 @@ def test_zeitleiste_und_karte():
     assert k["land"] and any(o["name"] == "Jerusalem" for o in k["orte"])
 
 
+@pytest.mark.skipif(not bibel.laden(uebersetzung="walter"), reason="Omega-Bibel nicht angelegt")
 def test_volltext():
     import bibel
     r = bibel.volltext('"Licht der Welt"', "walter")
@@ -103,3 +107,8 @@ def test_lektion_bearbeiten_und_aendern(tmp_path, monkeypatch):
         time.sleep(0.05)
     L = schule.lektion_laden(lid)["lektion"]
     assert L["titel"] == "Für Kinder" and L["meine_notizen"] == "Kekse mitbringen"
+
+
+def test_lektion_nennt_die_wirklich_benutzte_bibel(monkeypatch):
+    monkeypatch.setattr(schule, "_ue", lambda: bibel.STANDARD)
+    assert schule._bibelname() == bibel.TITEL[bibel.STANDARD]
