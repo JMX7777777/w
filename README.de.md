@@ -79,13 +79,7 @@ Er hört zu, spricht, merkt sich Dinge für dich, kann deinen Bildschirm lesen u
 
 Voraussetzungen: Windows 10 oder 11 (64 Bit), etwa 3 GB freier Speicher, Mikrofon und Lautsprecher für die Stimme.
 
-**Freiwillig: Hermes und n8n auf dem eigenen Computer.** Beide brauchen WSL mit Ubuntu 24.04 und Docker darin. Danach im Startmenü „Ubuntu 24.04“ öffnen, mit `sudo -i` zum Administrator werden, den Namen eintragen und ausführen:
-
-```bash
-P="/mnt/c/Users/DEIN-NAME/AppData/Local/Programs/Watson"
-bash "$P/hermes-linux/einrichten.sh"
-bash "$P/n8n-linux/einrichten-docker.sh" "$P/ablaeufe"
-```
+**Freiwillig: Hermes und n8n.** In W unter **Abläufe → „Hermes und n8n einrichten“** auf den Knopf drücken. W richtet dann ein kleines Linux in Windows (WSL mit Ubuntu 24.04 und Docker) ein und lädt beides. Das braucht etwa 15 GB Platz; Windows fragt eventuell einmal um Erlaubnis, und ein Neustart kann nötig sein – danach macht W von selbst weiter.
 
 **Von einer älteren Version kommend?** Einfach `W-Setup.exe` darüber installieren – Gespräche, Gedächtnis und Schlüssel bleiben. Der Assistent fragt Name und Grundlage noch einmal ab.
 

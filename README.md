@@ -77,13 +77,7 @@ You can also talk to him from your phone through a private, encrypted tunnel.
 
 Requirements: Windows 10 or 11 (64-bit), about 3 GB free disk space, microphone and speakers for voice.
 
-**Optional: Hermes and n8n on your own computer.** Both need WSL with Ubuntu 24.04 and Docker inside it. Then open "Ubuntu 24.04" from the start menu, become administrator with `sudo -i`, fill in your name and run:
-
-```bash
-P="/mnt/c/Users/YOUR-NAME/AppData/Local/Programs/Watson"
-bash "$P/hermes-linux/einrichten.sh"
-bash "$P/n8n-linux/einrichten-docker.sh" "$P/ablaeufe"
-```
+**Optional: Hermes and n8n.** In W open **Workflows → “Set up Hermes and n8n”** and press the button. W then sets up a small Linux inside Windows (WSL with Ubuntu 24.04 and Docker) and downloads both. This needs about 15 GB of space; Windows may ask for permission once and a restart may be needed – afterwards W continues by itself.
 
 **Coming from an older version?** Just install `W-Setup.exe` over it – conversations, memory and keys are kept. The assistant asks for name and basis again.
 
