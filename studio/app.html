@@ -407,6 +407,7 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
         <div class="muted" style="margin-bottom:10px">In der Werkstatt <b>n8n</b> entstehen die Abläufe. Sie läuft nur auf diesem Laptop. Watson kann dort auch selbst Abläufe für dich bauen – sag z. B. „Watson, bau mir einen Ablauf, der …“.</div>
         <div id="n8nState" class="muted" style="margin-bottom:10px">Prüfe n8n …</div>
         <div class="row"><button class="primary" id="n8nOpen"><i class="ti ti-external-link"></i> Werkstatt öffnen</button><button id="n8nStart">Starten</button></div></div>
+      <div class="card" id="zusatzKarte"><h3><i class="ti ti-download"></i>Hermes und n8n einrichten</h3><div id="zusatz" class="muted">Prüfe …</div></div>
       <details class="adv"><summary>Für Fortgeschrittene: Abläufe von Hand eintragen und n8n-Schlüssel</summary>
         <div class="card"><h3>Ablauf von Hand eintragen</h3>
           <div class="muted small" style="margin-bottom:10px">Nur für Abläufe mit „Webhook“-Start. Den <b>Pfad</b> findest du im Webhook-Baustein (z. B. <code>watson-test</code>).</div>
@@ -1947,7 +1948,32 @@ async function send(look = false, anhangAlt = "") {
   } catch (e) { addMsg(e.message, "Hinweis", "err"); status("Fehler"); }
   setBusy(false);
 }
+// Hermes und n8n per Knopf einrichten (zusatz_einrichten.py)
+let zusatzUhr = null;
+async function renderZusatz() {
+  clearTimeout(zusatzUhr);
+  const z = await P().zusatz_stand(), k = $("#zusatz"), haken = (an, t) => `<div>${an ? "✅" : "▫️"} ${t}</div>`;
+  if (z.status === "laeuft") {
+    k.innerHTML = `<div><b>${esc(z.schritt || "Fängt an …")}</b></div><progress max="100" value="${+z.anteil || 0}" style="width:100%;margin:8px 0"></progress>
+      <div class="small" style="overflow-wrap:anywhere">${esc(z.zeile || "")}</div><div class="small">Je nach Internet dauert das 5 Minuten bis eine Stunde. Du kannst inzwischen normal weiterarbeiten, lass nur den Computer an.</div>`;
+    zusatzUhr = setTimeout(renderZusatz, 2000); return;
+  }
+  const da = haken(z.n8n, "<b>n8n</b> – Abläufe, die von selbst laufen") + haken(z.hermes, "<b>Hermes</b> – kostenlose KI für die Code-Werkstatt am Handy");
+  if (z.n8n && z.hermes) { k.innerHTML = da + '<div class="small" style="margin-top:8px">Alles ist eingerichtet.</div>'; return; }
+  if (z.status === "neustart") { k.innerHTML = da + '<div style="margin:10px 0"><b>Bitte starte jetzt den Computer neu.</b> Öffne danach dieses Programm wieder, dann geht es von selbst weiter.</div>'; return; }
+  k.innerHTML = da + (z.fehler ? `<div style="margin:10px 0;color:var(--err,#d33)">${esc(z.fehler)}</div>` : "") +
+    '<div class="small" style="margin:10px 0">Dafür kommt ein kleines Linux in Windows (WSL mit Ubuntu und Docker) auf deinen Computer. Es braucht etwa 15 GB Platz und eine gute Internetverbindung. Vielleicht fragt Windows einmal um Erlaubnis, und ein Neustart kann nötig sein.</div><div class="row">' +
+    (z.n8n ? "" : '<label><input type="checkbox" data-zusatz="n8n" checked> n8n</label>') + (z.hermes ? "" : '<label><input type="checkbox" data-zusatz="hermes" checked> Hermes</label>') +
+    `<button class="primary" id="zusatzLos">${z.status === "fehler" ? "Nochmal versuchen" : "Einrichten"}</button></div>`;
+  $("#zusatzLos").onclick = async () => {
+    $("#zusatzLos").disabled = true;
+    const r = await P().zusatz_starten([...k.querySelectorAll("[data-zusatz]:checked")].map(e => e.dataset.zusatz));
+    if (r.error) { status(r.error); $("#zusatzLos").disabled = false; return; }
+    renderZusatz();
+  };
+}
 async function renderFlows() {
+  renderZusatz();
   const s = await P().n8n_status();
   cfg.ablaeufe = s.ablaeufe;
   $("#n8nState").innerHTML = !s.installed ? "Die Werkstatt ist noch nicht installiert."
