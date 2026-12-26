@@ -523,7 +523,7 @@ class Handler(BaseHTTPRequestHandler):
                                  "text/html; charset=utf-8")
         if pfad == "/manifest.json":
             return self._antwort(200, {"name": H["name"](), "short_name": H["name"](), "start_url": "/",
-                                       "display": "standalone", "background_color": "#16181c", "theme_color": "#185FA5",
+                                       "display": "standalone", "background_color": "#000000", "theme_color": "#000000",
                                        "icons": [{"src": "/logo.png", "sizes": "512x512", "type": "image/png"}]},
                                  "application/manifest+json")
         if pfad == "/sw.js":                        # Offline-Lesen (22.12.2026): Seite aus dem Speicher, wenn der Laptop aus ist

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#185FA5">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/logo.png">
 <link rel="apple-touch-icon" href="/logo.png">
@@ -11,7 +11,11 @@
 <script src="/markdown.js"></script>
 <title>Watson</title>
 <script>/* Darstellung (19.12.2026): wie Handy / hell / dunkel – nur auf diesem Gerät gemerkt */
-try { const d = localStorage.getItem("watsonDesign"); if (d === "hell" || d === "dunkel") document.documentElement.dataset.design = d; } catch (e) {}</script>
+try { const d = localStorage.getItem("watsonDesign"); if (d === "hell" || d === "dunkel") document.documentElement.dataset.design = d; } catch (e) {}
+/* Rand des Handys (Uhr oben, Tasten unten): schwarz im Dunkelmodus, sonst hell wie die Seite (26.12.2026, Wunsch Jim) */
+{ const w = document.documentElement, hell = matchMedia("(prefers-color-scheme: light)");
+  const rand = () => { const d = w.dataset.design || (hell.matches ? "hell" : "dunkel"); document.querySelector('meta[name="theme-color"]').content = d === "hell" ? "#f4f6fb" : "#000000"; };
+  rand(); hell.addEventListener("change", rand); new MutationObserver(rand).observe(w, {attributes: true, attributeFilter: ["data-design"]}); }</script>
 <style>
 :root{
   --bg:#07090e;--bg2:#0d1119;--glass:rgba(255,255,255,.045);--glass2:rgba(255,255,255,.075);--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.16);

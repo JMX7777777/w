@@ -34,3 +34,11 @@ def test_gewaehlter_name_steht_ueberall():
     assert 'create_window("' not in s and 'CreateToastNotifier("' not in s
     assert 'rp_name=H["name"]()' in h and "Watson – dein Code" not in h
     assert seite.index("if (ALS_APP) return;") < seite.index("requestFullscreen({navigationUI")
+
+
+def test_rand_am_handy_nicht_blau():
+    """26.12.2026, Wunsch Jim: Leisten oben und unten schwarz im Dunkelmodus."""
+    from pathlib import Path
+    ordner = Path(ws.__file__).parent
+    for d in ("handy.html", "handy.py"):
+        assert "#185FA5" not in (ordner / d).read_text(encoding="utf-8")
