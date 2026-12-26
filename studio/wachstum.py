@@ -427,6 +427,12 @@ def neue_gehirne():
     return ki_test.runde()
 
 
+def gehirn_wacht_nachts():
+    """Alle 14 Tage: Gibt es ein wirklich gutes lokales Gehirn für diesen Laptop? (siehe gehirn_wacht.py)"""
+    import gehirn_wacht
+    return gehirn_wacht.nachts()
+
+
 # ---------------- Tagesrückblick ----------------
 def tagesrueckblick(seit):
     mem = H["mem"]
@@ -491,6 +497,7 @@ def abendrunde(grund="nachts"):
                               ("meinungen", meinungen_nachdenken),
                               ("werkzeuge", werkzeug_wunsch_nachts),
                               ("gehirne", neue_gehirne),
+                              ("gehirn_wacht", gehirn_wacht_nachts),
                               ("wartung", lambda: H["wartung"].nachtpruefung()),
                               # Selbst-Verbesserung (20.12.2026): Walter repariert/verbessert sich selbst (Werkbank)
                               ("eigenes_gehirn", lambda: H["eigenes_gehirn"]() if H.get("eigenes_gehirn") else None),

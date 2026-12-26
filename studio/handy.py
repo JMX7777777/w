@@ -186,6 +186,11 @@ def pin_gesetzt():
 ERST_PIN_SPERRE = threading.Lock()
 
 
+def seitenstand():
+    """Kennung der ausgelieferten Handy-Seite; ändert sich bei jeder neuen Fassung."""
+    return str(max((HIER / f).stat().st_mtime_ns for f in ("handy.html", "i18n.js", "markdown.js")))
+
+
 def _ueber_tunnel(host):
     """True, wenn die Anfrage über die private Tailscale-Adresse (…ts.net) kommt."""
     return (host or "").split(":")[0].lower().endswith(".ts.net")
@@ -514,7 +519,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         pfad = self.path.split("?")[0]
         if pfad in ("/", "/index.html"):
-            return self._antwort(200, (HIER / "handy.html").read_bytes(), "text/html; charset=utf-8")
+            return self._antwort(200, (HIER / "handy.html").read_bytes().replace(b"__SEITENSTAND__", seitenstand().encode()),
+                                 "text/html; charset=utf-8")
         if pfad == "/manifest.json":
             return self._antwort(200, {"name": H["name"](), "short_name": H["name"](), "start_url": "/",
                                        "display": "standalone", "background_color": "#16181c", "theme_color": "#185FA5",
@@ -548,6 +554,7 @@ class Handler(BaseHTTPRequestHandler):
         if pfad == "/api/lebenszeichen":               # was Walter gerade wirklich tut (lebenszeichen.py)
             z = H["api"].lebenszeichen()
             z["fragen"] = len(H["offene_fragen"]())
+            z["seite"] = seitenstand()                  # neuer als die offene Seite? -> sie erneuert sich selbst
             return self._antwort(200, z)
         if pfad == "/api/saetze":                      # Satz für Satz: nur die Sätze der eigenen Handy-Frage
             from urllib.parse import parse_qs, urlparse
@@ -862,6 +869,12 @@ class Handler(BaseHTTPRequestHandler):
                 sicherheit_log(f"Code-Werkstatt: {aktion[3:]} Aufgabe {nr} (vom Handy)")
                 return cw.uebernehmen(nr, bool(d.get("trotzdem"))) if aktion == "cw_uebernehmen" else \
                     cw.rueckgaengig(nr) if aktion == "cw_rueckgaengig" else cw.loeschen(nr)
+        if aktion.startswith("wacht_"):  # Gehirn-Wacht: lokales Gehirn für diesen Laptop (gehirn_wacht.py)
+            import gehirn_wacht
+            if aktion == "wacht_jetzt" and not gehirn_wacht.stand()["laeuft"]:
+                threading.Thread(target=gehirn_wacht.runde, daemon=True).start()
+                return {"ok": True}
+            return gehirn_wacht.stand()
         if aktion.startswith("ki_"):     # KI-Test: Ranglisten der kostenlosen KIs (ki_test.py)
             import ki_test
             if aktion == "ki_stand":

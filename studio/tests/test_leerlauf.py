@@ -64,7 +64,7 @@ def test_unterbrochene_runde_macht_weiter(monkeypatch):
     for n in ("tagesrueckblick", "skills_nachts", "mitdenken_nachts", "ziele_nachts"):
         monkeypatch.setattr(wachstum, n, lambda seit, n=n: gelaufen.append(n))
     for n in ("neugier", "selbststudium", "erfinder_zeit", "aus_fehlern_lernen", "widersprueche_pruefen", "meinungen_nachdenken",
-              "werkzeug_wunsch_nachts", "neue_gehirne"):
+              "werkzeug_wunsch_nachts", "neue_gehirne", "gehirn_wacht_nachts"):
         monkeypatch.setattr(wachstum, n, lambda n=n: gelaufen.append(n))
     monkeypatch.setattr(wachstum, "_pruefung_faellig", lambda: False)
 

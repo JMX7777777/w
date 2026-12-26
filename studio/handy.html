@@ -573,8 +573,19 @@ function lebenFortschritt(a) {          // Schritte: Plan, jede Aufgabe, Texter,
   const gesamt = a.aufgaben + 3, fertig = 1 + a.erledigt + (texter ? 1 : 0) + (pruefer ? 1 : 0);
   return Math.min(.97, Math.max(.04, fertig / gesamt));
 }
+// Neue Fassung der Seite auf dem Laptop? Dann beim Zurückkommen von selbst neu laden – aber nie mitten in etwas (26.12.2026)
+const SEITE = "__SEITENSTAND__";
+let wiederDa = 0;
+document.addEventListener("visibilitychange", () => { if (!document.hidden) wiederDa = Date.now(); });
+function seiteErneuern(neu) {
+  if (!neu || neu === SEITE || Date.now() - wiederDa > 20000) return;
+  if (beschaeftigt || KG.an || KG.sendet || GS.an || menuOrt || cwEnt.text || document.querySelector("dialog[open]")) return;
+  if ([...document.querySelectorAll("textarea,input")].some(e => e.type === "file" ? e.files.length : /^(text|search|password|textarea)$/.test(e.type) && e.value.trim() && e.offsetParent)) return;
+  try { if (sessionStorage.getItem("erneuert") === neu) return; sessionStorage.setItem("erneuert", neu); } catch (e) { return; }
+  location.reload();
+}
 function lebenZeigen(z) {
-  lebenLetzt = z;
+  lebenLetzt = z; if (z) seiteErneuern(z.seite);
   const k = $("#kopfZustand"), arbeitet = !!z && (!!z.chat || z.auftraege.length > 0);
   k.classList.toggle("weg", !z); k.classList.toggle("arbeitet", arbeitet);
   k.textContent = !z ? "Laptop nicht erreichbar" : z.fragen ? "wartet auf dich" :
@@ -2329,10 +2340,18 @@ async function menuZeige(t) {
       await werkstattZeigen(m);
     } else if (t === "kitest") {
       // KI-Test: welche kostenlose KI ist gerade die beste? (ki_test.py)
-      const r = await hx("ki_stand"), B = {denken: "Denken", code: "Programmieren", sprache: "Deutsch & Bibel", ehrlich: "Ehrlichkeit"};
+      const [r, w] = await Promise.all([hx("ki_stand"), hx("wacht_stand")]), B = {denken: "Denken", code: "Programmieren", sprache: "Deutsch & Bibel", ehrlich: "Ehrlichkeit"};
       const wahl = l => `<select data-kf="${l.id}" aria-label="Platz 1 für ${esc(l.name)}"><option value="">Automatisch die beste</option>` +
         r.kis.filter(k => !k.gesperrt).map(k => `<option value="${esc(k.id)}"${k.id === l.fest ? " selected" : ""}>Immer ${esc(k.name)}</option>`).join("") + "</select>";
-      m.innerHTML = `<div class="small muted">Jede Nacht werden 2 kostenlose KIs geprüft: Erreichbarkeit, Programmieren, Denken, Deutsch und Bibel, Ehrlichkeit, Tempo. Die beste kommt auf Platz 1. Fällt sie aus, springt die nächste ein.</div><div class="liste">` +
+      const wk = (k, zeile) => `<div style="margin-top:8px"><b>${esc(k.name)}</b><div class="small">${esc(k.warum)}</div>${zeile}${/^https:\/\//.test(k.link || "") ? `<a class="small" href="${esc(k.link)}" target="_blank" rel="noopener noreferrer">Mehr dazu</a>` : ""}</div>`;
+      const wacht = `<div class="liste"><div><b>Lokales Gehirn für deinen Laptop</b><div class="small muted">Alle 14 Tage sucht ${esc(name)} im Internet und prüft die Belege nach. Findet er ein wirklich gutes, meldet er sich. Installiert wird nichts.</div>` +
+        `<div class="small" style="margin-top:6px">${w.zuletzt ? `<span>Zuletzt gesucht: ${esc(w.zuletzt)}</span> · <span>Nächste Suche: ${esc(w.naechste)}</span>` : "Noch nicht gesucht"}</div>` +
+        (w.fehler ? `<div class="small" style="color:var(--err)">${esc(w.fehler)}</div>` : "") +
+        (w.fund ? `<div class="small" style="margin-top:8px">✅ Gefunden am ${esc(w.fund.datum)}</div>` + wk(w.fund, "") : "") +
+        (w.fazit ? `<div class="small" style="margin-top:8px">${esc(w.fazit)}</div>` : "") +
+        ((w.beinahe || []).length ? `<details style="margin-top:8px"><summary class="small">Geprüft, aber nicht gut genug</summary>${w.beinahe.map(k => wk(k, `<div class="small muted">${esc(k.fehlt)}</div>`)).join("")}</details>` : "") +
+        `<button class="ghost small" id="wachtJetzt" style="margin-top:8px" ${w.laeuft ? "disabled" : ""}>${w.laeuft ? "⏳ Suche läuft …" : "Jetzt suchen"}</button><div class="small muted" id="wachtMsg"></div></div></div>`;
+      m.innerHTML = wacht + `<div class="small muted">Jede Nacht werden 2 kostenlose KIs geprüft: Erreichbarkeit, Programmieren, Denken, Deutsch und Bibel, Ehrlichkeit, Tempo. Die beste kommt auf Platz 1. Fällt sie aus, springt die nächste ein.</div><div class="liste">` +
         r.listen.map(l => `<div><b>${esc(l.name)}</b>${l.reihe.map((k, i) => `<div class="kopf" style="margin-top:4px"><span>${i + 1}. ${esc(k.name)}</span><span class="marke" style="margin-left:auto">${k.punkte == null ? "noch nicht geprüft" : k.punkte + " Punkte"}</span></div>`).join("")}<div style="margin-top:8px">${wahl(l)}</div></div>`).join("") +
         `</div><button id="kiJetzt" ${r.laeuft ? "disabled" : ""}>${r.laeuft ? "⏳ Test läuft …" : "Jetzt 2 KIs prüfen"}</button><div class="small muted" id="kiMsg"></div><div class="liste">` +
         r.kis.map(k => `<div style="${k.gesperrt ? "opacity:.6" : ""}"><div class="kopf"><b>${esc(k.name)}</b><button class="ghost small" data-ks="${esc(k.id)}" style="margin-left:auto">${k.gesperrt ? "Erlauben" : "Sperren"}</button></div>
@@ -2340,6 +2359,7 @@ async function menuZeige(t) {
           (k.noten ? `<div class="small">${Object.keys(B).map(b => B[b] + " " + k.noten[b] + " %").join(" · ")} · ${k.noten.dauer} s</div>` : "") + "</div>").join("") + "</div>";
       m.querySelectorAll("[data-kf]").forEach(s => s.onchange = async () => { const x = await hx("ki_fest", {liste: s.dataset.kf, modell: s.value}); if (x.error) meldung(x.error); menuZeige(t); });
       m.querySelectorAll("[data-ks]").forEach(b => b.onclick = async () => { b.disabled = true; const x = await hx("ki_sperren", {modell: b.dataset.ks, an: b.textContent === "Sperren"}); if (x.error) meldung(x.error); menuZeige(t); });
+      $("#wachtJetzt").onclick = async () => { $("#wachtJetzt").disabled = true; const x = await hx("wacht_jetzt"); $("#wachtMsg").textContent = x.error || "Die Suche läuft im Hintergrund und dauert einige Minuten. Öffne diese Seite danach noch einmal."; };
       $("#kiJetzt").onclick = async () => { $("#kiJetzt").disabled = true; const x = await hx("ki_jetzt"); $("#kiMsg").textContent = x.error || "Der Test läuft im Hintergrund und dauert ein paar Minuten. Öffne diese Seite danach noch einmal."; };
     } else if (t === "verbesserungen") {
       // Selbst-Verbesserung: was Walter nachts an sich geändert hat – mit „Rückgängig“ bzw. „Einbauen?“ (Fingerabdruck)

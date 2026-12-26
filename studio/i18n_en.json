@@ -1445,5 +1445,15 @@
  "Trotzdem übernehmen": "Apply anyway",
  "„{0}“ löschen?\n\nDer Ordner und seine Aufgaben verschwinden. Den Ordner kannst du {1} Tage lang zurückholen, danach ist er endgültig weg.": "Delete \"{0}\"?\n\nThe folder and its tasks disappear. You can restore the folder for {1} days, after that it is gone for good.",
  "„{0}“ ist {1}s eigenes Programm. Du kannst es aus der Liste nehmen, der Ordner bleibt auf dem Laptop.": "\"{0}\" is {1}'s own program. You can remove it from the list; the folder stays on the laptop.",
- "Die übernommenen Änderungen zurücknehmen?": "Undo the applied changes?"
+ "Die übernommenen Änderungen zurücknehmen?": "Undo the applied changes?",
+ "Lokales Gehirn für deinen Laptop": "Local brain for your laptop",
+ "Alle 14 Tage sucht {0} im Internet und prüft die Belege nach. Findet er ein wirklich gutes, meldet er sich. Installiert wird nichts.": "Every 14 days {0} searches the internet and verifies the evidence. If there is a really good one, you get a message. Nothing is installed.",
+ "Zuletzt gesucht: {0}": "Last search: {0}",
+ "Nächste Suche: {0}": "Next search: {0}",
+ "Noch nicht gesucht": "Not searched yet",
+ "✅ Gefunden am {0}": "✅ Found on {0}",
+ "Geprüft, aber nicht gut genug": "Checked, but not good enough",
+ "Mehr dazu": "More about this",
+ "⏳ Suche läuft …": "⏳ Searching …",
+ "Die Suche läuft im Hintergrund und dauert einige Minuten. Öffne diese Seite danach noch einmal.": "The search runs in the background and takes a few minutes. Open this page again afterwards."
 }

@@ -417,12 +417,19 @@ def pruef_morgenbericht(d):
     return [_b("morgen", eingerueckt, "wichtig", "morgen:" + time.strftime("%Y-%m-%d", time.localtime(mtime)))]
 
 
+def pruef_lokales_gehirn(d):
+    """Hat die Gehirn-Wacht etwas gefunden? Jeder Fund wird genau einmal gemeldet."""
+    import gehirn_wacht
+    return [_b("lokales_gehirn", text, "wichtig", s) for text, s in gehirn_wacht.befunde(d["gemeldet"])]
+
+
 PRUEFUNGEN = [("Morgenbericht", pruef_morgenbericht), ("Termine", pruef_termine), ("Sicherung", pruef_sicherung), ("Speicher", pruef_speicher),
               ("Gehirne", pruef_netz), ("Abläufe", pruef_n8n), ("Aufträge", pruef_auftraege),
               ("Fehler", pruef_fehler), ("Abendrunde", pruef_abendrunde), ("Ehrlichkeit", pruef_tatpruefung),
               ("Updates", pruef_updates), ("Werkzeug-Wünsche", pruef_werkzeug_wuensche),
               ("Wartung", pruef_wartung), ("Ideen", pruef_ideen), ("Selbsttest", pruef_selbsttest),
-              ("Selbst-Verbesserung", pruef_selbstverbesserung)]
+              ("Selbst-Verbesserung", pruef_selbstverbesserung),
+              ("Lokales Gehirn", pruef_lokales_gehirn)]
 
 
 # ---------------- Ein Schlag ----------------
