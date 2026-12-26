@@ -1,38 +1,19 @@
-"""Bibliothek für Walters Bibelstudium (Stufe 3, 22.12.2026 – Jims „eigenes Logos“ für seine Bibelschule).
+"""Bibliothek für das Bibelstudium: Fakten statt Meinungen (umgebaut 26.12.2026, Wunsch Jim).
 
-Kommentare (bibel/kommentare/*.json.gz, aus bible.helloao.org): deutsch Rieger und Ansorg, englisch Tyndale Open Study
-Notes (CC BY-SA 4.0), Matthew Henry, Jamieson-Fausset-Brown, Keil-Delitzsch (gemeinfrei). Englisches übersetzt Walter
-auf Wunsch abschnittsweise ins Deutsche (Claude Code, Sonnet) und merkt es sich in %LOCALAPPDATA%\\Watson\\bibliothek_de.json.
-Personen, Orte, Ereignisse und Easton-Bibellexikon (bibel/personen_orte.json.gz, Theographic, CC BY-SA 4.0).
-Deutsche Namen: bibel/namen_de.json.gz.
+Hintergrund zu einem Vers: wo, wann, wer, was der Name bedeutet und was außerhalb der Bibel belegt ist.
+- bibel/personen_orte.json.gz (Theographic, CC BY-SA 4.0): Personen, Verwandtschaft, Orte, Koordinaten, Ereignisse.
+  NICHT gezeigt werden die Texte des Easton-Lexikons (Meinung eines Schreibers) und die Jahreszahlen (Rechnung nach Ussher).
+- bibel/namen_fakten.json.gz: Bedeutung der Namen und Sachangaben aus dem Grundtext-Lexikon (STEPBible, CC BY 4.0).
+- bibel/geschichte.json: Zeit der Bücher und geschichtliche Belege mit Quelle, von Hand geschrieben und geprüft.
+Prediger-Kommentare gibt es seitdem nicht mehr.
 """
 import gzip
 import json
-import os
 import re
-import threading
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import bibel
 
-KOMM_ORDNER = bibel.ORDNER / "kommentare"
-DE_DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibliothek_de.json"
-HERKUNFT_DATEI = DE_DATEI.with_name("bibliothek_de_herkunft.json")   # {schluessel: "selbst"} = mit eigener KI übersetzt
 _C = {}
-_SPERRE = threading.Lock()
-JOBS = {}          # Schlüssel -> "laeuft" | "fehler: …"
-
-ANWEISUNG = """Du übersetzt einen Abschnitt aus einem frei verfügbaren christlichen Bibelkommentar oder Bibellexikon
-(18./19. Jahrhundert oder modern, frei lizenziert) vom Englischen ins Deutsche, für einen Bibelschullehrer.
-
-Regeln:
-- Treu und vollständig übersetzen, nichts weglassen, nichts hinzufügen, keine eigene Meinung.
-- Verständliches, würdiges heutiges Deutsch. Gliederung (I., 1., (1) usw.) und Absätze beibehalten.
-- Bibelstellen in deutscher Schreibweise: „Joh 3,16“, „1Mo 12,1“, „Ps 23,1-4“.
-- Bibelzitate nicht aus geschützten deutschen Übersetzungen nehmen; sinngemäß übertragen oder nach Luther 1912.
-- Griechische und hebräische Wörter unverändert lassen.
-- Gib NUR die Übersetzung aus."""
 
 
 def _json(name):
@@ -45,177 +26,7 @@ def _json(name):
     return _C[name]
 
 
-def verzeichnis():
-    try:
-        return json.loads((KOMM_ORDNER / "verzeichnis.json").read_text(encoding="utf-8"))
-    except OSError:
-        return []
-
-
-def _komm(kid):
-    return _json(f"kommentare/{kid}.json.gz")
-
-
-def _de_laden():
-    try:
-        return json.loads(DE_DATEI.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
-
-
-def _de_speichern(schluessel, text):
-    with _SPERRE:
-        d = _de_laden()
-        d[schluessel] = text
-        DE_DATEI.parent.mkdir(parents=True, exist_ok=True)
-        tmp = DE_DATEI.with_suffix(".tmp")
-        tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, DE_DATEI)
-
-
-def _herkunft():
-    try:
-        return json.loads(HERKUNFT_DATEI.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
-
-
-KOPIER_ANWEISUNG = """Übersetze den folgenden Abschnitt aus einem frei verfügbaren christlichen Bibelkommentar bzw. Bibellexikon
-treu und vollständig vom Englischen ins Deutsche.
-- Nichts weglassen, nichts hinzufügen, keine eigene Meinung.
-- Verständliches, würdiges heutiges Deutsch; Gliederung (I., 1., (1) usw.) und Absätze beibehalten.
-- Bibelstellen in deutscher Schreibweise: „Joh 3,16“, „1Mo 12,1“, „Ps 23,1-4“.
-- Griechische und hebräische Wörter unverändert lassen.
-- Gib NUR die Übersetzung aus.
-
-Text:
-"""
-
-
-def kopiervorlage(schluessel):
-    """Text + Anweisung zum Kopieren in eine beliebige KI (23.12.2026, Wunsch Jim: Nutzer entscheidet selbst)."""
-    text = _originaltext(schluessel)
-    if not text:
-        return {"error": "Diesen Abschnitt finde ich nicht."}
-    return {"text": KOPIER_ANWEISUNG + text}
-
-
-def eigene_uebersetzung(schluessel, text):
-    """Übersetzung aus der eigenen KI einfügen -> für immer gespeichert (auch offline, auch für EN|DE)."""
-    text = (text or "").strip()
-    original = _originaltext(schluessel)
-    if not original:
-        return {"error": "Diesen Abschnitt finde ich nicht."}
-    if not text:
-        return {"error": "Bitte zuerst die Übersetzung einfügen."}
-    if len(text) > 4 * len(original) + 5000:
-        return {"error": "Der eingefügte Text ist viel länger als das Original – bitte nur die Übersetzung einfügen."}
-    _de_speichern(schluessel, text)
-    with _SPERRE:
-        h = _herkunft()
-        h[schluessel] = "selbst"
-        tmp = HERKUNFT_DATEI.with_suffix(".tmp")
-        tmp.write_text(json.dumps(h, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, HERKUNFT_DATEI)
-    return {"ok": True}
-
-
-def kommentare(code, kap, vers, ue=None):
-    """Was die Kommentare zu diesem Vers sagen: je Kommentar der Abschnitt, der den Vers umfasst.
-    -> [{"id", "name", "sprache", "lizenz", "ab", "schluessel", "text", "deutsch": bool, "laeuft": bool}]"""
-    c, k, v = bibel.nach_luther(ue or bibel.STANDARD, code, kap, vers)
-    de, herkunft = _de_laden(), _herkunft()
-    out = []
-    for m in verzeichnis():
-        eintraege = _komm(m["id"]).get("kapitel", {}).get(f"{c} {k}", [])
-        passend = [e for e in eintraege if (e[0] or 0) <= v]
-        if not passend and eintraege and eintraege[0][0] == v + 1:     # JFB beginnt oft bei Vers 2 mit Vers 1
-            passend = eintraege[:1]
-        if not passend:
-            continue
-        ab, text = passend[-1]
-        schluessel = f"k:{m['id']}:{c} {k}:{ab}"
-        uebersetzt = de.get(schluessel)
-        out.append({"id": m["id"], "name": m["name"], "sprache": m["sprache"], "lizenz": m["lizenz"], "ab": ab,
-                    "schluessel": schluessel, "text": uebersetzt or text,
-                    "deutsch": m["sprache"] == "de" or bool(uebersetzt), "selbst": herkunft.get(schluessel) == "selbst",
-                    "laeuft": JOBS.get(schluessel) == "laeuft",
-                    "fehler": (JOBS.get(schluessel) or "")[7:] if (JOBS.get(schluessel) or "").startswith("fehler") else ""})
-    return out
-
-
-def _teile(text, groesse=4500):
-    teile, jetzt = [], ""
-    for absatz in text.split("\n"):
-        if jetzt and len(jetzt) + len(absatz) > groesse:
-            teile.append(jetzt)
-            jetzt = ""
-        jetzt += (("\n" if jetzt else "") + absatz)
-    if jetzt:
-        teile.append(jetzt)
-    return teile
-
-
-def _uebersetze(text):
-    import bibel_modern
-    teile = _teile(text)
-    with ThreadPoolExecutor(min(6, len(teile))) as pool:
-        ergebnisse = list(pool.map(lambda t: bibel_modern._aufruf(t, "sonnet", timeout=900, anweisung=ANWEISUNG), teile))
-    if any(not t for t, _ in ergebnisse):
-        raise RuntimeError("Claude Code hat nicht geantwortet – bitte später noch einmal.")
-    return "\n".join(t.strip() for t, _ in ergebnisse)
-
-
-def _originaltext(schluessel):
-    art, _, rest = schluessel.partition(":")
-    if art == "k":
-        kid, _, stelle = rest.partition(":")
-        c_k, _, ab = stelle.rpartition(":")
-        for e in _komm(kid).get("kapitel", {}).get(c_k, []):
-            if str(e[0]) == ab:
-                return e[1]
-    po = _json("personen_orte.json.gz")
-    if art == "p":
-        return (po.get("personen", {}).get(rest) or {}).get("text", "")
-    if art == "o":
-        return (po.get("orte", {}).get(rest) or {}).get("text", "")
-    if art == "l":
-        return po.get("lexikon", {}).get(rest, "")
-    return ""
-
-
-def uebersetzen_starten(schluessel):
-    """Übersetzung im Hintergrund starten (falls nicht schon da/läuft). -> {"laeuft"| "fertig"| "error"}"""
-    if _de_laden().get(schluessel):
-        return {"fertig": True}
-    if JOBS.get(schluessel) == "laeuft":
-        return {"laeuft": True}
-    text = _originaltext(schluessel)
-    if not text:
-        return {"error": "Diesen Abschnitt finde ich nicht."}
-    JOBS[schluessel] = "laeuft"
-
-    def arbeit():
-        try:
-            _de_speichern(schluessel, _uebersetze(text))
-            JOBS.pop(schluessel, None)
-        except Exception as e:                       # noqa: BLE001 – Fehler dem Handy zeigen
-            JOBS[schluessel] = f"fehler: {e}"
-    threading.Thread(target=arbeit, daemon=True).start()
-    return {"laeuft": True}
-
-
-def uebersetzung_stand(schluessel):
-    de = _de_laden().get(schluessel)
-    if de:
-        return {"fertig": True, "text": de}
-    j = JOBS.get(schluessel) or ""
-    if j.startswith("fehler"):
-        return {"error": j[8:]}
-    return {"laeuft": j == "laeuft"}
-
-
-# ---- Personen, Orte, Lexikon ----
+# ---- Personen und Orte ----
 def _name(art, id_, englisch):
     return _json("namen_de.json.gz").get(f"{art}:{id_}") or englisch
 
@@ -256,43 +67,45 @@ def _stellen(refs, ue, anzahl=40, mit_text=True):
     return out
 
 
+def _heute(hinweis):
+    """Aus den englischen Notizen nur den heutigen Namen eines Ortes herausholen."""
+    m = re.search(r"\bnow ([A-Z][^;,.(]*)", re.sub(r"https?://\S+", "", hinweis or ""), re.I)
+    return m.group(1).strip().replace(" River", " (Fluss)") if m else ""
+
+
+def _fakt(art, id_):
+    """-> {"wort", "umschrift", "bedeutung", "fakt"} (leer, wenn nichts Sicheres bekannt ist)"""
+    f = _json("namen_fakten.json.gz").get(f"{art}:{id_}") or ["", "", "", "", ""]
+    return {"wort": f[1], "umschrift": f[2], "bedeutung": f[3], "fakt": f[4]}
+
+
 def eintrag(art, id_, ue=None):
-    """Lexikon-Eintrag einer Person (p), eines Ortes (o) oder eines Begriffs (l)."""
+    """Sachangaben zu einer Person (p) oder einem Ort (o)."""
     ue = ue or bibel.STANDARD
     po = _json("personen_orte.json.gz")
-    schluessel = f"{art}:{id_}"
-    de = _de_laden().get(schluessel)
-    if art == "l":
-        text = po.get("lexikon", {}).get(id_)
-        if text is None:
-            return {"error": "Begriff nicht gefunden."}
-        return {"art": "l", "id": id_, "name": _name("l", id_, id_), "englisch": id_, "schluessel": schluessel,
-                "text": de or text, "deutsch": bool(de), "selbst": _herkunft().get(schluessel) == "selbst",
-                "laeuft": JOBS.get(schluessel) == "laeuft", "stellen": []}
     e = po.get("personen" if art == "p" else "orte", {}).get(id_)
     if not e:
         return {"error": "Eintrag nicht gefunden."}
-    out = {"art": art, "id": id_, "name": _name(art, id_, e["name"]), "englisch": e["name"], "schluessel": schluessel,
-           "text": de or e.get("text", ""), "deutsch": bool(de), "selbst": _herkunft().get(schluessel) == "selbst",
-           "laeuft": JOBS.get(schluessel) == "laeuft",
+    out = {"art": art, "id": id_, "name": _name(art, id_, e["name"]), **_fakt(art, id_),
            "anzahl": len(e.get("verse", [])), "stellen": _stellen(e.get("verse", []), ue)}
     if art == "p":
         verwandt = []
         for rolle, ids in (("Vater", [e.get("vater")]), ("Mutter", [e.get("mutter")]), ("Ehepartner", e.get("partner")),
-                           ("Kinder", e.get("kinder"))):
+                           ("Kind", e.get("kinder"))):
             for i in ids or []:
                 if i and i in po["personen"]:
                     verwandt.append({"rolle": rolle, "id": i, "name": _name("p", i, po["personen"][i]["name"])})
-        jahr = lambda j: (f"{-int(j)} v. Chr." if j.lstrip("-").isdigit() and int(j) < 0 else (f"{j} n. Chr." if j else ""))
-        out.update({"auch": e.get("auch", ""), "geboren": jahr(e.get("geboren", "")), "gestorben": jahr(e.get("gestorben", "")),
-                    "verwandt": verwandt})
+        out["verwandt"] = verwandt
+        if verwandt:                  # Verwandte stehen schon als Knöpfe da
+            out["fakt"] = "\n".join(z for z in out["fakt"].split("\n")
+                                    if not re.match(r"(Sohn|Tochter|Vater|Mutter|verheiratet)\b", z))
     else:
-        out.update({"lat": e.get("lat"), "lon": e.get("lon"), "ortsart": e.get("art", ""), "hinweis": e.get("hinweis", "")})
+        out.update({"lat": e.get("lat"), "lon": e.get("lon"), "ortsart": e.get("art", ""), "heute": _heute(e.get("hinweis"))})
     return out
 
 
 def suche(text, anzahl=40):
-    """Personen, Orte und Begriffe nach Namen suchen (deutsch oder englisch)."""
+    """Personen und Orte nach Namen suchen (deutsch oder englisch)."""
     q = (text or "").strip().lower()
     if len(q) < 2:
         return []
@@ -302,17 +115,94 @@ def suche(text, anzahl=40):
         for i, e in po.get(schl, {}).items():
             de = _name(art, i, e["name"])
             namen = [de.lower(), (e["name"] or "").lower(), (e.get("auch") or "").lower()]
-            if any(n.startswith(q) for n in namen) or any(q in n for n in namen):
+            if any(q in n for n in namen):
                 treffer.append((0 if any(n == q for n in namen) else 1 if any(n.startswith(q) for n in namen) else 2,
                                 -len(e.get("verse", [])), {"art": art, "id": i, "name": de, "anzahl": len(e.get("verse", [])),
-                                                           "englisch": e["name"]}))
-    for begriff in po.get("lexikon", {}):
-        de = _name("l", begriff, begriff)
-        if q in de.lower() or q in begriff.lower():
-            treffer.append((0 if q in (de.lower(), begriff.lower()) else 1 if de.lower().startswith(q) else 2, 0,
-                            {"art": "l", "id": begriff, "name": de, "anzahl": 0, "englisch": begriff}))
+                                                           "bedeutung": _fakt(art, i)["bedeutung"]}))
     treffer.sort(key=lambda t: (t[0], t[1]))
     return [t[2] for t in treffer[:anzahl]]
+
+
+# ---- Belege aus der Geschichte ----
+def _geschichte():
+    if "geschichte" not in _C:
+        d = json.loads((bibel.ORDNER / "geschichte.json").read_text(encoding="utf-8"))
+        for f in d["fakten"]:
+            f["_bereiche"] = [_bereich(s) for s in f["stellen"]]
+        _C["geschichte"] = d
+    return _C["geschichte"]
+
+
+def _bereich(s):
+    """'GEN 11:28-31' | 'JDG 13-16' | 'DAN 5' -> (Buch, (Kapitel, Vers), (Kapitel, Vers))"""
+    m = re.fullmatch(r"(\w{3}) (\d+)(?::(\d+))?(?:-(\d+))?", s)
+    buch, k, v, bis = m.group(1), int(m.group(2)), m.group(3), m.group(4)
+    if v:
+        return buch, (k, int(v)), (k, int(bis or v))
+    return buch, (k, 1), (int(bis or k), 999)
+
+
+def _fakt_aus(f, ue):
+    c, (k, v), (k2, v2) = f["_bereiche"][0]
+    a = (bibel.von_luther(ue, c, k, v) or [(c, k, v)])[0]
+    return {**{x: f.get(x, "") for x in ("jahr", "titel", "text", "quelle", "link")}, "offen": bool(f.get("offen")),
+            "stelle": {"stelle": f"{bibel.BUCHNAME[c]} {a[1]},{a[2]}", "code": c, "kap": a[1], "vers": a[2]}}
+
+
+def belege(code, kap, vers=None, ue=None):
+    """Geschichtliche Belege zu einem Vers. -> (genau zu diesem Vers, sonst in diesem Kapitel)"""
+    ue = ue or bibel.STANDARD
+    c, k, v = bibel.nach_luther(ue, code, kap, vers or 1)
+    genau, kapitel = [], []
+    for f in _geschichte()["fakten"]:
+        da = [b for b in f["_bereiche"] if b[0] == c and b[1][0] <= k <= b[2][0]]
+        if da:
+            (genau if vers and any(b[1] <= (k, v) <= b[2] for b in da) else kapitel).append(_fakt_aus(f, ue))
+    return genau, kapitel
+
+
+def _ereignis_index():
+    if "eindex" not in _C:
+        idx = {}
+        for i, e in _json("personen_orte.json.gz").get("ereignisse", {}).items():
+            for r in e.get("verse", []):
+                idx.setdefault(r, []).append(i)
+        _C["eindex"] = idx
+    return _C["eindex"]
+
+
+def hintergrund(code, kap, vers, ue=None):
+    """Alles Sachliche zu einem Vers: wo, wann, wer, Namen, Belege. Keine Auslegung."""
+    ue = ue or bibel.STANDARD
+    c, k, v = bibel.nach_luther(ue, code, kap, vers)
+    po = _json("personen_orte.json.gz")
+    dabei = im_vers(code, kap, vers, ue)
+    im_kapitel = False
+    orte = [x for x in dabei if x["art"] == "o"]
+    if not orte:                              # im Vers steht kein Ort -> die Orte des Kapitels helfen weiter
+        im_kapitel = True
+        zahl = {}
+        for r, liste in _vers_index().items():
+            if r.startswith(f"{c} {k}:"):
+                for art, i in liste:
+                    if art == "o":
+                        zahl[i] = zahl.get(i, 0) + 1
+        orte = [{"art": "o", "id": i, "name": _name("o", i, po["orte"][i]["name"])}
+                for i in sorted(zahl, key=lambda i: -zahl[i])[:6]]
+    for x in dabei + orte:
+        x["bedeutung"] = _fakt(x["art"], x["id"])["bedeutung"]
+        if x["art"] == "o":
+            e = po["orte"][x["id"]]
+            x.update(karte=e.get("lat") is not None, heute=_heute(e.get("hinweis")))
+    ereignisse = []
+    for i in _ereignis_index().get(f"{c} {k}:{v}", []):
+        e = po["ereignisse"][i]
+        ereignisse.append({"titel": _name("e", i, e["titel"]), "epoche": _epoche(e)})
+    zeit, grund = _geschichte()["wann"].get(c, ["", ""])
+    genau, kapitel = belege(code, kap, vers, ue)
+    return {"orte": orte, "orte_im_kapitel": im_kapitel, "personen": [x for x in dabei if x["art"] == "p"],
+            "zeit": zeit, "zeit_grund": grund, "buch": bibel.BUCHNAME.get(c, c), "ereignisse": ereignisse[:3],
+            "belege": genau, "belege_kapitel": kapitel}
 
 
 # ---- Zeitleiste und Karte (Stufe 3b) ----
@@ -321,32 +211,44 @@ EPOCHEN = [(-2000, "Urgeschichte"), (-1570.5, "Erzväter"), (-1450.5, "Mose, Aus
            (-4.5, "Zwischen den Testamenten"), (30.3, "Leben Jesu"), (9999, "Urgemeinde und Apostel")]
 
 
-def _jahr_text(j):
-    m = re.match(r"^(-?)0*(\d+)", str(j or ""))
-    if not m:
-        return ""
-    n = int(m.group(2))
-    return f"um {n} v. Chr." if m.group(1) else f"um {n} n. Chr."
+# Beginn und Ende der Abschnitte: nur, was sich belegen oder von belegten Daten zurückrechnen lässt
+ZEITRAUM = {"Urgeschichte": "keine Jahreszahl außerhalb der Bibel", "Erzväter": "Jahreszahlen nicht belegt",
+            "Mose, Auszug und Wüste": "Jahr nicht sicher: etwa 1446 v. Chr. oder 13. Jahrhundert v. Chr.",
+            "Landnahme und Richter": "bis etwa 1050 v. Chr., Beginn nicht sicher",
+            "Königszeit und Propheten": "etwa 1050 bis 587/586 v. Chr.", "Exil und Rückkehr": "etwa 597 bis 430 v. Chr.",
+            "Zwischen den Testamenten": "etwa 430 bis 5 v. Chr.", "Leben Jesu": "vor 4 v. Chr. bis 30 oder 33 n. Chr.",
+            "Urgemeinde und Apostel": "ab 30 oder 33 n. Chr."}
+
+
+def _epoche(e):
+    s = float(e.get("sort") or 0)
+    return next(n for grenze, n in EPOCHEN if s < grenze)
+
+
+# Belegte Daten -> Abschnitt (Grenzen nach den Belegen, nicht nach Ussher)
+_BELEG_BIS = [(-2000, "Erzväter"), (-1290, "Mose, Auszug und Wüste"), (-1100, "Landnahme und Richter"),
+              (-586, "Königszeit und Propheten"), (-430, "Exil und Rückkehr"),
+              (-20, "Zwischen den Testamenten"), (31, "Leben Jesu"), (99999, "Urgemeinde und Apostel")]
 
 
 def zeitleiste(ue=None):
-    """Alle Ereignisse in biblischer Reihenfolge, mit Epoche, Jahr (überlieferte Zeitrechnung, ungefähr),
-    deutschem Titel, beteiligten Personen und der ersten Bibelstelle."""
+    """Je Abschnitt zuerst die belegten Daten (mit Jahr und Quelle), dann die Ereignisse in biblischer Reihenfolge –
+    ohne Jahr, weil deren Jahreszahlen nur berechnet sind."""
     ue = ue or bibel.STANDARD
     if ("zeit", ue) in _C:
         return _C[("zeit", ue)]
     po = _json("personen_orte.json.gz")
-    ev = sorted(po.get("ereignisse", {}).items(), key=lambda kv: float(kv[1].get("sort") or 0))
-    out = []
-    for i, e in ev:
-        s = float(e.get("sort") or 0)
-        epoche = next(n for grenze, n in EPOCHEN if s < grenze)
+    nach = {n: [] for _, n in EPOCHEN}
+    for f in _geschichte()["fakten"]:
+        nach[next(n for bis, n in _BELEG_BIS if f["sort"] < bis)].append({**_fakt_aus(f, ue), "beleg": True, "personen": []})
+    for i, e in sorted(po.get("ereignisse", {}).items(), key=lambda kv: float(kv[1].get("sort") or 0)):
         stelle = _stellen(e.get("verse", [])[:1], ue, mit_text=False)[0] if e.get("verse") else None
         personen = [{"id": p, "name": _name("p", p, po["personen"][p]["name"])}
                     for p in e.get("personen", []) if p in po["personen"]][:6]
-        out.append({"id": i, "titel": _name("e", i, e["titel"]), "jahr": _jahr_text(e.get("jahr")), "epoche": epoche,
-                    "stelle": stelle and {k: stelle[k] for k in ("stelle", "code", "kap", "vers")},
-                    "verse": len(e.get("verse", [])), "personen": personen})
+        nach[_epoche(e)].append({"id": i, "titel": _name("e", i, e["titel"]), "jahr": "", "beleg": False,
+                                 "stelle": stelle and {k: stelle[k] for k in ("stelle", "code", "kap", "vers")},
+                                 "personen": personen})
+    out = [{**x, "epoche": n, "zeitraum": ZEITRAUM[n]} for _, n in EPOCHEN for x in nach[n]]
     _C[("zeit", ue)] = out
     return out
 

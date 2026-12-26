@@ -1,78 +1,110 @@
-"""Stufe 3: Bibliothek – Kommentare, Personen, Orte, Lexikon (ohne Netz, ohne Claude)."""
+"""Bibel-Hintergrund: Fakten statt Meinungen (ohne Netz, ohne Claude)."""
+import json
+import re
+import time
+
 import bibel
-import pytest
+import bibel_warum
 import bibliothek
 
 
-def test_kommentare_zum_vers():
-    k = bibliothek.kommentare("JOH", 3, 16, "walter")
-    namen = [x["name"] for x in k]
-    assert any("Rieger" in n for n in namen)
-    assert any("Tyndale" in n for n in namen)
-    rieger = next(x for x in k if "Rieger" in x["name"])
-    assert rieger["deutsch"] and "Nicodemus" in rieger["text"]
-    jfb = next(x for x in k if x["id"] == "jamieson-fausset-brown")
-    assert jfb["ab"] == 16 and not jfb["deutsch"]
-    assert any(x["id"] == "jamieson-fausset-brown" for x in bibliothek.kommentare("MAT", 2, 1, "walter"))
+def test_keine_kommentare_und_kein_easton():
+    assert not (bibel.ORDNER / "kommentare").exists() and not hasattr(bibliothek, "kommentare")
+    for t in ("Abraham", "Bethlehem", "Paulus"):
+        e = bibliothek.eintrag(bibliothek.suche(t)[0]["art"], bibliothek.suche(t)[0]["id"])
+        assert "text" not in e and "geboren" not in e and "Easton" not in json.dumps(e)
+    assert all(x["art"] in "po" for x in bibliothek.suche("al"))
 
 
-def test_personen_und_orte_im_vers():
-    namen = {p["name"] for p in bibliothek.im_vers("MAT", 2, 1, "walter")}
-    assert {"Herodes", "Bethlehem", "Jerusalem"} <= namen
-
-
-@pytest.mark.skipif(not bibel.laden(uebersetzung="walter"), reason="Omega-Bibel nicht angelegt")
-def test_eintrag_und_suche():
-    t = bibliothek.suche("abraham")
-    assert t and t[0]["name"] == "Abraham" and t[0]["art"] == "p"
-    e = bibliothek.eintrag("p", t[0]["id"], "walter")
-    assert e["anzahl"] > 200 and e["stellen"][0]["text"]
-    assert any(v["rolle"] == "Vater" and v["name"] == "Terach" for v in e["verwandt"])
-    o = bibliothek.eintrag("o", bibliothek.suche("bethlehem")[0]["id"], "walter")
-    assert o["lat"] and o["lon"]
+def test_namen_und_orte():
+    a = bibliothek.suche("abraham")[0]
+    e = bibliothek.eintrag("p", a["id"])
+    assert "1. Mose 17,5" in e["bedeutung"] and any(v["name"] == "Isaak" for v in e["verwandt"])
+    o = bibliothek.eintrag("o", bibliothek.suche("bethlehem")[0]["id"])
+    assert "Haus des Brotes" in o["bedeutung"] and o["lat"]
+    assert "Fels" in next(x for x in bibliothek.suche("petrus"))["bedeutung"]
     assert bibliothek.suche("x") == []
+    assert bibliothek._heute("; now Zahrat al Kula") == "Zahrat al Kula" and bibliothek._heute("from tyndale") == ""
+    namen = bibliothek._json("namen_fakten.json.gz")
+    assert len(namen) > 3500 and not any("_" in v[4] or re.search(r"\([HG]\d{4}", v[4]) for v in namen.values())
 
 
-def test_uebersetzung_wird_gemerkt(tmp_path, monkeypatch):
-    monkeypatch.setattr(bibliothek, "DE_DATEI", tmp_path / "de.json")
-    k = next(x for x in bibliothek.kommentare("JOH", 3, 16, "walter") if x["id"] == "tyndale")
-    monkeypatch.setattr(bibliothek, "_uebersetze", lambda text: "Deutsch: " + text[:10])
-    bibliothek.uebersetzen_starten(k["schluessel"])
-    import time
-    for _ in range(50):
-        if bibliothek.uebersetzung_stand(k["schluessel"]).get("fertig"):
-            break
-        time.sleep(0.05)
-    assert bibliothek.uebersetzung_stand(k["schluessel"])["text"].startswith("Deutsch: ")
-    k2 = next(x for x in bibliothek.kommentare("JOH", 3, 16, "walter") if x["id"] == "tyndale")
-    assert k2["deutsch"] and k2["text"].startswith("Deutsch: ")
+def test_geschichte_ist_vollstaendig_und_stellen_gibt_es():
+    g = bibliothek._geschichte()
+    assert set(g["wann"]) == {c for c, _ in bibel.BUECHER}
+    luther = {(v["buch"], v["kapitel"], v["vers"]) for v in bibel.laden(uebersetzung="luther")}
+    for f in g["fakten"]:
+        assert f["titel"] and f["jahr"] and f["text"] and f["quelle"] and f["link"].startswith("https://"), f
+        for b, (k, v), (k2, v2) in f["_bereiche"]:
+            assert (b, k, v) in luther, (f["titel"], b, k, v)
+            assert (b, k2, 1 if v2 == 999 else v2) in luther, (f["titel"], b, k2, v2)
 
 
-def test_kopiervorlage_fuer_eigene_ki():
-    k = next(x for x in bibliothek.kommentare("JOH", 3, 16, "walter") if x["id"] == "tyndale")
-    v = bibliothek.kopiervorlage(k["schluessel"])
-    assert "Übersetze" in v["text"] and "Joh 3,16" in v["text"]          # Anweisung dabei
-    assert k["text"][:40] in v["text"]                                  # englisches Original dabei
-    assert "error" in bibliothek.kopiervorlage("k:gibtsnicht:JHN 1:1")
+def test_hintergrund():
+    h = bibliothek.hintergrund("ACT", 18, 12)
+    assert any("Gallio" in f["titel"] for f in h["belege"]) and "Etwa 30 bis 62" in h["zeit"]
+    assert any(p["name"] == "Paulus" for p in h["personen"])
+    h = bibliothek.hintergrund("LUK", 2, 1)
+    assert any(f["titel"] == "Kaiser Augustus" for f in h["belege"]) and any(f["offen"] for f in h["belege_kapitel"])
+    h = bibliothek.hintergrund("JOH", 3, 16)
+    assert not h["belege"] and h["zeit"]
+    for c, _ in bibel.BUECHER:                    # jedes Buch lässt sich öffnen
+        assert bibliothek.hintergrund(c, 1, 1)["zeit"]
 
 
-def test_eigene_uebersetzung_einfuegen(tmp_path, monkeypatch):
-    monkeypatch.setattr(bibliothek, "DE_DATEI", tmp_path / "de.json")
-    monkeypatch.setattr(bibliothek, "HERKUNFT_DATEI", tmp_path / "herkunft.json")
-    k = next(x for x in bibliothek.kommentare("JOH", 3, 16, "walter") if x["id"] == "tyndale")
-    assert "error" in bibliothek.eigene_uebersetzung(k["schluessel"], "   ")
-    assert "error" in bibliothek.eigene_uebersetzung("k:gibtsnicht:JHN 1:1", "Text")
-    assert bibliothek.eigene_uebersetzung(k["schluessel"], "  Gott hat die Welt so sehr geliebt …  ") == {"ok": True}
-    neu = next(x for x in bibliothek.kommentare("JOH", 3, 16, "walter") if x["id"] == "tyndale")
-    assert neu["deutsch"] and neu["selbst"] and neu["text"] == "Gott hat die Welt so sehr geliebt …"
-    p = bibliothek.suche("abraham")[0]
-    assert bibliothek.eigene_uebersetzung(f"p:{p['id']}", "Abraham war …") == {"ok": True}
-    e = bibliothek.eintrag("p", p["id"], "walter")
-    assert e["deutsch"] and e["selbst"] and e["text"] == "Abraham war …"
+def test_zeitleiste_ohne_ussher():
+    z = bibliothek.zeitleiste()
+    assert all(x["jahr"] and x["quelle"] for x in z if x["beleg"]) and not any(x["jahr"] for x in z if not x["beleg"])
+    assert sum(x["beleg"] for x in z) == len(bibliothek._geschichte()["fakten"])
+    ep = {x["titel"]: x["epoche"] for x in z if x["beleg"]}
+    assert ep["Samaria fällt"] == "Königszeit und Propheten" and ep["Gallio in Korinth"] == "Urgemeinde und Apostel"
+    assert ep["Babylon fällt an die Perser"] == "Exil und Rückkehr" and ep["Pontius Pilatus"] == "Leben Jesu"
 
 
-def test_kopiervorlage_nennt_tyndale_nicht_gemeinfrei():
-    # Tyndale-Notizen sind CC BY-SA 4.0, nicht gemeinfrei (Fund 23.12.2026)
-    k = next(x for x in bibliothek.kommentare("JOH", 3, 16, "walter") if x["id"] == "tyndale")
-    v = bibliothek.kopiervorlage(k["schluessel"])
-    assert "gemeinfrei" not in v["text"]
+def _claude(punkte, gedeckt):
+    def f(auftrag):
+        return json.dumps({"gedeckt": gedeckt} if "Prüfe streng" in auftrag else {"punkte": punkte}, ensure_ascii=False)
+    return f
+
+
+def test_warum_zeigt_nur_belegtes():
+    zitat = "Jews have no dealings with the Samaritans at that time"
+    p = [{"satz": "Gut belegt.", "url": "https://a.de/1", "seite": "Museum", "zitat": zitat},
+         {"satz": "Zitat erfunden.", "url": "https://a.de/1", "zitat": "this sentence is nowhere on the page at all"},
+         {"satz": "Bibelstelle.", "bibelstelle": "Johannes 4,9"},
+         {"satz": "Gibt es nicht.", "bibelstelle": "Johannes 99,1"},
+         {"satz": "Zu viel behauptet.", "bibelstelle": "Johannes 4,10"},
+         {"satz": "Ohne Beleg."}]
+    r = bibel_warum.erstellen("JOH", 4, 9, claude=_claude(p, [1, 2]), seite=lambda u: f"<p>{zitat}.</p>")
+    assert [x["satz"] for x in r["punkte"]] == ["Gut belegt.", "Bibelstelle."] and r["verworfen"] == 4
+    assert r["punkte"][1]["stelle"]["code"] == "JOH" and "_rundum" not in r["punkte"][0]
+    s = "<p>nation of the Cutheans, 256 who dwelt at the temple[12] there</p>"
+    assert "cutheans 256 who" in bibel_warum._umgebung("the Cutheans, who dwelt at the temple there", s)
+    assert bibel_warum._umgebung("the Cutheans, who dwelt in the temple there", s) == ""
+
+
+def test_warum_merkt_sich_ergebnis_und_fehler(tmp_path, monkeypatch):
+    monkeypatch.setattr(bibel_warum, "DATEI", tmp_path / "w.json")
+    monkeypatch.setattr(bibel_warum, "JOBS", {})
+
+    def warte(*a):
+        for _ in range(100):
+            if not bibel_warum.stand(*a).get("laeuft"):
+                break
+            time.sleep(.02)
+        return bibel_warum.stand(*a)
+    assert bibel_warum.stand("JOH", 4, 9) == {}
+    bibel_warum.starten("JOH", 4, 9, claude=_claude([{"satz": "S.", "bibelstelle": "Johannes 4,9"}], [1]))
+    assert warte("JOH", 4, 9)["punkte"][0]["satz"] == "S."
+    bibel_warum.starten("JOH", 4, 10, claude=lambda t: "kein JSON")
+    assert warte("JOH", 4, 10).get("error")
+    assert bibel_warum.stand("JOH", 4, 9)["fertig"] and "error" in bibel_warum.starten("XXX", 1, 1)
+
+
+def test_namen_ohne_erfundene_deutungen():
+    # 26.12.2026: alte Wort-Deutungen wie „Kyrus = besitze du den Ofen“ sind keine Fakten
+    alle = " | ".join(v[3] for v in bibliothek._json("namen_fakten.json.gz").values())
+    for unsinn in ("Ofen", "Sackweber", "Kopten", "Aschehaufen", "Jehova", "ich werde"):
+        assert unsinn not in alle, unsinn
+    jakob = next(t for t in bibliothek.suche("jakob") if t["name"].startswith("Jakob (Israel)"))
+    assert "1. Mose 25,26" in jakob["bedeutung"]
