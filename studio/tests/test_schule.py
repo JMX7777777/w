@@ -28,10 +28,11 @@ def test_stellen_lesen():
     assert schule.stellen_lesen("Quatsch 1") == []
 
 
-def test_material_ohne_tyndale():
+def test_material_mit_belegen_ohne_kommentare():
     verse, mat = schule.material("Johannes 3,1-21")
-    assert len(verse) == 21 and "GRUNDTEXT" in mat and "QUERVERWEISE" in mat and "Rieger" in mat
-    assert "Tyndale" not in mat
+    assert len(verse) == 21 and "GRUNDTEXT" in mat and "QUERVERWEISE" in mat and "ZEIT (Johannes)" in mat
+    assert "KOMMENTAR" not in mat and "Rieger" not in mat
+    assert "Gallio-Inschrift" in schule.material("Apostelgeschichte 18,1-17")[1]
 
 
 @pytest.mark.skipif(not bibel.laden(uebersetzung="walter"), reason="Omega-Bibel nicht angelegt")
