@@ -3120,6 +3120,16 @@ class Api:
         webview.create_window("W – Abläufe (n8n)", n8n_hub.BASE, width=1300, height=850)
         return {"ok": True}
 
+    def zusatz_stand(self):
+        """Sind n8n und Hermes eingerichtet, läuft die Einrichtung? (zusatz_einrichten.py)"""
+        import zusatz_einrichten
+        return zusatz_einrichten.stand()
+
+    def zusatz_starten(self, teile):
+        """Knopf „Einrichten“ am Laptop."""
+        import zusatz_einrichten
+        return zusatz_einrichten.starten(teile)
+
     def n8n_test(self, pfad):
         if not n8n_hub.running() and not n8n_hub.start():
             return {"error": "n8n läuft nicht."}
@@ -3719,6 +3729,9 @@ if __name__ == "__main__":
     handy_starten()                                                          # Handy-Seite (nur 127.0.0.1 + Tunnel)
     if load_config().get("use_n8n", True) and n8n_hub.installed():
         threading.Thread(target=n8n_hub.start, daemon=True).start()   # n8n (Abläufe) im Hintergrund starten
+
+    import zusatz_einrichten
+    threading.Thread(target=zusatz_einrichten.fortsetzen, daemon=True).start()   # Einrichtung nach Windows-Neustart weiterführen
 
     def daily_backup():
         """Einmal am Tag automatisch sichern (nach OneDrive bzw. Dokumente)."""
