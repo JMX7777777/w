@@ -549,6 +549,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._antwort(401, {"error": "Bitte zuerst mit deiner PIN anmelden."})
         if pfad == "/api/video/datei":
             return self._video_datei()
+        if pfad == "/api/pp/datei":
+            return self._pp_datei()
         if pfad == "/api/fragen":
             return self._antwort(200, {"fragen": H["offene_fragen"]()})
         if pfad == "/api/lebenszeichen":               # was Walter gerade wirklich tut (lebenszeichen.py)
@@ -626,6 +628,15 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(m, dict):
                 return m
             return {"gehirne": [{"id": x.get("id"), "name": x.get("name"), "free": x.get("free")} for x in m]}
+        if aktion.startswith("pp_"):            # PowerPoint (praesentation.py)
+            import praesentation
+            if aktion == "pp_liste":
+                return praesentation.uebersicht(bool(d.get("frisch")))
+            if aktion == "pp_neu":
+                return praesentation.starten(str(d.get("inhalt") or "")[:200000], str(d.get("vorlage") or ""), str(d.get("wunsch") or ""),
+                                             str(d.get("lektion") or ""), quelle=str(d.get("quelle") or ""), lebendig=d.get("lebendig") is not False)
+            if aktion == "pp_loeschen":
+                return praesentation.loeschen(str(d.get("datei") or ""))
         if aktion.startswith("schule_"):
             import schule
             if aktion == "schule_lektionen":
@@ -1166,6 +1177,22 @@ class Handler(BaseHTTPRequestHandler):
         if aktion == "video_abbrechen":
             return video_studio.abbrechen(str(d.get("id", "")))
         return {"error": "Unbekannte Aktion."}
+
+    def _pp_datei(self):
+        """Eine fertige PowerPoint herunterladen: /api/pp/datei?name=…"""
+        from urllib.parse import parse_qs, quote, urlparse
+        import praesentation
+        p = praesentation.datei_pfad(parse_qs(urlparse(self.path).query).get("name", [""])[0])
+        if not p:
+            return self._antwort(404, {"error": "Diese PowerPoint gibt es nicht mehr."})
+        daten = p.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.presentationml.presentation")
+        self.send_header("Content-Length", str(len(daten)))
+        self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(p.name))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(daten)
 
     def _video_datei(self):
         """Fertiges Video eines Auftrags ans Handy schicken (zum Teilen, Speichern, Ansehen)."""

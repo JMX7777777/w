@@ -430,6 +430,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
       <div class="mnGruppe">
         <button data-t="skills"><svg class="i" viewBox="0 0 24 24"><path d="M19.4 13.1a2.5 2.5 0 1 0 0-2.2V7a1 1 0 0 0-1-1h-3.9a2.5 2.5 0 1 0-2.2 0H8.4a1 1 0 0 0-1 1v3.9a2.5 2.5 0 1 1 0 2.2V17a1 1 0 0 0 1 1h3.9a2.5 2.5 0 1 1 2.2 0h3.9a1 1 0 0 0 1-1z"/></svg><span class="n"><span data-n>Skills &amp; Werkzeuge</span></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
         <button data-t="kunde"><svg class="i" viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg><span class="n"><span data-n>Kundengespräch</span><small>Mitschreiben &amp; auswerten</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button data-t="powerpoint"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v3M8 21l4-2 4 2M8 12v-2M12 12V8M16 12v-3"/></svg><span class="n"><span data-n>PowerPoint</span><small>Predigt &amp; Schulung</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
         <button data-t="werkstatt"><svg class="i" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span class="n"><span data-n>Code-Werkstatt</span><small>Projekte &amp; n8n-Abläufe</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
         <button data-t="video"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="2.5"/><path d="m16 10 5-3v10l-5-3z"/></svg><span class="n"><span data-n>Video-Studio</span></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
       </div>
@@ -641,6 +642,7 @@ function meldungenStarten() {
       meldSeit = r.jetzt;
       for (const m of r.meldungen || []) {
         if (m.art === "kunde") { blase(m.titel + "\n" + m.text, "", "hinweis"); kgNeu(); continue; }
+        if (m.art === "powerpoint") { blase(m.titel + "\n" + m.text, "", "hinweis"); if (menuOrt === "powerpoint") menuZeige("powerpoint"); continue; }
         if (m.art === "werkstatt") { blase(m.titel + "\n" + m.text, "", "hinweis"); if (menuOrt === "werkstatt") cwNeu(); continue; }
         if (chatId !== m.chat_id) { blase("📬 Neue Nachricht aus einem anderen Gespräch – die Antwort geht dort weiter.", "", "hinweis"); chatId = m.chat_id; }
         blase(m.text, name + " · Hintergrund");
@@ -1682,10 +1684,11 @@ async function bbSchule(g) {
   const liste = (r && r.lektionen) || [];
   $("#skListe").innerHTML = liste.length ? liste.map((l, i) => `<div class="skKarte"><span class="tt">${esc(l.titel)}</span>
       <span class="kl">${esc(l.bibelstelle)} · ${esc(l.zielgruppe)} · ${esc(String(l.dauer || ""))} Min. · ${esc((l.erstellt || "").replace(/^(\d+)-(\d+)-(\d+)T?/, "$3.$2.$1 "))}</span>
-      <div class="skKn"><button class="ghost" data-o="lektion" data-i="${i}">📘 Lektion</button><button class="ghost" data-o="arbeitsblatt" data-i="${i}">📝 Arbeitsblatt</button><button class="ghost" data-o="folien" data-i="${i}">🖥 Folien</button>
+      <div class="skKn"><button class="ghost" data-o="lektion" data-i="${i}">📘 Lektion</button><button class="ghost" data-o="arbeitsblatt" data-i="${i}">📝 Arbeitsblatt</button><button class="ghost" data-o="folien" data-i="${i}">🖥 Folien</button><button class="ghost" data-pp="${i}">🎬 PowerPoint</button>
       <button class="ghost" data-e="${i}">✏️ Bearbeiten</button><button class="ghost" data-d="${i}">⬇ Speichern</button><button class="ghost" data-x="${i}">🗑</button></div></div>`).join("")
     : '<div class="muted small">Noch keine Lektion. Gib oben eine Bibelstelle oder ein Thema ein.</div>';
   $("#skListe").querySelectorAll("[data-o]").forEach(k => k.onclick = () => skOeffnen("schule_datei", {id: liste[+k.dataset.i].id, art: k.dataset.o}));
+  $("#skListe").querySelectorAll("[data-pp]").forEach(k => k.onclick = () => { const l = liste[+k.dataset.pp]; PP.lektion = {id: l.id, titel: l.titel}; PP.neu = false; PP.inhalt = ""; $("#bibelZu").click(); menuOeffnen("powerpoint"); });
   $("#skListe").querySelectorAll("[data-e]").forEach(k => k.onclick = () => bbLektionBearbeiten(g, liste[+k.dataset.e].id));
   $("#skListe").querySelectorAll("[data-d]").forEach(k => k.onclick = () => ["lektion", "arbeitsblatt", "folien"].forEach(a => skHerunterladen("schule_datei", {id: liste[+k.dataset.d].id, art: a})));
   $("#skListe").querySelectorAll("[data-x]").forEach(k => k.onclick = async () => {
@@ -2357,6 +2360,8 @@ async function menuZeige(t) {
       drinLaden();
     } else if (t === "sicherheit") {
       await sicherheitZeigen(m);
+    } else if (t === "powerpoint") {
+      await ppZeigen(m);
     } else if (t === "kunde") {
       await kundeZeigen(m);
     } else if (t === "werkstatt") {
@@ -2560,6 +2565,74 @@ function kgTakt() {
   z.textContent = kgZeit(kgDauer()); $("#kgPegel").style.width = (pause ? 0 : Math.min(100, Math.sqrt(laut) * 260)) + "%";
   $("#kgMsg").textContent = A.fehler || (Date.now() - A.laut > 20000 ? "Ich höre gerade nichts. Liegt das Handy frei?" : KG.offline ? "Keine Verbindung zum Laptop. Ich nehme weiter auf und schicke den Ton später." : "");
   if (++kgTickt % 40 === 0) hx("kg_zeigen", {id: A.id}).then(s => { const t = $("#kgMit"); if (t && s.zeilen && s.zeilen.length) t.textContent = s.zeilen.slice(-6).map(x => x[2]).join(" "); }).catch(() => {});
+}
+// ================= PowerPoint (praesentation.py) =================
+const PP = {neu: false, inhalt: "", vorlage: null, schoen: "morgenrot", quelle: "", lebendig: true, lektion: null, uhr: null};
+async function ppZeigen(m) {
+  clearTimeout(PP.uhr);
+  const r = await hx("pp_liste");
+  if (r.error) { m.innerHTML = `<div class="mnLeer">${esc(r.error)}</div>`; return; }
+  if (PP.vorlage === null) PP.vorlage = localStorage.getItem("ppVorlage") || "";
+  const eigene = r.vorlagen || [], des = r.designs || [], alleIds = [...des, ...eigene].map(v => v.id);
+  if (!alleIds.includes(PP.vorlage)) PP.vorlage = (des[0] || eigene[0] || {}).id || "";
+  if (!alleIds.includes(PP.schoen)) PP.schoen = PP.vorlage;
+  const aus = PP.neu ? PP.schoen : PP.vorlage;               // „schöner machen“ hat seine eigene Wahl: sonst bliebe alles beim alten Aussehen
+  const laeuft = (r.jobs || []).find(j => j.stand === "laeuft"), letzte = (r.jobs || []).slice(-1)[0];
+  const wahl = an => eigene.map(v => `<option value="${v.id}" ${v.id === an ? "selected" : ""}>${esc(v.name)} · ${esc(v.datum)}</option>`).join("");
+  m.innerHTML = `<div class="skForm">
+    <div class="lxTabs"><button class="ghost ${PP.neu ? "" : "an"}" id="ppA">✍️ Neu machen</button><button class="ghost ${PP.neu ? "an" : ""}" id="ppB">✨ Alte schöner machen</button></div>
+    ${PP.neu ? `<label class="small" for="ppQuelle">Welche PowerPoint soll schöner werden?</label><select id="ppQuelle">${wahl(PP.quelle)}</select>` : ""}
+    ${PP.lektion && !PP.neu ? `<div class="small">🎓 Inhalt: Lektion „${esc(PP.lektion.titel)}“ <a href="#" id="ppLWeg">entfernen</a></div>` : ""}
+    <textarea id="ppText" rows="${PP.neu || PP.lektion ? 2 : 7}" placeholder="${PP.neu || PP.lektion ? "Besondere Wünsche (freiwillig), z. B. nur 15 Folien" : "Thema, Stichpunkte oder die ganze Predigt hier einfügen"}">${esc(PP.inhalt)}</textarea>
+    <label class="small" for="ppVorlage">Aussehen</label>
+    <select id="ppVorlage"><optgroup label="Watsons Designs">${des.map(v => `<option value="${v.id}" ${v.id === aus ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</optgroup>${eigene.length ? `<optgroup label="Genau wie meine PowerPoint">${wahl(aus)}</optgroup>` : ""}</select>
+    <button class="ghost" id="ppHoch">📎 PowerPoint vom Handy hochladen</button><input type="file" id="ppDatei" accept=".pptx,.potx" style="display:none">
+    <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ppLeb" style="width:auto" ${PP.lebendig ? "checked" : ""}> Lebendig: weiche Übergänge, Punkte erscheinen beim Klicken</label>
+    <button class="primary" id="ppLos" ${laeuft ? "disabled" : ""}>${laeuft ? `Watson baut die Folien … (${laeuft.sekunden} s, meist 1–3 Minuten)` : "🎬 PowerPoint machen"}</button>
+    ${letzte && letzte.stand === "fehler" ? `<div class="small" style="color:#e66">Hat nicht geklappt: ${esc(letzte.text)}</div>` : ""}
+    ${letzte && letzte.fehlt.length ? `<div class="small">Diese Bibelstellen habe ich nicht gefunden, bitte prüfen: ${esc(letzte.fehlt.join(", "))}</div>` : ""}
+    </div><b>Fertige PowerPoints</b><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${(r.fertig || []).map((f, i) => `<div class="skKarte"><span class="tt">${esc(f.name)}</span><span class="kl">${esc(f.datum)} · ${f.mb < 1 ? "unter 1" : esc(String(f.mb).replace(".", ","))} MB</span>
+      <div class="skKn"><a class="ghost" href="/api/pp/datei?name=${encodeURIComponent(f.datei)}" download="${esc(f.datei)}" style="padding:7px 10px;border-radius:10px;font-size:13px;border:1px solid var(--line2);text-decoration:none;color:inherit">⬇ Herunterladen</a><button class="ghost" data-pw="${i}">🗑</button></div></div>`).join("") || '<div class="muted small">Noch keine.</div>'}</div>`;
+  const merke = () => { PP.inhalt = $("#ppText").value; PP[$("#ppQuelle") ? "schoen" : "vorlage"] = $("#ppVorlage").value; PP.lebendig = $("#ppLeb").checked; if ($("#ppQuelle")) PP.quelle = $("#ppQuelle").value; localStorage.setItem("ppVorlage", PP.vorlage); };
+  m.querySelectorAll("textarea,select,#ppLeb").forEach(e => e.onchange = merke);
+  $("#ppA").onclick = () => { merke(); PP.neu = false; menuZeige("powerpoint"); };
+  $("#ppB").onclick = () => { merke(); PP.neu = true; menuZeige("powerpoint"); };
+  if ($("#ppLWeg")) $("#ppLWeg").onclick = e => { e.preventDefault(); merke(); PP.lektion = null; menuZeige("powerpoint"); };
+  $("#ppHoch").onclick = () => $("#ppDatei").click();
+  $("#ppDatei").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    merke(); $("#ppHoch").disabled = true; $("#ppHoch").textContent = "Lade hoch …";
+    try {
+      const x = await fetch("/api/handy/datei?name=" + encodeURIComponent(f.name), {method: "POST", body: f, credentials: "same-origin"}).then(y => y.json());
+      if (x.gespeichert) {
+        const n = x.gespeichert.split(/[\\/]/).pop().replace(/\.[^.]+$/, ""), l = await hx("pp_liste", {frisch: true}), v = (l.vorlagen || []).find(y => y.name === n);
+        if (v) { if (PP.neu) PP.quelle = v.id; else { PP.vorlage = v.id; localStorage.setItem("ppVorlage", v.id); } }
+        toast(`„${n}“ ist da.`);
+      } else meldung(x.error || "Das Hochladen hat nicht geklappt.");
+    } catch (err) { meldung("Keine Verbindung zu Watson."); }
+    menuZeige("powerpoint");
+  };
+  $("#ppLos").onclick = async () => {
+    merke(); $("#ppLos").disabled = true;
+    const x = await hx("pp_neu", PP.neu ? {quelle: PP.quelle, inhalt: PP.inhalt, vorlage: PP.schoen, lebendig: PP.lebendig}
+      : PP.lektion ? {lektion: PP.lektion.id, wunsch: PP.inhalt, vorlage: PP.vorlage, lebendig: PP.lebendig} : {inhalt: PP.inhalt, vorlage: PP.vorlage, lebendig: PP.lebendig});
+    if (x.error) { meldung(x.error); $("#ppLos").disabled = false; return; }
+    menuZeige("powerpoint");
+  };
+  m.querySelectorAll("[data-pw]").forEach(b => b.onclick = async () => {
+    const f = r.fertig[+b.dataset.pw];
+    if (!await jaNein(`„${f.name}“ löschen?`)) return;
+    const x = await hx("pp_loeschen", {datei: f.datei}); if (x.error) meldung(x.error);
+    merke(); menuZeige("powerpoint");
+  });
+  if (laeuft) PP.uhr = setTimeout(async function warten() {        // nur den Knopf erneuern, damit beim Tippen nichts verschwindet
+    if (menuOrt !== "powerpoint" || !$("#ppLos")) return;
+    const y = await hx("pp_liste"), j = (y.jobs || []).find(z => z.stand === "laeuft");
+    if (menuOrt !== "powerpoint" || !$("#ppLos")) return;
+    if (!j) { merke(); return menuZeige("powerpoint"); }
+    $("#ppLos").textContent = `Watson baut die Folien … (${j.sekunden} s, meist 1–3 Minuten)`;
+    PP.uhr = setTimeout(warten, 4000);
+  }, 4000);
 }
 function kgNeu() { if (menuOrt === "kunde" && $("#menuSeite").style.display !== "none") menuZeige("kunde"); }
 async function kundeZeigen(m) {

@@ -54,6 +54,7 @@ import claude_code
 import werkzeug_wahl
 import erfinder
 import ki_test           # Gratis-KIs prüfen und einordnen (25.12.2026)
+import praesentation     # PowerPoint aus Predigt oder Thema, auch im Stil einer eigenen Vorlage (27.12.2026)
 import kundengespraech   # Gespräche mit Kunden mitschreiben und auswerten (25.12.2026)
 import codewerkstatt     # Projekte und n8n-Abläufe mit einer Programmier-KI (25.12.2026)
 import leerlauf          # Aufgaben im Leerlauf, Fragen haben Vorrang (25.12.2026)
@@ -970,6 +971,7 @@ def _ablauf_eintragen(name, pfad):
         save_config(cfg)
 
 
+praesentation.init(fertig=lambda titel, text: handy.melden({"art": "powerpoint", "titel": "🎬 " + titel, "text": text}))
 codewerkstatt.init(projekte=lambda: load_config().get("werkstatt_ordner") or Path.home() / "Code", n8n=n8n_hub, melden=handy.melden,
                    massstab=lambda: massstab_text(load_config()), ablauf_merken=_ablauf_eintragen,
                    schluessel=lambda: load_config().get("api_key"),
@@ -1574,7 +1576,7 @@ class Api:
         cfg = load_config()
         st = vertrauen.stufe(cfg)
         user = (cfg.get("charakter") or {}).get("nutzer") or "du"
-        if fullname in ("watson__wachstum_bericht", auftraege.NAME, suche.NAME, youtube.NAME):   # nur lesen bzw. nur recherchieren
+        if fullname in ("watson__wachstum_bericht", auftraege.NAME, suche.NAME, youtube.NAME, praesentation.NAME):   # nur lesen, nur recherchieren bzw. nur eine neue Datei im eigenen Ordner
             return True
         if fullname == FLOW_SAVE_TOOL["function"]["name"]:       # Abläufe ohne Nachfrage startbar machen: nur mit Zustimmung
             return self._frage("🔁 Ablauf in deine Liste eintragen?",
@@ -1756,7 +1758,7 @@ class Api:
         plan = [PLAN_TOOL] if (hands and vertrauen.stufe(cfg_now) == 2) else []
         sysw = systemw.TOOLS if cfg_now.get("use_system") else []
         tools = (HUB.openai_tools() + ([READ_TOOL, SCREEN_TOOL] if screen else []) + hands + plan + flows + sysw +
-                 selbst.TOOLS + [meinungsbuch.TOOL, bibel.TOOL, suche.TOOL, youtube.TOOL, rezepte.TOOL, werkzeug_wahl.TOOL, erfinder.TOOL] + ([auftraege.TOOL] if screen else [])) if use_tools else []
+                 selbst.TOOLS + [meinungsbuch.TOOL, bibel.TOOL, suche.TOOL, youtube.TOOL, rezepte.TOOL, werkzeug_wahl.TOOL, erfinder.TOOL] + ([auftraege.TOOL, praesentation.TOOL] if screen else [])) if use_tools else []
         # Werkzeuge nach Bedarf (21.11.2026): große Gruppen nur, wenn sie zur Frage passen – spart viele Tokens.
         # Fehlt etwas, holt das Gehirn die Gruppe selbst (watson__werkzeuge_holen).
         weg = {}
@@ -1773,7 +1775,7 @@ class Api:
         if use_tools and nur_werkzeuge is not None:
             extra += suche.HINWEIS + youtube.HINWEIS
         elif use_tools:
-            extra += selbst.HINWEIS + meinungsbuch.HINWEIS + suche.HINWEIS + erfinder.HINWEIS + (auftraege.HINWEIS if screen else "")
+            extra += selbst.HINWEIS + meinungsbuch.HINWEIS + suche.HINWEIS + erfinder.HINWEIS + (auftraege.HINWEIS + praesentation.HINWEIS if screen else "")
             if any(youtube.ist_youtube(m.get("content") if isinstance(m.get("content"), str) else "") for m in messages[-3:]):
                 extra += youtube.HINWEIS          # nur wenn ein YouTube-Link im Gespräch ist (spart Tokens)
         if any(t["function"]["name"].startswith("n8n-baukasten__") for t in tools):
@@ -1966,6 +1968,8 @@ class Api:
                             result = erfinder.run(args, selbst.wunsch_merken)
                         elif name == bibel.NAME:
                             result = bibel.werkzeug(args)
+                        elif name == praesentation.NAME:
+                            result = praesentation.werkzeug(args)
                         elif name == youtube.NAME:
                             result = youtube.lesen(args.get("adresse", ""), args.get("sprache", ""), args.get("teil", 1))
                         elif name == suche.NAME:
@@ -2206,14 +2210,15 @@ class Api:
             elif chatgpt_plan.bereit(cfg):
                 brain = chatgpt_plan.modell_id(cfg)
                 grund = f"{dirigent.NAMEN.get(kat, kat)} → 💬 dein ChatGPT-Plan ({cfg.get('chatgpt_modell')})"
-            if predigt and not claude_code.ist_claude(brain) and claude_code.fuer_texte(cfg):
+            folien = not look and praesentation.gemeint(text)      # kleine Gehirne lassen das Werkzeug oft liegen
+            if (predigt or folien) and not claude_code.ist_claude(brain) and claude_code.fuer_texte(cfg):
                 brain = claude_code.PREFIX + "sonnet"      # gutes Deutsch aus rohem Predigt-Text: das eigene Abo, nur für diese Antwort
-                grund = "Predigt wiedergeben → 🟠 dein Claude-Abo"
+                grund = ("PowerPoint" if folien else "Predigt wiedergeben") + " → 🟠 dein Claude-Abo"
             gewaehlt = brain
             seen.append("🎼 Dirigent: " + grund)
             if claude_code.ist_claude(brain) and claude_code.fast_leer_hinweis():
                 seen.append(claude_code.fast_leer_hinweis())
-        n = 0 if predigt else rat_anzahl_fuer(cfg, payload, kat)
+        n = 0 if predigt or praesentation.gemeint(text) else rat_anzahl_fuer(cfg, payload, kat)
         if n > 0 and not getattr(self, "_stop", False):
             answers, asked = self._council(cfg, [{"role": "system", "content": system}] + history, n)
             seen.append(f"🧠 Gehirn-Rat: {len(answers)} von {asked} weiteren Gehirnen haben geantwortet")
