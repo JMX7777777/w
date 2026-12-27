@@ -343,6 +343,7 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
       <button data-tab="start" class="on" title="Mit Watson reden"><i class="ti ti-message-circle"></i>Gespräch</button>
       <button data-tab="bibel" title="Bibel lesen und studieren (eigenes Fenster)"><i class="ti ti-book"></i>Bibel</button>
       <button data-tab="omega" title="Die eigenständige Omega-Bibel-App öffnen" style="display:none"><i class="ti ti-book-2"></i>Omega-App</button>
+      <button data-tab="powerpoint" title="Folien für Predigt und Schulung machen"><i class="ti ti-presentation"></i>PowerPoint</button>
       <button data-tab="ablaeufe" title="Automatische Abläufe"><i class="ti ti-bolt"></i>Abläufe</button>
       <button data-tab="gehirne" title="Welche KI denkt – gratis oder bezahlt"><i class="ti ti-brain"></i>Gehirne</button>
       <button data-tab="gedaechtnis" title="Was Watson über dich weiß"><i class="ti ti-notebook"></i>Gedächtnis</button>
@@ -520,6 +521,20 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
     </div>
 
     <!-- ============ Wachstum ============ -->
+    <div id="pagePowerpoint" class="page">
+      <div class="pageHead"><h1><i class="ti ti-presentation"></i>PowerPoint</h1><p>Folien für Predigt und Schulung. Du kannst danach alles in PowerPoint selbst ändern.</p></div>
+      <div class="card">
+        <div class="seg" style="margin-bottom:14px"><button id="ppNeu" class="on"><i class="ti ti-pencil"></i> Neu machen</button><button id="ppSchoener"><i class="ti ti-sparkles"></i> Alte schöner machen</button></div>
+        <div id="ppQuelleBox" style="display:none;margin-bottom:12px"><label class="small muted" for="ppQuelle">Welche PowerPoint soll schöner werden?</label><select id="ppQuelle" style="width:100%"></select></div>
+        <div id="ppLektionBox" style="margin-bottom:12px"><label class="small muted" for="ppLektion">Aus einer Lektion der Bibelschule (freiwillig)</label><select id="ppLektion" style="width:100%"></select></div>
+        <textarea id="ppText" style="width:100%;min-height:150px;resize:vertical" placeholder="Thema, Stichpunkte oder die ganze Predigt hier einfügen"></textarea>
+        <div style="margin:12px 0"><label class="small muted" for="ppVorlage">Aussehen</label>
+          <div class="row" style="flex-wrap:nowrap"><select id="ppVorlage" style="flex:1;min-width:0"></select><button id="ppHolen" style="flex:none"><i class="ti ti-folder-open"></i> Datei wählen</button></div></div>
+        <label class="small" style="display:block;margin-bottom:14px"><input type="checkbox" id="ppLeb" checked> Lebendig: weiche Übergänge, Punkte erscheinen beim Klicken</label>
+        <div class="row"><button class="primary" id="ppLos"><i class="ti ti-presentation"></i> <span>PowerPoint machen</span></button><span id="ppStand" class="small muted"></span></div></div>
+      <div class="card"><h3><i class="ti ti-files"></i>Fertige PowerPoints</h3><div id="ppListe"></div>
+        <div class="row" style="margin-top:12px"><button id="ppOrdner"><i class="ti ti-folder"></i> Ordner öffnen</button></div></div>
+    </div>
     <div id="pageVideo" class="page">
       <div class="pageHead"><h1><i class="ti ti-movie"></i>Video-Studio</h1><p>Video bearbeiten, für jeden Kanal ins richtige Format bringen und mit einem Knopf überall veröffentlichen.</p></div>
       <div class="card" id="vsWerkzeug" style="display:none"><h3><i class="ti ti-download"></i>Video-Werkzeug laden</h3>
@@ -925,7 +940,7 @@ function renderTopbar() {
 }
 
 const pages = {start: "pageChat", ablaeufe: "pageAblaeufe", gehirne: "pageGehirne", gedaechtnis: "pageGedaechtnis", charakter: "pageCharakter",
-  wachstum: "pageWachstum", video: "pageVideo", stimme: "pageStimme", skills: "pageSkills", einstellungen: "pageEinstellungen", werkzeuge: "pageWerkzeuge", agenten: "pageAgenten", hilfe: "pageHilfe"};
+  wachstum: "pageWachstum", video: "pageVideo", powerpoint: "pagePowerpoint", stimme: "pageStimme", skills: "pageSkills", einstellungen: "pageEinstellungen", werkzeuge: "pageWerkzeuge", agenten: "pageAgenten", hilfe: "pageHilfe"};
 let currentTab = "start";
 function showTab(t) {
   currentTab = t;
@@ -942,8 +957,70 @@ function showTab(t) {
   if (t === "charakter") renderCharakter();
   if (t === "wachstum") renderWachstum();
   if (t === "video") vsZeigen();
+  if (t === "powerpoint") ppZeigen(true);
   if (t === "skills") { $("#skillSuchFeld").focus(); wzZeigen(); }
   if (t === "einstellungen") { markTheme(); renderKeys(); handyZeigen().catch(() => {}); }
+}
+
+// ---------- PowerPoint (27.12.2026): dasselbe wie am Handy, hier mit Öffnen am Laptop ----------
+const tr = s => window.watsonTr ? window.watsonTr(s) : s;
+const PPL = {schoener: false, laeuft: false, uhr: null, r: null, wahl: {neu: localStorage.getItem("ppVorlage") || "", schoener: "morgenrot"}};
+function ppModus(schoener) {
+  PPL.schoener = schoener;
+  $("#ppNeu").classList.toggle("on", !schoener); $("#ppSchoener").classList.toggle("on", schoener);
+  $("#ppQuelleBox").style.display = schoener ? "" : "none";
+  $("#ppLektionBox").style.display = !schoener && $("#ppLektion").options.length > 1 ? "" : "none";
+  $("#ppText").placeholder = tr(schoener || $("#ppLektion").value ? "Besondere Wünsche (freiwillig), z. B. nur 15 Folien" : "Thema, Stichpunkte oder die ganze Predigt hier einfügen");
+  const w = PPL.wahl[schoener ? "schoener" : "neu"], v = $("#ppVorlage");
+  v.value = w; if (v.selectedIndex < 0) v.selectedIndex = 0;
+}
+async function ppZeigen(frisch) {
+  clearTimeout(PPL.uhr);
+  let r; try { r = await call("pp_liste", !!frisch); } catch (e) { $("#ppStand").textContent = e.message; return; }
+  PPL.r = r;
+  const wahl = l => l.map(v => `<option value="${esc(v.id)}">${esc(v.name)} · ${esc(v.datum)}</option>`).join("");
+  const q = $("#ppQuelle").value, l = $("#ppLektion").value;
+  $("#ppQuelle").innerHTML = wahl(r.vorlagen); if (q) $("#ppQuelle").value = q; if ($("#ppQuelle").selectedIndex < 0) $("#ppQuelle").selectedIndex = 0;
+  $("#ppLektion").innerHTML = `<option value="">–</option>` + r.lektionen.map(x => `<option value="${esc(x.id)}">${esc(x.titel)}</option>`).join(""); $("#ppLektion").value = l; if ($("#ppLektion").selectedIndex < 0) $("#ppLektion").value = "";
+  $("#ppVorlage").innerHTML = `<optgroup label="${esc(tr("Fertige Designs"))}">${r.designs.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join("")}</optgroup>` + (r.vorlagen.length ? `<optgroup label="${esc(tr("Genau wie meine PowerPoint"))}">${wahl(r.vorlagen)}</optgroup>` : "");
+  ppModus(PPL.schoener); ppListe(r); ppStand(r);
+}
+function ppListe(r) {
+  $("#ppListe").innerHTML = r.fertig.length ? r.fertig.map((f, i) => `<div class="row" style="padding:8px 0;border-top:1px solid var(--line);flex-wrap:nowrap"><span style="flex:1;min-width:0"><b>${esc(f.name)}</b><br><span class="muted small">${esc(f.datum)}</span></span>
+    <button data-ppo="${i}"><i class="ti ti-external-link"></i> Öffnen</button><button class="ghost" data-ppw="${i}" title="Löschen"><i class="ti ti-trash"></i></button></div>`).join("") : `<div class="muted small">Noch keine.</div>`;
+  $("#ppListe").querySelectorAll("[data-ppo]").forEach(b => b.onclick = () => call("pp_oeffnen", r.fertig[+b.dataset.ppo].datei).catch(e => status(e.message)));
+  $("#ppListe").querySelectorAll("[data-ppw]").forEach(b => b.onclick = async () => {
+    const f = r.fertig[+b.dataset.ppw];
+    if (!(await frage("PowerPoint löschen?", f.name, {ja: "Löschen"}))) return;
+    try { await call("pp_loeschen", f.datei); } catch (e) { status(e.message); }
+    ppZeigen();
+  });
+}
+function ppStand(r) {
+  clearTimeout(PPL.uhr);
+  const j = r.jobs.find(x => x.stand === "laeuft"), z = r.jobs[r.jobs.length - 1], s = $("#ppStand");
+  $("#ppLos").disabled = !!j;
+  if (j) { PPL.laeuft = true; s.textContent = `Die Folien entstehen … ${j.sekunden} s (meist 1–3 Minuten)`; PPL.uhr = setTimeout(ppWarten, 3000); return; }
+  s.textContent = !z ? "" : z.stand === "fehler" ? tr("Hat nicht geklappt:") + " " + z.text : tr("Fertig!") + (z.fehlt.length ? " " + tr("Diese Bibelstellen bitte prüfen:") + " " + z.fehlt.join(", ") : "");
+  if (PPL.laeuft) { PPL.laeuft = false; ppListe(r); if (z) status(z.stand === "fehler" ? "PowerPoint hat nicht geklappt" : "PowerPoint ist fertig"); }
+}
+async function ppWarten() { try { ppStand(await call("pp_liste", false)); } catch (e) { PPL.uhr = setTimeout(ppWarten, 5000); } }
+function ppStart() {
+  $("#ppNeu").onclick = () => ppModus(false); $("#ppSchoener").onclick = () => ppModus(true);
+  $("#ppLektion").onchange = () => ppModus(false);
+  $("#ppVorlage").onchange = e => { PPL.wahl[PPL.schoener ? "schoener" : "neu"] = e.target.value; if (!PPL.schoener) localStorage.setItem("ppVorlage", e.target.value); };
+  $("#ppOrdner").onclick = () => call("pp_ordner").catch(e => status(e.message));
+  $("#ppHolen").onclick = async () => {
+    try { const x = await call("pp_datei_waehlen"); if (!x.id) return;
+      if (PPL.schoener) { await ppZeigen(); $("#ppQuelle").value = x.id; } else { PPL.wahl.neu = x.id; localStorage.setItem("ppVorlage", x.id); await ppZeigen(); }
+    } catch (e) { $("#ppStand").textContent = e.message; }
+  };
+  $("#ppLos").onclick = async () => {
+    $("#ppLos").disabled = true; $("#ppStand").textContent = "";
+    const d = {vorlage: $("#ppVorlage").value, lebendig: $("#ppLeb").checked}, text = $("#ppText").value, lek = $("#ppLektion").value;
+    if (PPL.schoener) Object.assign(d, {quelle: $("#ppQuelle").value, inhalt: text}); else if (lek) Object.assign(d, {lektion: lek, wunsch: text}); else d.inhalt = text;
+    try { await call("pp_neu", d); PPL.laeuft = true; ppWarten(); } catch (e) { $("#ppLos").disabled = false; $("#ppStand").textContent = e.message; }
+  };
 }
 
 async function save(part) { await api("/api/config", part); }
@@ -2641,6 +2718,7 @@ async function init() {
   call("omega_status").then(r => { if (r && r.installiert) document.querySelector('#tabs [data-tab="omega"]').style.display = ""; }).catch(() => {});
   document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => showTab(b.dataset.go));
   $("#newChat").onclick = newChat;
+  ppStart();
   $("#openTools").onclick = () => showTab("werkzeuge");
   $("#openTeam").onclick = () => showTab("agenten");
   $("#sendBtn").onclick = () => send(false);

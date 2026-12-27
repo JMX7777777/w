@@ -2506,6 +2506,42 @@ class Api:
             return {"error": f"Die Omega-Bibel-App konnte nicht starten: {e}"}
         return {"ok": True}
 
+    # ---------- PowerPoint am Laptop (praesentation.py) ----------
+    def pp_liste(self, frisch=False):
+        import schule
+        lek = schule.lektionen().get("lektionen") or []
+        return {**praesentation.uebersicht(bool(frisch)), "lektionen": [{"id": x.get("id"), "titel": x.get("titel")} for x in lek]}
+
+    def pp_neu(self, d):
+        d = d if isinstance(d, dict) else {}
+        return praesentation.starten(str(d.get("inhalt") or "")[:200000], str(d.get("vorlage") or ""), str(d.get("wunsch") or ""),
+                                     str(d.get("lektion") or ""), quelle=str(d.get("quelle") or ""), lebendig=d.get("lebendig") is not False)
+
+    def pp_loeschen(self, datei):
+        return praesentation.loeschen(datei)
+
+    def pp_oeffnen(self, datei):
+        import os
+        p = praesentation.datei_pfad(datei)
+        if not p:
+            return {"error": "Diese PowerPoint gibt es nicht mehr."}
+        try:
+            os.startfile(str(p))
+        except OSError:
+            return {"error": "Windows konnte die Datei nicht öffnen. Ist PowerPoint installiert?"}
+        return {"ok": True}
+
+    def pp_ordner(self):
+        import os
+        praesentation.ORDNER.mkdir(parents=True, exist_ok=True)
+        os.startfile(str(praesentation.ORDNER))
+        return {"ok": True}
+
+    def pp_datei_waehlen(self):
+        """Eine PowerPoint von irgendwo auf dem Laptop als Vorlage oder Quelle nehmen."""
+        r = self._dialog(typen=("PowerPoint (*.pptx;*.potx)",))
+        return praesentation.aufnehmen(r[0]) if r else {}
+
     # ---------- Watson auf dem Handy ----------
     def handy_status(self):
         return {"pin_gesetzt": handy.pin_gesetzt(), "server": bool(handy._server), "port": handy.PORT,

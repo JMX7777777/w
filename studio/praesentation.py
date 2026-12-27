@@ -110,6 +110,28 @@ def vorlagen(frisch=False):
     return _liste["daten"]
 
 
+def aufnehmen(pfad):
+    """Am Laptop gewählte Datei: liegt sie außerhalb der durchsuchten Ordner, kommt eine Kopie in die Ablage. Das Original bleibt unberührt."""
+    p = Path(str(pfad))
+    try:
+        gross = p.stat().st_size
+    except OSError:
+        return {"error": "Diese Datei finde ich nicht."}
+    if p.suffix.lower() not in (".pptx", ".potx") or not 0 < gross <= MAX_BYTES:
+        return {"error": "Bitte eine PowerPoint-Datei (.pptx oder .potx) bis 80 MB wählen."}
+    if not any(v["id"] == _id(p) for v in vorlagen(True)):
+        ziel = pfade.ABLAGE / "vom-handy"
+        ziel.mkdir(parents=True, exist_ok=True)
+        inhalt, i, neu = p.read_bytes(), 2, ziel / p.name
+        while neu.exists() and neu.read_bytes() != inhalt:
+            neu, i = ziel / f"{p.stem} ({i}){p.suffix}", i + 1
+        neu.write_bytes(inhalt)
+        p = neu
+        vorlagen(True)
+    v = next((v for v in vorlagen() if v["id"] == _id(p)), None)
+    return {"id": v["id"], "name": v["name"]} if v else {"error": "Diese PowerPoint konnte ich nicht übernehmen."}
+
+
 def designs():
     return [{"id": k, "name": n} for k, n in DESIGN_NAMEN.items() if (DESIGNS / f"{k}.pptx").exists()]
 
