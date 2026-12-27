@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import bibel
 import gehirn_wacht
+import glaubensquellen
 import pfade
 
 DATEI = pfade.DATEN / "bibel_warum.json"
@@ -30,8 +31,9 @@ was hier geschieht. Suche dafür im Internet.
 
 Regeln:
 - NUR Fakten. Keine Auslegung, keine Predigt, keine Anwendung, keine Meinung von Theologen, keine Lehraussagen.
-- Bevorzuge antike Quellen (Josephus, Tacitus, Inschriften), Museen, Universitäten und Lexika. Keine Predigt-, Andachts-
-  oder Kommentarseiten.
+- Bevorzuge bibeltreue Seiten zur biblischen Archäologie und Geschichte (z. B. biblearchaeologyreport.com, biblearchaeology.org,
+  christiananswers.net, bible-history.com, ccel.org), antike Quellen im Wortlaut (Josephus, Tacitus, Inschriften) und Museen.
+  Keine Predigt-, Andachts- oder Kommentarseiten. NIE Wikipedia oder eine Kopie davon; sie wird vom Programm verworfen.
 - Jeder Punkt braucht einen Beleg: entweder eine Bibelstelle, in der es ausdrücklich steht, oder eine Internetseite mit
   einem WÖRTLICHEN Zitat (12 bis 50 Wörter, in der Sprache der Seite, genau kopiert, ohne Auslassungen). Das Zitat
   soll alles enthalten, was dein Satz behauptet.
@@ -77,7 +79,10 @@ def stand(code, kap, vers, ue=None):
         return {"laeuft": True}
     if j:
         return {"error": j[8:]}
-    return _laden().get(s) or {}
+    alt = _laden().get(s) or {}
+    if any(glaubensquellen.ist_wiki(p.get("url")) for p in alt.get("punkte", [])):
+        return {}                    # alte Antwort mit Wikipedia: neu suchen lassen
+    return alt
 
 
 def _umgebung(zitat, seite, rand=110):
@@ -100,7 +105,7 @@ def _pruefen(punkte, seite):
     """Nur Punkte behalten, deren Beleg wirklich da ist. -> (gute, wie viele verworfen)"""
     import schule
     punkte = [p for p in punkte if isinstance(p, dict) and str(p.get("satz") or "").strip()][:6]
-    urls = {str(p.get("url") or "") for p in punkte if p.get("url")}
+    urls = {str(p.get("url") or "") for p in punkte if p.get("url") and not glaubensquellen.ist_wiki(p["url"])}
 
     def holen(u):
         try:
@@ -113,7 +118,7 @@ def _pruefen(punkte, seite):
     for p in punkte:
         kurz = {"satz": str(p["satz"]).strip()[:500]}
         url, zitat = str(p.get("url") or ""), str(p.get("zitat") or "")
-        rundum = _umgebung(zitat, seiten.get(url, "")) if url else ""
+        rundum = _umgebung(zitat, seiten.get(url, "")) if url and not glaubensquellen.ist_wiki(url) else ""
         if rundum:
             gut.append({**kurz, "url": url, "seite": str(p.get("seite") or "")[:120], "zitat": zitat[:400], "_rundum": rundum})
             continue

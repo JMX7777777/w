@@ -30,7 +30,7 @@ Umgewandelt mit tools/bibel_daten.py bibliothek. Änderungen an CC-BY-SA-Daten (
 
 Karte (karte.json.gz): Natural Earth 1:10m Land, Seen, Flüsse – gemeinfrei (naturalearthdata.com), zugeschnitten mit tools/bibel_daten.py karte.
 Zeitleiste: Ereignisse aus Theographic Bible Metadata (CC BY-SA 4.0). Deren Jahreszahlen (Ussher) und die Easton-Texte werden seit 26.12.2026 nicht mehr gezeigt.
-Geschichtliche Belege und Zeit der Bücher (geschichte.json): eigene Texte, 26.12.2026, Angaben mit Wikipedia-Artikeln und den genannten Quellen abgeglichen.
+Geschichtliche Belege und Zeit der Bücher (geschichte.json): eigene Texte, 26.12.2026, Angaben mit den genannten Quellen und den verlinkten Seiten abgeglichen (27.12.2026).
 Namen (namen_fakten.json.gz): Bedeutung und Sachangaben aus TBESH (STEPBible, CC BY 4.0), übersetzt und gekürzt; Bedeutungen neutestamentlicher Namen eigene Ergänzung.
 - eBible.org eng-kjv2006 (King James Version, Public Domain): Kennzeichnung der Worte Jesu (\wj) -> jesus_kjv.json.gz; Übertragung auf Menge/Luther/Omega durch Walter.
 

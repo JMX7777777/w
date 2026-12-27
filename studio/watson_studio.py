@@ -20,6 +20,7 @@ einbau_retter.retten_beim_start()   # (nur Standardbibliothek – läuft, bevor 
 
 import webview
 
+import glaubensquellen
 import namen
 from gedaechtnis_db import Memory
 from mcp_hub import McpHub
@@ -999,6 +1000,8 @@ def fenstertitel(cfg):
     return ((cfg.get("charakter") or {}).get("name") or "").strip()[:40] or "W"
 
 
+glaubensquellen.NOTIZ = MEMORY_DIR / "ueber-glaube.md"
+glaubensquellen.AKTIV = lambda: (load_config().get("charakter") or {}).get("vorlage") == "christlich"
 namen.holen = lambda: (load_config().get("charakter") or {}).get("name")
 
 

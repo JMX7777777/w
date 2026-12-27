@@ -20,6 +20,7 @@ import urllib.parse
 import urllib.request
 
 import pfade
+import glaubensquellen
 import leerlauf
 import lernbuch
 import rezepte
@@ -137,7 +138,7 @@ LETZTE_SUCHE = {"maschine": ""}
 def _treffer_aufnehmen(out, titel, href, anzahl):
     if href.startswith("//"):
         href = "https:" + href
-    if not href.startswith("http") or "y.js" in href or any(g in href for g in _GESPERRT):
+    if not href.startswith("http") or "y.js" in href or any(g in href for g in _GESPERRT) or glaubensquellen.ist_wiki(href):
         return
     if href not in [u for _, u in out] and len(out) < anzahl:
         out.append((titel[:150], href))
@@ -203,11 +204,21 @@ def _mojeek(frage, anzahl):
 SUCHMASCHINEN = (("DuckDuckGo", _ddg), ("Bing", _bing), ("Mojeek", _mojeek), ("DuckDuckGo Lite", _ddg_lite))
 
 
+def _passend(frage, treffer):
+    """Bing liefert Programmen manchmal reinen Unsinn (27.12.2026 gesehen: „Dan Mohler“ -> Tauchversicherung DAN).
+    Behalten wird nur, wo mindestens zwei Suchwörter (oder das einzige) in Titel oder Adresse stehen."""
+    worte = {x for x in re.findall(r"\w{3,}", frage.lower())}
+    noetig = min(2, len(worte))
+    return [t for t in treffer if sum(x in urllib.parse.unquote(f"{t[0]} {t[1]}").lower() for x in worte) >= noetig]
+
+
 def internet_suchen(frage, anzahl=6):
     """Sucht im Internet – probiert mehrere Suchmaschinen nacheinander (eine blockt manchmal) -> [(Titel, Adresse)]."""
     for name, maschine in SUCHMASCHINEN:
         try:
             out = maschine(frage[:250], anzahl)
+            if name == "Bing":
+                out = _passend(frage, out)
         except Exception:
             out = []
         if out:
@@ -256,7 +267,11 @@ def _suchbegriffe(frage):
 def _internet(frage, max_quellen=3):
     """Sucht im Internet und liest die besten Seiten -> Liste von (Titel, Text, Adresse)."""
     out = []
-    treffer = internet_suchen(_suchbegriffe(frage)) if "frage" in H else []
+    begriffe = _suchbegriffe(frage) if "frage" in H else ""
+    if glaubensquellen.ist_glaube(frage):                 # christliche Seiten zuerst; Predigt-Videos liest nur die Suche im Gespräch
+        treffer = [t for t in glaubensquellen.treffer(begriffe or frage) if "youtube.com" not in t[1]]
+    else:
+        treffer = internet_suchen(begriffe) if begriffe else []
     if not treffer:
         treffer = internet_suchen(frage)
     for titel, url in treffer:
