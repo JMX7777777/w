@@ -63,7 +63,9 @@ Er hört zu, spricht, merkt sich Dinge für dich, kann deinen Bildschirm lesen u
 - **n8n ohne Cloud (neu)**: n8n läuft auf Wunsch nur auf deinem Laptop, ohne Konto und ohne Kontakt zum Hersteller. Beschreib in der Code-Werkstatt, was automatisch passieren soll; W prüft den Ablauf auf typische Fehler (fehlender Auslöser, tote Verbindungen, falsche Ausdrücke, Schlüssel im Text), bevor er eingespielt wird.
 - **Gehirn-Wacht (neu)**: Alle 14 Tage sucht W nach einem wirklich guten lokalen Gehirn für den Laptop, prüft jeden Beleg selbst nach und meldet sich nur, wenn alles passt. Installiert wird nichts. Braucht Claude Code und läuft bisher nur auf Laptops mit Snapdragon X Plus.
 - **KI-Rangliste (neu)**: W testet die kostenlosen KIs regelmäßig selbst – Programmieren, Denken, Erreichbarkeit – und ordnet danach, wen er zuerst fragt.
-- **Liest Dokumente (neu)**: PDF, Word, Excel und PowerPoint.
+- **Macht PowerPoint (neu)**: Aus einer Predigt, einem Thema oder einer Lektion wird eine bearbeitbare Präsentation – in einem von drei eigenen Designs oder im Stil einer PowerPoint, die du schon hast. Den Wortlaut der Bibelstellen setzt das Programm ein, nicht die KI.
+- **Bibel mit Fakten statt Kommentaren (neu)**: Der Knopf „Hintergrund“ zeigt zum Vers, wann, wo und wer, die Bedeutung der Namen und geschichtliche Belege mit Quelle. „Warum war das so?“ sucht Sitten und Umstände im Internet und zeigt nur, was sich in der Quelle wiederfinden lässt (braucht Claude Code). Dazu ein Lesemodus im Vollbild.
+- **Liest Dokumente**: PDF, Word, Excel und PowerPoint.
 - **Arbeitet, wenn du ihn nicht brauchst (neu)**: Aufgaben laufen, wenn W gerade frei ist. Fragst du etwas, hast du Vorrang.
 
 ## Installation
