@@ -207,7 +207,8 @@ def massstab_text(cfg):
 def waechter_einrichten(cfg):
     """Listen und Namen für den Datenschutz-Wächter aus den Einstellungen übernehmen."""
     c = cfg.get("charakter") or {}
-    waechter.setze_listen(cfg.get("waechter_frei") or [], cfg.get("waechter_schuetzen") or [])
+    waechter.setze_listen((cfg.get("waechter_frei") or []) + list(glaubensquellen.lehrer()),   # öffentliche Prediger aus der eigenen Notiz sind kein Geheimnis
+                           cfg.get("waechter_schuetzen") or [])
     waechter.setze_assistent(c.get("name") or "Watson")
     nutzer = (c.get("nutzer") or "").strip()
     waechter.setze_namensquelle(lambda: [nutzer] if nutzer else [])
@@ -2154,6 +2155,15 @@ class Api:
         zeit_merken("Kontext", time.time() - t_kontext)
         seen = []
         look = payload.get("look")
+        predigt = not look and (youtube.ist_youtube(text) or bool(glaubensquellen.genannt(text)))
+        if predigt and cfg.get("use_tools", True) and not youtube.ist_youtube(text):
+            # Prediger aus der eigenen Notiz genannt: gleich selbst suchen und lesen – kleine Gehirne vergessen das sonst (27.12.2026)
+            stich = glaubensquellen.stichworte(text)
+            gelesen = suche.suchen(stich, 2)
+            protokoll(suche.NAME, {"suchbegriffe": stich, "seiten": 2}, gelesen)
+            system += ("\n\nDU HAST FÜR DIESE FRAGE SCHON IM INTERNET GESUCHT UND GELESEN. Antworte aus diesen Texten, wenn sie zur Frage passen; "
+                       "fehlt etwas, such oder lies weiter:\n" + gelesen)
+            seen = [f"🔎 Predigten und christliche Seiten gelesen: {stich}"]
         if look:
             # Der Nutzer hat selbst auf „Bildschirm“ bzw. „Foto“ geklickt -> sofort, ohne Nachfrage
             try:
@@ -2196,11 +2206,14 @@ class Api:
             elif chatgpt_plan.bereit(cfg):
                 brain = chatgpt_plan.modell_id(cfg)
                 grund = f"{dirigent.NAMEN.get(kat, kat)} → 💬 dein ChatGPT-Plan ({cfg.get('chatgpt_modell')})"
+            if predigt and not claude_code.ist_claude(brain) and claude_code.fuer_texte(cfg):
+                brain = claude_code.PREFIX + "sonnet"      # gutes Deutsch aus rohem Predigt-Text: das eigene Abo, nur für diese Antwort
+                grund = "Predigt wiedergeben → 🟠 dein Claude-Abo"
             gewaehlt = brain
             seen.append("🎼 Dirigent: " + grund)
             if claude_code.ist_claude(brain) and claude_code.fast_leer_hinweis():
                 seen.append(claude_code.fast_leer_hinweis())
-        n = rat_anzahl_fuer(cfg, payload, kat)
+        n = 0 if predigt else rat_anzahl_fuer(cfg, payload, kat)
         if n > 0 and not getattr(self, "_stop", False):
             answers, asked = self._council(cfg, [{"role": "system", "content": system}] + history, n)
             seen.append(f"🧠 Gehirn-Rat: {len(answers)} von {asked} weiteren Gehirnen haben geantwortet")

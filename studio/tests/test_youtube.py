@@ -22,7 +22,7 @@ def _falsches_youtube(monkeypatch, text, zaehler=None):
 
 def test_kurzes_video_kommt_ganz_ohne_teile(monkeypatch):
     _falsches_youtube(monkeypatch, [SATZ] * 3)
-    r = youtube.lesen("dQw4w9WgXcQ")
+    r = youtube.lesen("dQw4w9WgXcQ").replace(youtube.BOTSCHAFT, "")
     assert "Teil" not in r and "gekürzt" not in r
     assert r.count("Das ist ein Satz") == 3
 
@@ -85,3 +85,22 @@ def test_youtube_teile_werden_beim_weiterarbeiten_nicht_vergessen():
     werkzeug_auswahl.kuerzen(msgs)
     assert msgs[0]["content"] == yt                 # Video-Text bleibt ganz
     assert "gekürzt" in msgs[1]["content"]          # anderes wird weiter gekürzt
+
+
+def test_original_statt_kuenstlicher_uebersetzung():
+    spuren = [{"languageCode": "de", "kind": "asr"}, {"languageCode": "en", "kind": "asr"}]
+    liste = {"audioTracks": [{"audioTrackId": "de-DE.10"}, {"audioTrackId": "en-US.4"}]}
+    assert youtube._original(liste) == "en"
+    assert youtube._spur_waehlen(spuren, "de", "en")["languageCode"] == "en"
+    # echte deutsche Untertitel (von Menschen) bleiben erste Wahl
+    assert "kind" not in youtube._spur_waehlen(spuren + [{"languageCode": "de"}], "de", "en")
+
+
+def test_ohne_uebersetzte_tonspur_wie_bisher():
+    assert youtube._original({}) == "" and youtube._original({"audioTracks": [{"audioTrackId": "en.4"}]}) == ""
+    assert youtube._spur_waehlen([{"languageCode": "en", "kind": "asr"}, {"languageCode": "de", "kind": "asr"}], "")["languageCode"] == "de"
+
+
+def test_text_bringt_anweisung_fuer_die_botschaft_mit(monkeypatch):
+    _falsches_youtube(monkeypatch, "Liebe " * 50)
+    assert youtube.BOTSCHAFT in youtube.lesen("https://youtu.be/abcdefghijk")

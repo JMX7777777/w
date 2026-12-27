@@ -78,6 +78,13 @@ def aktiv(cfg=None):
     return bool(cfg.get("claude_code_an")) and cfg.get("claude_code_status") != "anmelden" and bool(finden())
 
 
+def fuer_texte(cfg=None):
+    """Für einzelne Schreibarbeiten (Predigt wiedergeben, 27.12.2026): das eigene Claude-Abo auch dann nehmen, wenn es im Gespräch
+    nicht das Hauptgehirn ist – wie schon bei Kundengespräch und Bibel. Nicht abgemeldet, nicht in einer Pause."""
+    cfg = cfg or _cfg()
+    return cfg.get("claude_code_status") != "anmelden" and (cfg.get("claude_code_pause_bis") or 0) < time.time() and bool(finden())
+
+
 def bereit(cfg=None):
     """Darf Watson jetzt Claude Code fragen? (aktiv und nicht in einer Pause wegen Grenze/Störung)"""
     cfg = cfg or _cfg()

@@ -86,3 +86,26 @@ def test_ohne_suchmaschine_predigten_aus_der_notiz(notiz, monkeypatch):
 def test_belege_ohne_wikipedia():
     fakten = json.loads((Path(g.__file__).parent / "bibel" / "geschichte.json").read_text(encoding="utf-8"))["fakten"]
     assert not [f["titel"] for f in fakten if g.ist_wiki(f.get("link"))]
+
+
+def test_stichworte_aus_der_frage():
+    assert g.stichworte("Was sagt Dan Mohler über die Liebe?") == "Dan Mohler Liebe"
+    assert g.stichworte("Was ist das?") == "Was ist das?"
+
+
+def test_waechter_laesst_gott_stehen_und_schuetzt_menschen(monkeypatch):
+    import waechter
+    monkeypatch.setattr(waechter, "_modell_personen", lambda t: [])
+    namen = ["God", "Jesus Christ", "Christ Jesus", "Holy Spirit", "Jesus Moreno", "Erika Beispiel"]
+    werte = {f.wert for f in waechter.finde("God, Jesus Christ, Christ Jesus, Holy Spirit; Jesus Moreno; Erika Beispiel", waechter.Sitzung("test"), namen)}
+    assert "Jesus Moreno" in werte and "Erika Beispiel" in werte
+    assert not werte & {"God", "Jesus Christ", "Christ Jesus", "Holy Spirit", "Jesus", "Christ"}
+
+
+def test_claude_fuer_texte_nur_wenn_angemeldet_und_nicht_in_pause(monkeypatch):
+    import time
+    import claude_code
+    monkeypatch.setattr(claude_code, "finden", lambda: "claude")
+    assert claude_code.fuer_texte({"claude_code_an": False})
+    assert not claude_code.fuer_texte({"claude_code_status": "anmelden"})
+    assert not claude_code.fuer_texte({"claude_code_pause_bis": time.time() + 99})

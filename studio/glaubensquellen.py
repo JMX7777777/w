@@ -49,6 +49,16 @@ def genannt(frage):
     return [n for n in lehrer() if n.lower() in f]
 
 
+_FUELL = re.compile(r"\b(was|wie|wo|warum|sagt|sagte|lehrt|lehrte|predigt|predigte|meint|denkt|über|zu|zum|zur|von|vom|die|der|das|den|dem|ein|eine|einer|"
+                    r"mir|bitte|gib|zeig|such|suche|finde|hol|botschaft|aus|auf|deutsch|und|ist|es|hat|in)\b", re.I)
+
+
+def stichworte(frage):
+    """„Was sagt Dan Mohler über die Liebe?“ -> „Dan Mohler Liebe“"""
+    kurz = " ".join(re.sub(r"[?!.,;:„“\"]", " ", _FUELL.sub(" ", str(frage))).split())
+    return kurz or str(frage)
+
+
 def ist_glaube(frage):
     return bool((AKTIV() or _notiz()) and (_WORTE.search(str(frage)) or genannt(frage)))
 
@@ -135,4 +145,5 @@ def treffer(frage, anzahl=8):
 HINWEIS = ("GLAUBENSFRAGE: Zuerst zählt, was in der Bibel steht – nenne die Stellen. Danach helfen christliche Quellen. Sag dazu, "
            "wer etwas lehrt („Derek Prince lehrt …“), und stelle es nie als Bibeltext hin. Lege niemandem Worte in den Mund, die du nicht "
            "gelesen hast. Widerspricht eine Lehre der Bibel, sag das freundlich (Apg 17,11). Wikipedia ist keine Quelle. "
+           "Von einer Predigt hast du hier nur den ersten Teil: Will der Nutzer ihre Botschaft, lies sie ganz mit watson__youtube_lesen. "
            "Geht es um Krankheit: Rate nie davon ab, zum Arzt zu gehen oder Medikamente zu nehmen.")
