@@ -173,7 +173,7 @@ def projekt_loeschen(pid):
     except ValueError as e:
         return {"error": str(e)}
     if pid == N8N or _ist_walter(p):
-        return {"error": "Das ist Walters eigenes Programm. Du kannst es nur aus der Liste nehmen."}
+        return {"error": "Das ist Watsons eigenes Programm. Du kannst es nur aus der Liste nehmen."}
     nummern = [a["nr"] for a in _laden()["aufgaben"] if a["projekt"] == pid]
     if any(nr in _laeuft for nr in nummern):
         return {"error": "In diesem Projekt arbeitet gerade eine KI. Halte sie zuerst an."}
@@ -285,7 +285,7 @@ def _prompt(text, n8n, erste):
               if n8n else
               "Lies zuerst README oder CLAUDE.md, falls vorhanden. Gibt es Tests, dann ergänze passende und lass sie laufen "
               "(python -m pytest). Halte dich an den Stil des Projekts und ändere nur, was die Aufgabe braucht. "
-              "Eine Webseite muss am Handy gut aussehen und ohne Internet laufen; der Nutzer öffnet sie dort in Walter mit „Seite ansehen“.")
+              "Eine Webseite muss am Handy gut aussehen und ohne Internet laufen; der Nutzer öffnet sie dort in Watson mit „Seite ansehen“.")
     return ("Du bist ein sehr guter Programmierer und hilfst jemandem, der selbst kein Programmierer ist. Du arbeitest in einer KOPIE des Projekts "
             f"(dieser Ordner); nur hier darfst du Dateien ändern.\n{regeln}\nVeröffentliche nichts, lösche keine Daten des Nutzers. Ist etwas "
             "Wichtiges unklar, frag nach, statt zu raten. Ist es nur eine Frage, beantworte sie, ohne etwas zu ändern.\nAntworte am Ende auf Deutsch, "

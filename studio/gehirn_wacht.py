@@ -101,14 +101,14 @@ def stand():
 
 
 # ---------------- Claude sucht ----------------
-def _claude(auftrag, starten=subprocess.run, timeout=1500):
+def _claude(auftrag, starten=subprocess.run, timeout=1500, modelle=None):
     """Claude Code mit Internet-Suche, sonst ohne Werkzeuge. -> Text (oder RuntimeError mit Grund)"""
     exe = claude_code.finden()
     if not exe:
         raise RuntimeError("Claude Code fehlt")
     env = {k: v for k, v in os.environ.items() if k not in claude_code.ENTFERNEN}
     grund = ""
-    for modell in MODELLE:
+    for modell in modelle or MODELLE:
         args = [exe, "-p", "--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch", "WebFetch",
                 "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--model", modell,
                 "--output-format", "json"]

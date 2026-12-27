@@ -4,7 +4,7 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Studio = Join-Path (Split-Path -Parent $Root) "studio"
 $Bau = Join-Path $Root "bau"; $Prog = Join-Path $Bau "programm"; $Aus = Join-Path $Root "Ausgabe"
-$Version = "1.12." + (Get-Date -Format "yyMMdd")
+$Version = "1.13." + (Get-Date -Format "yyMMdd")
 Remove-Item $Bau -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $Prog, $Aus | Out-Null
 $utf8bom = New-Object System.Text.UTF8Encoding($true)
@@ -27,6 +27,7 @@ foreach ($o in "hermes-linux", "n8n-linux") {
     }
 }
 Copy-Item (Join-Path $Studio "eigene-stimme") (Join-Path $Prog "eigene-stimme") -Recurse   # Anleitung + Einrichtung eigene Stimme
+Copy-Item (Join-Path $Studio "folien-design") (Join-Path $Prog "folien-design") -Recurse   # eigene PowerPoint-Designs
 Copy-Item (Join-Path $Studio "bibel") (Join-Path $Prog "bibel") -Recurse   # Menge-Bibel 1939 + Lutherbibel 1912 (gemeinfrei) zum Nachschlagen offline
 [IO.File]::WriteAllText((Join-Path $Prog "deinstallieren.ps1"), [IO.File]::ReadAllText((Join-Path $Root "deinstallieren.ps1")), $utf8bom)
 # Sicherheits-Prüfung: nichts Persönliches im Paket

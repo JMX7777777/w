@@ -331,6 +331,8 @@ function Install {
     Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -like "*$Ziel*" } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     New-Item -ItemType Directory -Force $Ziel, $Daten | Out-Null
+    # Seit 1.13 gibt es keine Prediger-Kommentare mehr: Reste einer älteren Version entfernen (nur Programm-Dateien)
+    Remove-Item (Join-Path $Ziel "bibel\kommentare") -Recurse -Force -ErrorAction SilentlyContinue
     Say (L "s_copy") 3
     Expand-Archive -Path (Join-Path $Quelle "watson-programm.zip") -DestinationPath $Ziel -Force
     Copy-Item (Join-Path $Quelle "uv.exe") (Join-Path $Ziel "uv.exe") -Force

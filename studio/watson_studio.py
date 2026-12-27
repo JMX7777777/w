@@ -20,6 +20,8 @@ einbau_retter.retten_beim_start()   # (nur Standardbibliothek – läuft, bevor 
 
 import webview
 
+import glaubensquellen
+import namen
 from gedaechtnis_db import Memory
 from mcp_hub import McpHub
 from bildschirm_text import read_screen
@@ -52,6 +54,7 @@ import claude_code
 import werkzeug_wahl
 import erfinder
 import ki_test           # Gratis-KIs prüfen und einordnen (25.12.2026)
+import praesentation     # PowerPoint aus Predigt oder Thema, auch im Stil einer eigenen Vorlage (27.12.2026)
 import kundengespraech   # Gespräche mit Kunden mitschreiben und auswerten (25.12.2026)
 import codewerkstatt     # Projekte und n8n-Abläufe mit einer Programmier-KI (25.12.2026)
 import leerlauf          # Aufgaben im Leerlauf, Fragen haben Vorrang (25.12.2026)
@@ -205,7 +208,8 @@ def massstab_text(cfg):
 def waechter_einrichten(cfg):
     """Listen und Namen für den Datenschutz-Wächter aus den Einstellungen übernehmen."""
     c = cfg.get("charakter") or {}
-    waechter.setze_listen(cfg.get("waechter_frei") or [], cfg.get("waechter_schuetzen") or [])
+    waechter.setze_listen((cfg.get("waechter_frei") or []) + list(glaubensquellen.lehrer()),   # öffentliche Prediger aus der eigenen Notiz sind kein Geheimnis
+                           cfg.get("waechter_schuetzen") or [])
     waechter.setze_assistent(c.get("name") or "Watson")
     nutzer = (c.get("nutzer") or "").strip()
     waechter.setze_namensquelle(lambda: [nutzer] if nutzer else [])
@@ -593,11 +597,10 @@ def selbstauskunft(cfg, brain):
         if brain in (dirigent.ID, RANK_ID):
             name = "ein kostenloses Gehirn aus deiner Rangliste" if cfg.get("nur_gratis", True) else "ein Gehirn aus deiner Rangliste"
         ich = ((cfg.get("charakter") or {}).get("name") or "Watson").strip()[:40]
-        programm = "" if ich == "W" else " (das Programm heißt W)"
         werkstatt = ("Claude ist die Werkstatt, die dich baut, und gerade auch dein Gehirn (über Claude Code des Nutzers)."
                      if claude_code.ist_claude(brain) else "Claude ist die Werkstatt, die dich baut, aber nicht dein Gehirn.")
         return (f"\n\nÜBER DICH SELBST (wahr, aus deinen Einstellungen): {kosten} Diese Antwort schreibt: {name}. "
-                f"Du bist {ich}{programm}, ein eigenes Programm auf dem Laptop – nicht Claude, nicht ChatGPT. " + werkstatt)
+                f"Du bist {ich}, ein eigenes Programm auf dem Laptop – nicht Claude, nicht ChatGPT. " + werkstatt)
     except Exception:
         return ""
 
@@ -968,6 +971,7 @@ def _ablauf_eintragen(name, pfad):
         save_config(cfg)
 
 
+praesentation.init(fertig=lambda titel, text: handy.melden({"art": "powerpoint", "titel": "🎬 " + titel, "text": text}))
 codewerkstatt.init(projekte=lambda: load_config().get("werkstatt_ordner") or Path.home() / "Code", n8n=n8n_hub, melden=handy.melden,
                    massstab=lambda: massstab_text(load_config()), ablauf_merken=_ablauf_eintragen,
                    schluessel=lambda: load_config().get("api_key"),
@@ -997,6 +1001,11 @@ claude_code.init(load_config=load_config, save_config=save_config, daten=pfade.D
 def fenstertitel(cfg):
     """Fenstertitel = Name der Assistentin (z. B. „Wanda“); ohne Namen „W“."""
     return ((cfg.get("charakter") or {}).get("name") or "").strip()[:40] or "W"
+
+
+glaubensquellen.NOTIZ = MEMORY_DIR / "ueber-glaube.md"
+glaubensquellen.AKTIV = lambda: (load_config().get("charakter") or {}).get("vorlage") == "christlich"
+namen.holen = lambda: (load_config().get("charakter") or {}).get("name")
 
 
 def fenstertitel_setzen(name):
@@ -1567,7 +1576,7 @@ class Api:
         cfg = load_config()
         st = vertrauen.stufe(cfg)
         user = (cfg.get("charakter") or {}).get("nutzer") or "du"
-        if fullname in ("watson__wachstum_bericht", auftraege.NAME, suche.NAME, youtube.NAME):   # nur lesen bzw. nur recherchieren
+        if fullname in ("watson__wachstum_bericht", auftraege.NAME, suche.NAME, youtube.NAME, praesentation.NAME):   # nur lesen, nur recherchieren bzw. nur eine neue Datei im eigenen Ordner
             return True
         if fullname == FLOW_SAVE_TOOL["function"]["name"]:       # Abläufe ohne Nachfrage startbar machen: nur mit Zustimmung
             return self._frage("🔁 Ablauf in deine Liste eintragen?",
@@ -1749,7 +1758,7 @@ class Api:
         plan = [PLAN_TOOL] if (hands and vertrauen.stufe(cfg_now) == 2) else []
         sysw = systemw.TOOLS if cfg_now.get("use_system") else []
         tools = (HUB.openai_tools() + ([READ_TOOL, SCREEN_TOOL] if screen else []) + hands + plan + flows + sysw +
-                 selbst.TOOLS + [meinungsbuch.TOOL, bibel.TOOL, suche.TOOL, youtube.TOOL, rezepte.TOOL, werkzeug_wahl.TOOL, erfinder.TOOL] + ([auftraege.TOOL] if screen else [])) if use_tools else []
+                 selbst.TOOLS + [meinungsbuch.TOOL, bibel.TOOL, suche.TOOL, youtube.TOOL, rezepte.TOOL, werkzeug_wahl.TOOL, erfinder.TOOL] + ([auftraege.TOOL, praesentation.TOOL] if screen else [])) if use_tools else []
         # Werkzeuge nach Bedarf (21.11.2026): große Gruppen nur, wenn sie zur Frage passen – spart viele Tokens.
         # Fehlt etwas, holt das Gehirn die Gruppe selbst (watson__werkzeuge_holen).
         weg = {}
@@ -1766,7 +1775,7 @@ class Api:
         if use_tools and nur_werkzeuge is not None:
             extra += suche.HINWEIS + youtube.HINWEIS
         elif use_tools:
-            extra += selbst.HINWEIS + meinungsbuch.HINWEIS + suche.HINWEIS + erfinder.HINWEIS + (auftraege.HINWEIS if screen else "")
+            extra += selbst.HINWEIS + meinungsbuch.HINWEIS + suche.HINWEIS + erfinder.HINWEIS + (auftraege.HINWEIS + praesentation.HINWEIS if screen else "")
             if any(youtube.ist_youtube(m.get("content") if isinstance(m.get("content"), str) else "") for m in messages[-3:]):
                 extra += youtube.HINWEIS          # nur wenn ein YouTube-Link im Gespräch ist (spart Tokens)
         if any(t["function"]["name"].startswith("n8n-baukasten__") for t in tools):
@@ -1959,6 +1968,8 @@ class Api:
                             result = erfinder.run(args, selbst.wunsch_merken)
                         elif name == bibel.NAME:
                             result = bibel.werkzeug(args)
+                        elif name == praesentation.NAME:
+                            result = praesentation.werkzeug(args)
                         elif name == youtube.NAME:
                             result = youtube.lesen(args.get("adresse", ""), args.get("sprache", ""), args.get("teil", 1))
                         elif name == suche.NAME:
@@ -2148,6 +2159,15 @@ class Api:
         zeit_merken("Kontext", time.time() - t_kontext)
         seen = []
         look = payload.get("look")
+        predigt = not look and (youtube.ist_youtube(text) or bool(glaubensquellen.genannt(text)))
+        if predigt and cfg.get("use_tools", True) and not youtube.ist_youtube(text):
+            # Prediger aus der eigenen Notiz genannt: gleich selbst suchen und lesen – kleine Gehirne vergessen das sonst (27.12.2026)
+            stich = glaubensquellen.stichworte(text)
+            gelesen = suche.suchen(stich, 2)
+            protokoll(suche.NAME, {"suchbegriffe": stich, "seiten": 2}, gelesen)
+            system += ("\n\nDU HAST FÜR DIESE FRAGE SCHON IM INTERNET GESUCHT UND GELESEN. Antworte aus diesen Texten, wenn sie zur Frage passen; "
+                       "fehlt etwas, such oder lies weiter:\n" + gelesen)
+            seen = [f"🔎 Predigten und christliche Seiten gelesen: {stich}"]
         if look:
             # Der Nutzer hat selbst auf „Bildschirm“ bzw. „Foto“ geklickt -> sofort, ohne Nachfrage
             try:
@@ -2190,11 +2210,15 @@ class Api:
             elif chatgpt_plan.bereit(cfg):
                 brain = chatgpt_plan.modell_id(cfg)
                 grund = f"{dirigent.NAMEN.get(kat, kat)} → 💬 dein ChatGPT-Plan ({cfg.get('chatgpt_modell')})"
+            folien = not look and praesentation.gemeint(text)      # kleine Gehirne lassen das Werkzeug oft liegen
+            if (predigt or folien) and not claude_code.ist_claude(brain) and claude_code.fuer_texte(cfg):
+                brain = claude_code.PREFIX + "sonnet"      # gutes Deutsch aus rohem Predigt-Text: das eigene Abo, nur für diese Antwort
+                grund = ("PowerPoint" if folien else "Predigt wiedergeben") + " → 🟠 dein Claude-Abo"
             gewaehlt = brain
             seen.append("🎼 Dirigent: " + grund)
             if claude_code.ist_claude(brain) and claude_code.fast_leer_hinweis():
                 seen.append(claude_code.fast_leer_hinweis())
-        n = rat_anzahl_fuer(cfg, payload, kat)
+        n = 0 if predigt or praesentation.gemeint(text) else rat_anzahl_fuer(cfg, payload, kat)
         if n > 0 and not getattr(self, "_stop", False):
             answers, asked = self._council(cfg, [{"role": "system", "content": system}] + history, n)
             seen.append(f"🧠 Gehirn-Rat: {len(answers)} von {asked} weiteren Gehirnen haben geantwortet")
@@ -2458,7 +2482,9 @@ class Api:
         """Bibel am Laptop (23.12.2026, Wunsch Jim): dieselbe Bibel wie am Handy, in einem eigenen Fenster."""
         if not handy._server and not handy_starten():
             return {"error": "Die Bibel konnte nicht gestartet werden (Port belegt?)."}
-        webview.create_window("W – Bibel", handy.laptop_eintritt(), width=900, height=950)
+        import lesefenster
+        lesen = lesefenster.Lesefenster()
+        lesen._fenster = webview.create_window(fenstertitel(load_config()) + " – Bibel", handy.laptop_eintritt(), js_api=lesen, width=900, height=950)
         return {"ok": True}
 
     def omega_status(self):
@@ -2479,6 +2505,42 @@ class Api:
         except OSError as e:
             return {"error": f"Die Omega-Bibel-App konnte nicht starten: {e}"}
         return {"ok": True}
+
+    # ---------- PowerPoint am Laptop (praesentation.py) ----------
+    def pp_liste(self, frisch=False):
+        import schule
+        lek = schule.lektionen().get("lektionen") or []
+        return {**praesentation.uebersicht(bool(frisch)), "lektionen": [{"id": x.get("id"), "titel": x.get("titel")} for x in lek]}
+
+    def pp_neu(self, d):
+        d = d if isinstance(d, dict) else {}
+        return praesentation.starten(str(d.get("inhalt") or "")[:200000], str(d.get("vorlage") or ""), str(d.get("wunsch") or ""),
+                                     str(d.get("lektion") or ""), quelle=str(d.get("quelle") or ""), lebendig=d.get("lebendig") is not False)
+
+    def pp_loeschen(self, datei):
+        return praesentation.loeschen(datei)
+
+    def pp_oeffnen(self, datei):
+        import os
+        p = praesentation.datei_pfad(datei)
+        if not p:
+            return {"error": "Diese PowerPoint gibt es nicht mehr."}
+        try:
+            os.startfile(str(p))
+        except OSError:
+            return {"error": "Windows konnte die Datei nicht öffnen. Ist PowerPoint installiert?"}
+        return {"ok": True}
+
+    def pp_ordner(self):
+        import os
+        praesentation.ORDNER.mkdir(parents=True, exist_ok=True)
+        os.startfile(str(praesentation.ORDNER))
+        return {"ok": True}
+
+    def pp_datei_waehlen(self):
+        """Eine PowerPoint von irgendwo auf dem Laptop als Vorlage oder Quelle nehmen."""
+        r = self._dialog(typen=("PowerPoint (*.pptx;*.potx)",))
+        return praesentation.aufnehmen(r[0]) if r else {}
 
     # ---------- Watson auf dem Handy ----------
     def handy_status(self):
@@ -3117,7 +3179,7 @@ class Api:
         """n8n in einem eigenen Watson-Fenster zeigen (kein Browser)."""
         if not n8n_hub.running() and not n8n_hub.start():
             return {"error": "n8n konnte nicht gestartet werden."}
-        webview.create_window("W – Abläufe (n8n)", n8n_hub.BASE, width=1300, height=850)
+        webview.create_window(fenstertitel(load_config()) + " – Abläufe (n8n)", n8n_hub.BASE, width=1300, height=850)
         return {"ok": True}
 
     def zusatz_stand(self):
@@ -3371,7 +3433,7 @@ class Api:
             from winrt.windows.ui.notifications import (
                 ToastNotificationManager, ToastNotification)
             from winrt.windows.data.xml.dom import XmlDocument
-            app_id = "W"
+            app_id = fenstertitel(load_config())
             xml_str = f"""<toast>
   <visual><binding template="ToastGeneric">
     <text>{titel}</text>
@@ -3390,11 +3452,13 @@ class Api:
                       f'ContentType = WindowsRuntime] | Out-Null; '
                       f'$t = [Windows.UI.Notifications.ToastTemplateType]::ToastText02; '
                       f'$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent($t); '
-                      f'$xml.GetElementsByTagName("text")[0].AppendChild($xml.CreateTextNode("{titel}")) | Out-Null; '
-                      f'$xml.GetElementsByTagName("text")[1].AppendChild($xml.CreateTextNode("{text}")) | Out-Null; '
+                      f'$xml.GetElementsByTagName("text")[0].AppendChild($xml.CreateTextNode($env:W_TITEL)) | Out-Null; '
+                      f'$xml.GetElementsByTagName("text")[1].AppendChild($xml.CreateTextNode($env:W_TEXT)) | Out-Null; '
                       f'$toast = [Windows.UI.Notifications.ToastNotification]::new($xml); '
-                      f'[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("W").Show($toast)')
-                subprocess.Popen(["powershell", "-WindowStyle", "Hidden", "-Command", ps],
+                      f'[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:W_NAME).Show($toast)')
+                import os
+                subprocess.Popen(["powershell", "-WindowStyle", "Hidden", "-Command", ps],   # Texte nur über die Umgebung, nie im Befehl
+                                 env=dict(os.environ, W_TITEL=str(titel), W_TEXT=str(text), W_NAME=fenstertitel(load_config())),
                                  creationflags=0x08000000, stdin=subprocess.DEVNULL)
                 return {"ok": True}
             except Exception as e2:
@@ -3898,7 +3962,7 @@ if __name__ == "__main__":
                                                                       system=_kurz_auftrag(), nachschlagen=_nachschlagen),
                                  daemon=True).start()
         if selbstverbesserung.aufraeumen_nach_start():     # beim Einbau beendet worden? -> alter Stand zurück
-            fehler_melden("Selbst-Verbesserung", text="Beim letzten Einbau wurde Walter beendet – alter Stand wiederhergestellt.")
+            fehler_melden("Selbst-Verbesserung", text="Beim letzten Einbau wurde Watson beendet – alter Stand wiederhergestellt.")
     except Exception as e:
         fehler_melden("Selbst-Verbesserung/Start", e)
     auftraege.init(ausfuehren=API._hintergrund_ausfuehren, fertig=API._hintergrund_fertig)

@@ -32,6 +32,15 @@ HINWEIS = ("\n\nYOUTUBE: Schickt der Nutzer einen YouTube-Link, lies das Video m
            "(teil=2, 3 …), bevor du zusammenfasst oder antwortest – nie nur den Anfang. Sag dazu ehrlich, dass du nur "
            "den gesprochenen Text kennst, nicht die Bilder.")
 
+# 27.12.2026 (Wunsch Jim): aus dem rohen Untertitel-Text die Botschaft holen und in gutem Deutsch wiedergeben
+BOTSCHAFT = ("SO GIBST DU EINEN GESPROCHENEN TEXT WIEDER: Untertitel sind roh – ohne Satzzeichen, mit Hörfehlern, Wiederholungen und "
+             "Füllwörtern. Gib nie den Rohtext aus. Lies alle Teile und schreib die Botschaft in gutem, einfachem und lebendigem Deutsch "
+             "(oder in der Sprache des Nutzers): zuerst der Kern in ein bis zwei Sätzen, dann die Gedanken in der Reihenfolge des "
+             "Sprechers mit seinen Beispielen, dann die Bibelstellen, die er nennt. Offensichtliche Hörfehler verbesserst du still, vor "
+             "allem Namen und Bibelstellen; ist eine Stelle unklar, sag das. Füge keine eigenen Gedanken hinzu und schwäche nichts ab. "
+             "Wörtliche Zitate nur, wenn sie so im Text stehen, und als „übersetzt“ gekennzeichnet. Will der Nutzer den ganzen Text, "
+             "gib ihn Abschnitt für Abschnitt sinngetreu und geglättet wieder. Am Ende: Titel, Sprecher und Link.")
+
 MUSTER = re.compile(r"(?:v=|youtu\.be/|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{11})")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 # Der Android-Zugang von YouTube liefert Untertitel-Adressen, die ohne Anmeldung funktionieren
@@ -67,7 +76,18 @@ def _player(vid):
                              {"Content-Type": "application/json", "User-Agent": ANDROID["userAgent"]}))
 
 
-def _spur_waehlen(spuren, sprache):
+def _original(liste):
+    """Sprache der echten Tonspur, wenn YouTube das Video künstlich in andere Sprachen übersetzt hat (Kennung „en-US.4“ =
+    Original, „de-DE.10“ = künstliche Stimme). Sonst ""."""
+    spuren = [str(a.get("audioTrackId") or "") for a in liste.get("audioTracks") or []]
+    echt = [s for s in spuren if s.endswith(".4")]
+    return echt[0].split(".")[0].split("-")[0] if len(spuren) > 1 and len(echt) == 1 else ""
+
+
+def _spur_waehlen(spuren, sprache, original=""):
+    if original:                          # nie die Untertitel einer künstlichen Übersetzung lesen, wenn es das Original gibt
+        spuren = [s for s in spuren if s.get("kind") != "asr" or s.get("languageCode", "").split("-")[0] == original] or spuren
+        sprache = sprache if any(s.get("languageCode", "").split("-")[0] == sprache for s in spuren) else original
     wunsch = [s for s in (sprache, "de", "en") if s]
     for eigen in (True, False):          # erst echte Untertitel, dann automatische
         for code in wunsch:
@@ -115,13 +135,14 @@ def _laden(vid, sprache):
     status = (p.get("playabilityStatus") or {}).get("status")
     if status and status != "OK" and not info:
         return "", None, f"Fehler: Video nicht verfügbar ({(p.get('playabilityStatus') or {}).get('reason') or status})."
-    spuren = ((p.get("captions") or {}).get("playerCaptionsTracklistRenderer") or {}).get("captionTracks") or []
+    liste = (p.get("captions") or {}).get("playerCaptionsTracklistRenderer") or {}
+    spuren = liste.get("captionTracks") or []
     kopf = KENNZEICHEN + f"Video: {titel}\nKanal: {kanal}\nAdresse: https://www.youtube.com/watch?v={vid}\n"
     if not spuren:
         beschr = (info.get("shortDescription") or "").strip()
         return kopf, None, (kopf + "Dieses Video hat keine Untertitel – den gesprochenen Text kann ich nicht lesen."
                             + (f"\nBeschreibung des Erstellers:\n{beschr[:3000]}" if beschr else ""))
-    spur = _spur_waehlen(spuren, sprache)
+    spur = _spur_waehlen(spuren, sprache, _original(liste))
     try:
         text = _text_aus_xml(_holen(re.sub(r"&fmt=[^&]*", "", spur["baseUrl"])))
     except Exception as e:
@@ -129,7 +150,7 @@ def _laden(vid, sprache):
     if not text:
         return kopf, None, kopf + "Die Untertitel waren leer."
     art = "automatisch erzeugt" if spur.get("kind") == "asr" else "vom Ersteller"
-    kopf += f"Untertitel: {spur.get('languageCode')} ({art}). Nur der gesprochene Text, keine Bilder."
+    kopf += f"Untertitel: {spur.get('languageCode')} ({art}). Nur der gesprochene Text, keine Bilder.\n{BOTSCHAFT}"
     return kopf, text, None
 
 

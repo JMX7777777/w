@@ -61,7 +61,9 @@ You can also talk to him from your phone through a private, encrypted tunnel.
 - **n8n without the cloud (new)**: n8n can run on your laptop only, without an account and without contacting the vendor. Describe in the code workshop what should happen automatically; W checks the workflow for typical mistakes (missing trigger, dead connections, wrong expressions, keys in the text) before importing it.
 - **Local brain watch (new)**: every 14 days W looks for a really good local AI model for your laptop, verifies every piece of evidence himself and only reports when everything fits. Nothing is installed. Needs Claude Code and so far only runs on laptops with Snapdragon X Plus.
 - **AI ranking (new)**: W regularly tests the free AIs itself – coding, reasoning, availability – and uses the result to decide whom to ask first.
-- **Reads documents (new)**: PDF, Word, Excel and PowerPoint.
+- **Makes PowerPoint (new)**: turns a sermon, a topic or a lesson into an editable presentation – in one of three built-in designs or in the style of a PowerPoint you already have. The wording of Bible passages is inserted by the program, not by the AI.
+- **Bible with facts instead of commentaries (new)**: the "Hintergrund" (background) button shows when, where and who, the meaning of names and historical evidence with its source. "Warum war das so?" (why was it like that?) looks up customs and circumstances online and only shows what can be found again in the source (needs Claude Code). Plus a full-screen reading mode.
+- **Reads documents**: PDF, Word, Excel and PowerPoint.
 - **Works when you don't need him (new)**: tasks run while W is idle. When you ask something, you come first.
 
 ## Installation

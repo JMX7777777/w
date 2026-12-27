@@ -143,6 +143,16 @@ def _modell_personen(text):
         return []
 
 
+_GOTT = {"gott", "god", "herr", "lord", "jesus", "jesu", "jesum", "christus", "christ", "christi", "yeshua", "jahwe", "yahweh", "jehova", "jehovah", "messias",
+         "messiah", "vater", "father", "sohn", "son", "heiliger", "heiligen", "heilige", "geist", "holy", "spirit", "ghost", "lamm", "lamb", "almighty", "satan", "teufel", "devil", "of", "the"}
+
+
+def _gottesname(wert):
+    """„God“, „Jesus Christ“ … sind keine privaten Personen. Als Platzhalter blieben sie sonst englisch im deutschen Text stehen (27.12.2026)."""
+    worte = re.sub(r"['’]s?\b", "", wert.lower()).split()
+    return bool(worte) and all(w.strip(".,!?;:") in _GOTT for w in worte)
+
+
 def finde(text, sitzung, namen=()):
     """Alle Fundstellen (ohne Überlappung) – ohne etwas zu ersetzen."""
     funde = []
@@ -161,7 +171,7 @@ def finde(text, sitzung, namen=()):
             funde += [Fund(f.start, f.ende, "PERSON:" + n, f.wert) for f in _wort_treffer(text, teile[-1], "PERSON")]
     funde += [f for f in _modell_personen(text) if not kein(f.wert)]
     frei = set(_listen["frei"]) | {_assistent[0], "Watson"}
-    return [f for f in ohne_ueberlappung(funde) if f.wert not in frei]
+    return [f for f in ohne_ueberlappung(funde) if f.wert not in frei and not (f.art.startswith("PERSON") and _gottesname(f.wert))]
 
 
 def schuetze_text(text, sitzung, namen=()):

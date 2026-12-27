@@ -264,7 +264,7 @@ def _einbauen(nr, _werkbank_behalten):
         werkbank.wegwerfen(w)
         _setzen(nr, status="abgelehnt", grund="Veraltet: das Programm hat sich inzwischen geändert.")
         return {"error": "Das Programm hat sich inzwischen geändert – diese Verbesserung ist veraltet. "
-                         "Walter baut sie bei Bedarf neu."}
+                         "Watson baut sie bei Bedarf neu."}
     sicherung = _ordner() / "sicherung" / str(nr)
     marke = Path(H["daten"]) / "einbau-laeuft.json"
     marke.write_text(json.dumps({"nr": nr, "dateien": dateien, "sicherung": str(sicherung)}), encoding="utf-8")
@@ -298,7 +298,7 @@ def _einbauen(nr, _werkbank_behalten):
         _setzen(nr, werkstatt=werkstatt_uebernehmen(nr))
     except Exception:
         _setzen(nr, werkstatt="liegt_bereit")
-    return {"ok": True, "hinweis": "Eingebaut. Aktiv nach dem nächsten Neustart von Walter."}
+    return {"ok": True, "hinweis": "Eingebaut. Aktiv nach dem nächsten Neustart von Watson."}
 
 
 def _wunsch_abhaken(zeile, nr):
@@ -306,7 +306,7 @@ def _wunsch_abhaken(zeile, nr):
     try:
         text = p.read_text(encoding="utf-8")
         p.write_text(text.replace(zeile, zeile.replace("- [ ] ", "- [x] ", 1) +
-                                  f" (Walter hat es selbst eingebaut, Nr. {nr})", 1), encoding="utf-8")
+                                  f" (Watson hat es selbst eingebaut, Nr. {nr})", 1), encoding="utf-8")
     except OSError:
         pass
 
@@ -406,7 +406,7 @@ def rueckgaengig(nr):
         if e.get("werkstatt") == "uebernommen" and e.get("werkstatt_commit"):
             felder["werkstatt"] = _werkstatt_zuruecknehmen(e)
         _setzen(nr, **felder)
-        return {"ok": True, "hinweis": "Alter Stand ist zurück. Aktiv nach dem nächsten Neustart von Walter."}
+        return {"ok": True, "hinweis": "Alter Stand ist zurück. Aktiv nach dem nächsten Neustart von Watson."}
     finally:
         _einbau_sperre.release()
 
@@ -462,5 +462,5 @@ def nachtlauf():
     if eingebaut:
         H["melden"]({"art": "bericht", "titel": "Heute Nacht verbessert",
                      "text": "\n".join(f"• {e['titel']}: {e['erklaerung']}" for e in eingebaut) +
-                             "\n\nAktiv nach dem nächsten Neustart von Walter. Rückgängig geht im Menü → Verbesserungen."})
+                             "\n\nAktiv nach dem nächsten Neustart von Watson. Rückgängig geht im Menü → Verbesserungen."})
     return {"gemacht": gemacht, "grund": grund}

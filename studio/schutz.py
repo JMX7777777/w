@@ -40,7 +40,7 @@ def einstufen(aenderungen, patch, urteile):
     for a in aenderungen:
         name = a["datei"].split("/")[-1]
         if a["datei"] in GESCHUETZT or name.startswith("waechter") or name == "conftest.py":
-            gruende.append(f"ändert deinen Schutz bzw. Walters Sicherheitsregeln ({a['datei']})")
+            gruende.append(f"ändert deinen Schutz bzw. Watsons Sicherheitsregeln ({a['datei']})")
         if a.get("art") == "geloescht":
             gruende.append(f"löscht eine Programm-Datei ({a['datei']})")
     teile = _abschnitte(patch)
@@ -48,7 +48,7 @@ def einstufen(aenderungen, patch, urteile):
         gruende.append("ändert deinen Schutz am Handy (PIN, Passwort, Fingerabdruck oder Anmeldung)")
     for datei, zeilen in teile.items():
         if any(SCHUTZ_WORTE.search(z) for z in zeilen):
-            gruende.append(f"berührt deinen Schutz oder Walters Prüfungen ({datei or 'Änderung'})")
+            gruende.append(f"berührt deinen Schutz oder Watsons Prüfungen ({datei or 'Änderung'})")
     for datei, zeilen in teile.items():
         if any(z.startswith("+") and NACH_AUSSEN.search(z) for z in zeilen):
             gruende.append(f"würde etwas löschen, hochladen oder Geld betreffen ({datei or 'Änderung'})")

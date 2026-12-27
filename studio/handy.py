@@ -99,8 +99,8 @@ def _mail_code_senden(code, wofuer):
     if not adresse:
         return {"error": "Keine E-Mail-Adresse eingerichtet."}
     try:
-        r = H["api"].mail_schicken(adresse, f"Watson – dein Code: {code}",
-                                   f"Dein Code für Watson auf dem Handy ({wofuer}): {code}\n\n"
+        r = H["api"].mail_schicken(adresse, f"{H['name']()} – dein Code: {code}",
+                                   f"Dein Code für {H['name']()} auf dem Handy ({wofuer}): {code}\n\n"
                                    "Er gilt 10 Minuten. Wenn du dich gerade NICHT anmeldest, kennt jemand dein Passwort – "
                                    "ändere es bitte sofort am Laptop.\n\nGib diesen Code niemandem weiter.")
     except Exception as e:
@@ -479,8 +479,8 @@ class Handler(BaseHTTPRequestHandler):
                                                 "eingerichteten Fingerabdruck bestätigt hat.", "bestaetigen": True})
         if pfad == "/api/passkey/einrichten_start":
             opt = webauthn.generate_registration_options(
-                rp_id=rp, rp_name="Watson", user_name=H["name"]() + "-Nutzer", user_id=b"watson-nutzer-1",
-                user_display_name="Watson auf dem Handy",
+                rp_id=rp, rp_name=H["name"](), user_name=H["name"]() + "-Nutzer", user_id=b"watson-nutzer-1",
+                user_display_name=H["name"]() + " auf dem Handy",
                 authenticator_selection=AuthenticatorSelectionCriteria(
                     user_verification=UserVerificationRequirement.REQUIRED,
                     resident_key=ResidentKeyRequirement.PREFERRED),
@@ -523,7 +523,7 @@ class Handler(BaseHTTPRequestHandler):
                                  "text/html; charset=utf-8")
         if pfad == "/manifest.json":
             return self._antwort(200, {"name": H["name"](), "short_name": H["name"](), "start_url": "/",
-                                       "display": "standalone", "background_color": "#16181c", "theme_color": "#185FA5",
+                                       "display": "standalone", "background_color": "#000000", "theme_color": "#000000",
                                        "icons": [{"src": "/logo.png", "sizes": "512x512", "type": "image/png"}]},
                                  "application/manifest+json")
         if pfad == "/sw.js":                        # Offline-Lesen (22.12.2026): Seite aus dem Speicher, wenn der Laptop aus ist
@@ -549,6 +549,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._antwort(401, {"error": "Bitte zuerst mit deiner PIN anmelden."})
         if pfad == "/api/video/datei":
             return self._video_datei()
+        if pfad == "/api/pp/datei":
+            return self._pp_datei()
         if pfad == "/api/fragen":
             return self._antwort(200, {"fragen": H["offene_fragen"]()})
         if pfad == "/api/lebenszeichen":               # was Walter gerade wirklich tut (lebenszeichen.py)
@@ -626,6 +628,15 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(m, dict):
                 return m
             return {"gehirne": [{"id": x.get("id"), "name": x.get("name"), "free": x.get("free")} for x in m]}
+        if aktion.startswith("pp_"):            # PowerPoint (praesentation.py)
+            import praesentation
+            if aktion == "pp_liste":
+                return praesentation.uebersicht(bool(d.get("frisch")))
+            if aktion == "pp_neu":
+                return praesentation.starten(str(d.get("inhalt") or "")[:200000], str(d.get("vorlage") or ""), str(d.get("wunsch") or ""),
+                                             str(d.get("lektion") or ""), quelle=str(d.get("quelle") or ""), lebendig=d.get("lebendig") is not False)
+            if aktion == "pp_loeschen":
+                return praesentation.loeschen(str(d.get("datei") or ""))
         if aktion.startswith("schule_"):
             import schule
             if aktion == "schule_lektionen":
@@ -701,24 +712,18 @@ class Handler(BaseHTTPRequestHandler):
                 return bibel.grundtext(str(d.get("code") or ""), int(d.get("kapitel") or 1), int(d.get("vers") or 1), ue)
             if aktion == "bibel_lexikon":
                 return bibel.lexikon(str(d.get("strong") or ""), ue, int(d.get("anzahl") or 60))
-            if aktion in ("bibel_kommentare", "bibel_uebersetzen", "bibel_uebersetzung", "bibel_eintrag", "bibel_lexsuche",
-                          "bibel_zeitleiste", "bibel_karte", "bibel_kopiervorlage", "bibel_eigene_uebersetzung"):
+            if aktion in ("bibel_hintergrund", "bibel_warum", "bibel_eintrag", "bibel_lexsuche", "bibel_zeitleiste", "bibel_karte"):
                 import bibliothek
-                if aktion == "bibel_kopiervorlage":
-                    return bibliothek.kopiervorlage(str(d.get("schluessel") or ""))
-                if aktion == "bibel_eigene_uebersetzung":
-                    return bibliothek.eigene_uebersetzung(str(d.get("schluessel") or ""), str(d.get("text") or ""))
                 if aktion == "bibel_zeitleiste":
                     return {"ereignisse": bibliothek.zeitleiste(ue)}
                 if aktion == "bibel_karte":
                     return bibliothek.karte()
-                if aktion == "bibel_kommentare":
+                if aktion in ("bibel_hintergrund", "bibel_warum"):
+                    import bibel_warum
                     c, k, v = str(d.get("code") or ""), int(d.get("kapitel") or 1), int(d.get("vers") or 1)
-                    return {"kommentare": bibliothek.kommentare(c, k, v, ue), "im_vers": bibliothek.im_vers(c, k, v, ue)}
-                if aktion == "bibel_uebersetzen":
-                    return bibliothek.uebersetzen_starten(str(d.get("schluessel") or ""))
-                if aktion == "bibel_uebersetzung":
-                    return bibliothek.uebersetzung_stand(str(d.get("schluessel") or ""))
+                    if aktion == "bibel_warum":
+                        return bibel_warum.starten(c, k, v, ue) if d.get("starten") else bibel_warum.stand(c, k, v, ue)
+                    return {**bibliothek.hintergrund(c, k, v, ue), "warum": bibel_warum.stand(c, k, v, ue)}
                 if aktion == "bibel_eintrag":
                     return bibliothek.eintrag(str(d.get("art") or ""), str(d.get("id") or ""), ue)
                 return {"treffer": bibliothek.suche(str(d.get("text") or ""))}
@@ -1172,6 +1177,22 @@ class Handler(BaseHTTPRequestHandler):
         if aktion == "video_abbrechen":
             return video_studio.abbrechen(str(d.get("id", "")))
         return {"error": "Unbekannte Aktion."}
+
+    def _pp_datei(self):
+        """Eine fertige PowerPoint herunterladen: /api/pp/datei?name=…"""
+        from urllib.parse import parse_qs, quote, urlparse
+        import praesentation
+        p = praesentation.datei_pfad(parse_qs(urlparse(self.path).query).get("name", [""])[0])
+        if not p:
+            return self._antwort(404, {"error": "Diese PowerPoint gibt es nicht mehr."})
+        daten = p.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.presentationml.presentation")
+        self.send_header("Content-Length", str(len(daten)))
+        self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(p.name))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(daten)
 
     def _video_datei(self):
         """Fertiges Video eines Auftrags ans Handy schicken (zum Teilen, Speichern, Ansehen)."""

@@ -1,15 +1,14 @@
 """Bibelschule (Stufe 4, 22.12.2026 – Jims „eigenes Logos“ für seinen Unterricht).
 
 Lektionen: Jim gibt eine Bibelstelle oder ein Thema ein. Walter sammelt offline Bibeltext (Omega-Bibel), Querverweise,
-Grundtext-Wörter, Personen/Orte und Auszüge aus gemeinfreien Kommentaren (Rieger, Ansorg, Matthew Henry,
-Jamieson-Fausset-Brown, Keil-Delitzsch – bewusst NICHT die Tyndale-Notizen, damit die Lektion frei von
-CC-BY-SA-Pflichten bleibt) und lässt Claude Code (Sonnet, still im Hintergrund) daraus eine Lektion schreiben.
+Grundtext-Wörter, Personen/Orte mit Namensbedeutung, Zeit und geschichtliche Belege (keine Kommentare) und lässt Claude Code (Sonnet, still im Hintergrund) daraus eine Lektion schreiben.
 Daraus entstehen drei druckbare Seiten: Lektion (für den Lehrer), Arbeitsblatt (für die Schüler, ohne Lösungen)
 und Folien (Präsentation). Gespeichert in %LOCALAPPDATA%\\Watson\\bibelschule\\.
 
 Lesepläne: Bibel in einem Jahr, NT in 90 Tagen, Evangelien in 30 Tagen, Psalmen & Sprüche in 31 Tagen –
 gleichmäßig nach Versen aufgeteilt, mit Häkchen pro Tag.
 """
+import namen
 import datetime as dt
 import html
 import json
@@ -25,7 +24,6 @@ ORDNER = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibelschule"
 PLAN_DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_leseplaene.json"
 JOBS = {}            # id -> {"stand": "laeuft"|"fertig"|"fehler", "text": …, "start": …}
 UE = "walter"        # Lektionen zitieren die Omega-Bibel
-FREIE_KOMMENTARE = ("rieger", "mak", "matthew-henry", "jamieson-fausset-brown", "keil-delitzsch")
 
 
 def _ue():
@@ -120,22 +118,24 @@ def material(eingabe, ue=None):
         namen = []
         for v in verse:
             for p in bibliothek.im_vers(v["buch"], v["kapitel"], v["vers"], ue):
-                if p["name"] not in namen:
-                    namen.append(p["name"])
+                bed = bibliothek._fakt(p["art"], p["id"])["bedeutung"]
+                eintrag = p["name"] + (f" (= {bed})" if bed else "")
+                if eintrag not in namen:
+                    namen.append(eintrag)
         if namen:
             teile.append("PERSONEN UND ORTE IM TEXT: " + ", ".join(namen[:30]))
-        # Gemeinfreie Kommentare: die Abschnitte, die den Text abdecken
+        # Zeit und geschichtliche Belege (mit Quelle) statt Kommentaren
         a = verse[0]
-        for m in bibliothek.verzeichnis():
-            if m["id"] not in FREIE_KOMMENTARE:
-                continue
-            eintraege = bibliothek._komm(m["id"]).get("kapitel", {}).get(f"{a['buch']} {a['kapitel']}", [])
-            relevant = [t for ab, t in eintraege if (ab or 1) <= verse[-1]["vers"] + 1]
-            relevant = [t for ab, t in eintraege if a["vers"] - 25 <= (ab or 1) <= verse[-1]["vers"] + 1] or relevant[-1:]
-            if relevant:
-                text = "\n".join(relevant)
-                teile.append(f"KOMMENTAR {m['name']} ({'deutsch' if m['sprache'] == 'de' else 'englisch'}, gemeinfrei), Auszug:\n"
-                             + text[:3500])
+        h = bibliothek.hintergrund(a["buch"], a["kapitel"], a["vers"], ue)
+        teile.append(f"ZEIT ({h['buch']}): {h['zeit']}. {h['zeit_grund']}")
+        bel, titel = [], set()
+        for v in verse:
+            for f in bibliothek.belege(v["buch"], v["kapitel"], v["vers"], ue)[0]:
+                if f["titel"] not in titel:
+                    titel.add(f["titel"])
+                    bel.append(f"- {f['titel']} ({f['jahr']}): {f['text']} [Quelle: {f['quelle']}]")
+        if bel:
+            teile.append("GESCHICHTLICHE BELEGE:\n" + "\n".join(bel))
     else:
         # Thema: Volltextsuche (alle Wörter, sonst je Wort) + thematische Suche + Querverweise der besten Verse
         gesehen, liste = set(), []
@@ -163,18 +163,23 @@ def material(eingabe, ue=None):
 
 
 ANWEISUNG = """Du bist ein erfahrener, bibeltreuer Bibelschullehrer und hilfst einem Lehrer, eine Unterrichtsstunde
-vorzubereiten. Grundlage ist die Bibel; die Auszüge aus alten, gemeinfreien Kommentaren und die Grundtext-Angaben
-helfen dir. Schreibe auf Deutsch, klar, warm und verständlich, ohne Fachchinesisch.
+vorzubereiten. Grundlage ist die Bibel; die Grundtext-Angaben, die Zeitangaben und die geschichtlichen Belege
+helfen dir. Die Bibel ist der Maßstab und die Wahrheit: Was im Text steht,
+gilt. Geschichtliche Belege ergänzen sie und stehen nie über ihr. Der Lehrer will Fakten und Zusammenhang, keine Meinungen von Auslegern. Schreibe auf Deutsch, klar, warm und verständlich, ohne Fachchinesisch.
 
 Regeln:
 - Antworte NUR mit einem JSON-Objekt, ohne Erklärung davor oder danach, ohne ```.
 - Bibelstellen IMMER als „Buchname Kapitel,Vers“ oder „Buchname Kapitel,Vers-Vers“ mit vollem deutschem Buchnamen
   der Lutherbibel (z. B. „Johannes 3,16“, „1. Mose 12,1-3“, „Römer 8,28-30“, „Psalm 23“). Keine Bibeltexte selbst
-  abschreiben: Walter setzt den Wortlaut der Omega-Bibel automatisch ein.
-- Kommentare nicht wörtlich abschreiben, sondern mit eigenen Worten zusammenfassen. Keine Zitate aus geschützten
-  Büchern oder Bibelübersetzungen.
+  abschreiben: Das Programm setzt den Wortlaut der Omega-Bibel automatisch ein.
+- „hintergrund“ und „erklaerung“: sagen, was im Text steht, wo und wann es war und welche Sitten oder Umstände es
+  erklären. Keine Deutung als Tatsache hinstellen. Jahreszahlen, Funde und antike Schreiber nur aus dem Material
+  nennen, immer mit Quelle. Ist eine Jahreszahl, ein Fund oder eine Deutung nicht sicher, das offen
+  sagen – nie den Bibeltext selbst in Zweifel ziehen und nie Belege erfinden.
+- Keine Zitate aus geschützten Büchern oder Bibelübersetzungen.
 - Griechische/hebräische Wörter nur aus den gelieferten Grundtext-Angaben (mit Strong-Nummer).
-- Bei umstrittenen Fragen fair die wichtigsten Sichtweisen nennen.
+- Jede Erklärung aus der Bibel selbst begründen und die Stelle nennen (Schrift erklärt Schrift). Keine persönlichen
+  Meinungen. Weltliche Fakten nur, wenn sie belegt sind und mit der Bibel übereinstimmen; Umstrittenes weglassen.
 
 JSON-Aufbau:
 {
@@ -239,7 +244,7 @@ def lektion_starten(eingabe, zielgruppe, dauer):
     if len(eingabe) < 3:
         return {"error": "Bitte eine Bibelstelle oder ein Thema eingeben."}
     if any(j["stand"] == "laeuft" for j in JOBS.values()):
-        return {"error": "Walter bereitet gerade schon eine Lektion vor. Bitte kurz warten."}
+        return {"error": "Watson bereitet gerade schon eine Lektion vor. Bitte kurz warten."}
     job = f"j{int(time.time())}"
     JOBS[job] = {"stand": "laeuft", "eingabe": eingabe, "start": time.time()}
 
@@ -317,9 +322,9 @@ def aendern_starten(lek_id, wunsch, aufruf=None):
     if not p.exists():
         return {"error": "Diese Lektion gibt es nicht mehr."}
     if len((wunsch or "").strip()) < 3:
-        return {"error": "Was soll Walter ändern?"}
+        return {"error": "Was soll Watson ändern?"}
     if any(j["stand"] == "laeuft" for j in JOBS.values()):
-        return {"error": "Walter arbeitet gerade schon an einer Lektion. Bitte kurz warten."}
+        return {"error": "Watson arbeitet gerade schon an einer Lektion. Bitte kurz warten."}
     job = f"a{int(time.time())}"
     lek = json.loads(p.read_text(encoding="utf-8"))
     JOBS[job] = {"stand": "laeuft", "eingabe": f"Änderung: {wunsch[:60]}", "start": time.time(), "id": lek_id}
@@ -383,7 +388,7 @@ def _absaetze(text):
 def _seite(titel, inhalt, dateiname):
     return (f'<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{E(titel)}</title>{STIL}</head><body><button class="knopf" onclick="print()">🖨 Drucken / PDF</button>'
-            f'{inhalt}<div class="quelle">Erstellt mit Walter · Bibeltext: {_bibelname()} ({"nach der Lutherbibel 1912, " if _bibelname() == "Omega-Bibel" else ""}gemeinfrei) · '
+            f'{inhalt}<div class="quelle">Erstellt mit {E(namen.name())} · Bibeltext: {_bibelname()} ({"nach der Lutherbibel 1912, " if _bibelname() == "Omega-Bibel" else ""}gemeinfrei) · '
             f'Grundtext: STEPBible.org (CC BY 4.0) · Querverweise: OpenBible.info (CC BY) · Kommentare: gemeinfrei · {E(dateiname)}</div></body></html>')
 
 

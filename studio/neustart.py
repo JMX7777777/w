@@ -6,6 +6,7 @@ Befehl shutdown /g). Das geht nur mit verschlüsselter Festplatte (BitLocker) un
 Walter und Tailscale starten dann von selbst – das Handy erreicht Walter wieder, ohne den Laptop anzufassen.
 Kein Passwort wird von Walter gespeichert; Windows verwaltet die Anmeldung selbst.
 """
+import namen
 import os
 import subprocess
 
@@ -43,5 +44,5 @@ def status():
 
 
 def neustarten():
-    _ausfuehren([SHUTDOWN, "/g", "/t", str(WARTEN), "/c", "Neustart vom Handy (Walter). Anmeldung erfolgt automatisch, der Bildschirm bleibt gesperrt."])
+    _ausfuehren([SHUTDOWN, "/g", "/t", str(WARTEN), "/c", f"Neustart vom Handy ({namen.name()}). Anmeldung erfolgt automatisch, der Bildschirm bleibt gesperrt."])
     return {"ok": True, "sekunden": WARTEN}

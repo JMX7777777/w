@@ -25,7 +25,7 @@ MAX_TON = 200 * 2**20               # bei 32 kbit/s gut 12 Stunden
 TEIL = 14000                        # Zeichen Mitschrift pro Anfrage
 ARTEN = {"ziel": "Das will der Kunde erreichen", "problem": "Das läuft heute schlecht", "wunsch": "Wünsche", "vereinbart": "Vereinbart",
          "zahl": "Zahlen, Preise, Termine", "bedingung": "Bedingungen", "offen": "Noch offen", "schritt": "Nächste Schritte",
-         "idee": "Ideen von Walter"}
+         "idee": "Ideen von Watson"}
 H = {}                              # frage(messages) -> Text (nur Gehirne des Besitzers); melden(dict); fehler_melden(ort, e)
 _lock = threading.RLock()
 _arbeiter = {}                      # id -> Thread
@@ -50,7 +50,8 @@ def _ordner(kid):
 
 def _laden(kid):
     try:
-        return json.loads((_ordner(kid) / "stand.json").read_text(encoding="utf-8"))
+        with _lock:                 # nie mitten in ein Speichern hinein lesen (Windows sperrt die Datei kurz)
+            return json.loads((_ordner(kid) / "stand.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise ValueError("Dieses Gespräch gibt es nicht.") from None
 
@@ -67,7 +68,8 @@ def _alle():
     out = []
     for p in ORDNER.glob("*/stand.json") if ORDNER.is_dir() else []:
         try:
-            out.append(json.loads(p.read_text(encoding="utf-8")))
+            with _lock:
+                out.append(json.loads(p.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             continue
     return sorted(out, key=lambda s: -s["zeit"])
@@ -210,7 +212,7 @@ def _mitschreiben(kid):
             return False                                                 # jemand redet ohne Punkt und Komma: auf mehr warten
         if pause is not None:
             neuer, bis = neuer[:int(pause * 16000)], s["bis"] + pause
-    neu_ = [(a + s["bis"], b + s["bis"], t) for a, b, t in erkennen(neuer, s["titel"])]
+    neu_ = [(a + s["bis"], b + s["bis"], t) for a, b, t in (erkennen(neuer, s["titel"]) if len(neuer) else [])]
     _aendern(kid, zeilen=s["zeilen"] + [[round(a, 1), round(b, 1), t] for a, b, t in neu_], bis=bis, dauer=round(dauer))
     return schluss
 
