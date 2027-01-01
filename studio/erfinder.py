@@ -60,9 +60,30 @@ def _kurz(x, n):
     return " ".join(str(x or "").split())[:n]
 
 
+_FUELL = {"der", "die", "das", "und", "ein", "eine", "einen", "einem", "einer", "mit", "für", "ohne", "oder", "den", "dem", "des", "wird", "ist", "zu", "zum", "zur", "von", "im", "in", "auf",
+          "sich", "es", "so", "wie", "als", "auch", "nicht", "nutzer", "watson", "programm", "python", "offline", "winziges", "internet", "dateien", "gibt", "idee"}
+
+
+def _worte(i):
+    return {w[:7] for w in re.findall(r"[a-zäöüß]{3,}", f"{i.get('titel', '')} {i.get('idee', '')}".lower()) if w not in _FUELL}
+
+
+def aehnliche(idee, ideen=None):
+    """Gibt es diese Idee schon im Ideenbuch? Auch abgelehnte zählen, sonst kommen sie immer wieder."""
+    neu = _worte(idee)
+    for i in reversed(alle() if ideen is None else ideen):
+        alt = _worte(i)
+        if len(neu) >= 3 and len(alt) >= 3 and len(neu & alt) / min(len(neu), len(alt)) >= 0.6 and i.get("projekt") == idee.get("projekt"):
+            return i
+    return None
+
+
 def idee_speichern(idee, herkunft="Erfinder-Zeit"):
     with _lock:
         d = _laden()
+        schon = aehnliche(idee, d["ideen"])
+        if schon:
+            return {**schon, "doppelt": True}
         idee = dict(idee)
         idee.update(id=d["naechste"], datum=time.strftime("%d.%m.%Y %H:%M"), herkunft=herkunft,
                     status=idee.get("status") or "neu", gezeigt=False)
@@ -564,6 +585,8 @@ def erfinden(H, internet, json_aus, massstab="", max_ideen=2):
             idee["probe"] = probe
         idee["bewertung"], idee["kritik"] = _kritik(H, idee, json_aus, massstab)
         gespeichert = idee_speichern(idee)
+        if gespeichert.get("doppelt"):
+            continue
         ergebnis.append({"id": gespeichert["id"], "titel": idee["titel"], "art": idee["art"], "bewertung": idee["bewertung"],
                          "probe": (probe or {}).get("ok")})
     return {"problem": problem, "quellen": len(quellen), "ideen": ergebnis}
@@ -647,6 +670,8 @@ def run(args, wunsch_fn=None):
         i = idee_speichern({"titel": _kurz(args["titel"], 120), "idee": _kurz(args["idee"], 1500),
                             "nutzen": _kurz(args.get("nutzen"), 600),
                             "art": args.get("art") if args.get("art") in ARTEN else "menschen", "quellen": []}, "Gespräch")
+        if i.get("doppelt"):
+            return f"Das gibt es schon im Ideenbuch: Nr. {i['id']} „{i['titel']}“ (Urteil: {URTEILE.get(i['status'], 'noch keins')}). Nicht noch einmal aufgeschrieben."
         return f"Idee Nr. {i['id']} ins Ideenbuch geschrieben (noch nichts eingebaut)."
     if aktion == "urteil":
         r = bewerten(args.get("id") or 0, args.get("urteil"), args.get("notiz", ""), wunsch_fn)

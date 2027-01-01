@@ -15,6 +15,9 @@ official sources. Their own licenses apply. This list was checked carefully, but
 | Kokoro voice "Martin" (Godelaune/Kokoro-82M-ONNX-German-Martin, from kikiri-tts) | German voice, downloaded by the installer for German | **Apache-2.0** |
 | Piper voices (rhasspy/piper-voices) | voices | **per voice** – the installer only downloads voices whose model card names a free license (CC0, CC-BY, MIT, Apache, …) and shows it |
 | faster-whisper, CTranslate2, Whisper models | speech recognition | MIT |
+| onnx-asr | runs the Parakeet speech recognition | MIT |
+| Parakeet TDT 0.6B v3 by NVIDIA, ONNX version by istupakov (optional download) | speech recognition on your own laptop | CC-BY-4.0 |
+| name-suggestion-index (OpenStreetMap contributors; shortened table in `studio/assets/laeden.txt.gz`) | looking up shop names in Finances | BSD-3-Clause, Copyright name-suggestion-index contributors; license text: `studio/assets/laeden-LICENSE.md` |
 | webrtcvad-wheels | voice detection | MIT |
 | multilingual-e5-small (intfloat; ONNX conversion by Xenova), tokenizers | meaning search and local decisions (downloaded once from Hugging Face) | MIT (model), Apache-2.0 (tokenizers) |
 | onnxruntime | AI runtime | MIT |

@@ -25,3 +25,10 @@ def test_kalender_lesen_mit_sortierung_fragt_nicht(gefragt):
 def test_echte_grenzen_fragen_weiter(gefragt, name, args):
     assert ws.Api()._allowed(name, args) is False
     assert "Wichtiger Schritt" in gefragt[0]
+
+
+@pytest.mark.parametrize("name, args", [("watson__bibel_nachschlagen", {"stelle": "Psalm 23,1"}), ("watson__pruefen", {"art": "vers", "text": "x"})])
+def test_nachschlagen_auf_dem_laptop_fragt_nicht(monkeypatch, name, args):
+    monkeypatch.setattr(ws.Api, "_frage", lambda *a, **k: pytest.fail("darf nicht fragen"))
+    monkeypatch.setattr(ws.vertrauen, "stufe", lambda cfg: 1)
+    assert ws.Api()._allowed(name, args) is True

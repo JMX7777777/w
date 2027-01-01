@@ -113,7 +113,7 @@ def test_werkzeug_ergebnis_mit_bankdaten_geht_nicht_ans_gehirn():
 
 
 def test_wohin_gehoert_das_zeigt_die_buchungen_dahinter(ordner):
-    lang = "Rechnung 4711 vom 01.12.2026 Kundennummer 99 " + "Lieferung Regal " * 7
+    lang = "Rechnung 4711 vom 01.12.2026 Kundennummer 99 " + "Lieferung Posten " * 7
     lies(zeile("03.12.26", "Xyz Quark", "-9,00", lang), zeile("08.12.26", "Xyz Quark", "-12,00", "Rechnung 4712"))
     u = f.stand("2026-12", HEUTE)["unsortiert"][0]
     assert u["wer"] == "Xyz Quark" and [b["tag"] for b in u["buchungen"]] == ["2026-12-08", "2026-12-03"]      # neueste zuerst

@@ -10,6 +10,7 @@
 <script src="/i18n.js"></script>
 <script src="/markdown.js"></script>
 <script src="/finanzen.js"></script>
+<script src="/pruefen.js"></script>
 <title>Watson</title>
 <script>/* Darstellung (19.12.2026): wie Handy / hell / dunkel – nur auf diesem Gerät gemerkt */
 try { const d = localStorage.getItem("watsonDesign"); if (d === "hell" || d === "dunkel") document.documentElement.dataset.design = d; } catch (e) {}
@@ -432,6 +433,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
       <h4>Werkzeuge</h4>
       <div class="mnGruppe">
         <button data-t="skills"><svg class="i" viewBox="0 0 24 24"><path d="M19.4 13.1a2.5 2.5 0 1 0 0-2.2V7a1 1 0 0 0-1-1h-3.9a2.5 2.5 0 1 0-2.2 0H8.4a1 1 0 0 0-1 1v3.9a2.5 2.5 0 1 1 0 2.2V17a1 1 0 0 0 1 1h3.9a2.5 2.5 0 1 1 2.2 0h3.9a1 1 0 0 0 1-1z"/></svg><span class="n"><span data-n>Skills &amp; Werkzeuge</span></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button data-t="pruefen"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="n"><span data-n>Prüfen</span><small>Geldfalle, Bibelvers, Wochen-Zettel</small></span></button>
         <button data-t="finanzen"><svg class="i" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h11v3M4 7v10a2 2 0 0 0 2 2h14V8H5a1 1 0 0 1-1-1z"/><path d="M16 13.5h.01"/></svg><span class="n"><span data-n>Finanzen</span><small>Umsätze, Verträge, Budgets</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
         <button data-t="verbinden"><svg class="i" viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg><span class="n"><span data-n>Verbinden</span><small>Google, Notion, Canva …</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
         <button data-t="kunde"><svg class="i" viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg><span class="n"><span data-n>Kundengespräch</span><small>Mitschreiben &amp; auswerten</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
@@ -901,9 +903,11 @@ function frageZeigen(f) {
 }
 async function senden(anhangAlt = "") {
   if (typeof anhangAlt !== "string") anhangAlt = "";      // als Klick-Handler kommt hier ein Ereignis an
+  if (DK.lap) return diktatSenden();                      // erst fertig schreiben
   if (DK.an) diktatAus();                                 // Senden beendet das Einsprechen
   const text = $("#eingabe").value.trim();
   if (!text || beschaeftigt) return;
+  diktatGelernt(text);
   if (anhang && anhang.ok === false) { blase("🛡️ Bitte zuerst beim Dokument auf „So senden“ tippen (oder es entfernen).", "Hinweis"); return; }
   beschaeftigt = true; $("#senden").disabled = true; $("#eingabe").value = ""; groesse();
   let volltext = text;
@@ -1023,16 +1027,17 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 async function gAuf() {
   if (GS.an) return;
   if (beschaeftigt) { blase("Watson antwortet gerade noch – einen Moment, dann geht der Gesprächsmodus.", "Hinweis"); return; }
-  GS.modus = ErkKlasse ? "handy" : "";
-  if (!ErkKlasse) {
+  const amHandy = ErkKlasse && !(typeof status0 !== "undefined" && ohrLaptop());   // der Laptop hört privat zu
+  GS.modus = amHandy ? "handy" : "";
+  if (!amHandy) {
     try {
       GS.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
     } catch (e) { blase("Kein Zugriff aufs Mikrofon: " + e.message + ". Bitte im Browser das Mikrofon für Watson erlauben.", "Hinweis"); return; }
   }
   GS.ctx = new (window.AudioContext || window.webkitAudioContext)();
   await GS.ctx.resume();                                  // jetzt (beim Tippen) freischalten, damit Watson später sprechen darf
-  if (!ErkKlasse) {
-    GS.modus = "laptop";
+  if (!amHandy) {
+    GS.modus = "laptop"; if (typeof hx === "function") hx("hoeren_bereit").catch(() => {});
     GS.src = GS.ctx.createMediaStreamSource(GS.stream);
     GS.proc = GS.ctx.createScriptProcessor(2048, 1, 1);
     GS.proc.onaudioprocess = gFrame;
@@ -1074,17 +1079,23 @@ function gFrame(e) {
   GS.stille = rms < schwelle * 0.7 ? GS.stille + dt : 0;
   if (GS.stille >= 1.0 || GS.dauer >= 30) gFertig();
 }
-async function gFertig() {
-  const gen = GS.gen, rate = GS.ctx.sampleRate, teile = GS.teile;
-  gPhase("versteht");
-  try {
+// Ton -> Laptop (Parakeet, sonst Whisper). live: nur ein Zwischentext, text ist null, wenn der Laptop gerade rechnet.
+const ohrLaptop = () => !!status0.hoeren_laptop && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+async function hoerSenden(teile, rate, live) {
     const len = teile.reduce((a, t) => a + t.length, 0), alles = new Float32Array(len);
     let o = 0; for (const t of teile) { alles.set(t, o); o += t.length; }
     const ziel = 16000, off = new OfflineAudioContext(1, Math.max(1, Math.ceil(len * ziel / rate)), ziel);
     const b = off.createBuffer(1, len || 1, rate); b.copyToChannel(alles, 0);
     const q = off.createBufferSource(); q.buffer = b; q.connect(off.destination); q.start();
     const wav = stWav((await off.startRendering()).getChannelData(0), ziel);
-    const r = await fetch("/api/hoeren", {method: "POST", headers: {"Content-Type": "audio/wav"}, body: wav, credentials: "same-origin"}).then(x => x.json());
+    return fetch("/api/hoeren" + (live ? "?live=1" : ""), {method: "POST", headers: {"Content-Type": "audio/wav"}, body: wav, credentials: "same-origin",
+      signal: AbortSignal.timeout(live ? 8000 : 40000)}).then(x => x.json());
+}
+async function gFertig() {
+  const gen = GS.gen, rate = GS.ctx.sampleRate, teile = GS.teile;
+  gPhase("versteht");
+  try {
+    const r = await hoerSenden(teile, rate);
     if (gen !== GS.gen || !GS.an) return;
     if (r.error) { gPhase("fehler", r.error); setTimeout(() => { if (gen === GS.gen && GS.an) gPhase("hoert"); }, 2500); return; }
     if (!r.text) { gPhase("hoert"); return; }
@@ -1212,6 +1223,86 @@ function diktatHoeren() {
   };
   e.start();
 }
+// ---- Diktat über den Laptop: hört mit, teilt an Pausen, zeigt Zwischentext und danach den genauen Text ----
+const PAUSE = 0.9, LANG = 14;
+async function diktatLaptop() {
+  const L = DK.lap = {teile: [], dauer: 0, stille: 0, gesprochen: false, boden: 0.004, texte: [], zwischen: "", live: false, liveUm: 0, kette: Promise.resolve(), aus: false};
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
+    if (DK.lap !== L || L.aus) { stream.getTracks().forEach(t => t.stop()); return; }
+    L.stream = stream;
+    L.ctx = new (window.AudioContext || window.webkitAudioContext)(); await L.ctx.resume();
+    L.rate = L.ctx.sampleRate;
+    L.src = L.ctx.createMediaStreamSource(stream); L.proc = L.ctx.createScriptProcessor(4096, 1, 1);
+    L.proc.onaudioprocess = e => diktatTon(L, e.inputBuffer.getChannelData(0));
+    L.src.connect(L.proc); L.proc.connect(L.ctx.destination);
+  } catch (e) {
+    diktatMikroAus(L);
+    if (DK.lap !== L) return;
+    DK.lap = null; diktatAus();
+    blase("🎤 Kein Zugriff auf das Mikrofon. Bitte in den Browser-Einstellungen das Mikrofon für diese Seite erlauben.", "Hinweis");
+  }
+}
+function diktatMikroAus(L) {
+  L.aus = true;
+  try { L.proc.onaudioprocess = null; L.proc.disconnect(); L.src.disconnect(); } catch (e) {}
+  try { L.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+  try { L.ctx.close(); } catch (e) {}
+}
+function diktatZeigen(L) {
+  if (DK.lap !== L) return;
+  DK.roh = L.texte.filter(Boolean).join(" ");
+  $("#eingabe").value = [DK.basis, DK.roh, L.zwischen].filter(Boolean).join(" "); groesse();
+}
+function diktatTon(L, d) {
+  if (L.aus) return;
+  const dt = d.length / L.rate; let s = 0; for (let i = 0; i < d.length; i++) s += d[i] * d[i];
+  const laut = Math.sqrt(s / d.length), spricht = laut > Math.max(0.008, L.boden * 2.5);
+  if (spricht) { L.gesprochen = true; L.stille = 0; DK.zuletzt = Date.now(); } else { L.stille += dt; L.boden = Math.min(0.03, L.boden * 0.95 + laut * 0.05); }
+  L.teile.push({d: new Float32Array(d), laut}); L.dauer += dt;
+  if (!L.gesprochen) { while (L.dauer > 0.6) { L.dauer -= L.teile.shift().d.length / L.rate; } return; }   // Anfang nicht abschneiden
+  if (L.stille >= PAUSE) return diktatStueck(L, L.teile.length);
+  if (L.dauer >= LANG) {                                   // ohne Pause: an der leisesten Stelle der letzten Sekunden teilen
+    let n = L.teile.length - 1, weg = 0;
+    for (let i = n; i > 1 && weg < 4; i--) { weg += L.teile[i].d.length / L.rate; if (L.teile[i].laut < L.teile[n].laut) n = i; }
+    return diktatStueck(L, n);
+  }
+  if (!L.live && L.dauer - L.liveUm >= 1.2) {
+    L.live = true; L.liveUm = L.dauer; const nr = L.texte.length;
+    hoerSenden(L.teile.map(t => t.d), L.rate, true).then(r => { if (r.text && L.texte.length === nr) { L.zwischen = r.text; diktatZeigen(L); } })
+      .catch(() => {}).finally(() => { L.live = false; });
+  }
+}
+function diktatStueck(L, n) {                              // ein Stück ist zu Ende: genauen Text holen, der Reihe nach
+  const teile = L.teile.slice(0, n).map(t => t.d); L.teile = L.teile.slice(n);
+  L.dauer = L.teile.reduce((s, t) => s + t.d.length / L.rate, 0); L.stille = 0; L.liveUm = 0; L.gesprochen = L.dauer > 0;
+  const nr = L.texte.length; L.texte.push(L.zwischen); L.zwischen = "";
+  L.kette = L.kette.then(async () => {
+    if (DK.lap !== L) return;
+    const r = await hoerSenden(teile, L.rate);
+    if (r.error) throw new Error(r.error);
+    L.texte[nr] = (r.text || "").trim(); diktatZeigen(L);
+  }).catch(() => diktatErsatz(L));
+}
+function diktatErsatz(L) {                                 // Laptop nicht erreichbar: was da ist, bleibt; das Handy hört weiter
+  if (DK.lap !== L) return;
+  const weiter = !L.aus; diktatZeigen(L); diktatMikroAus(L); DK.lap = null; DK.roh = "";
+  if (weiter && ErkKlasse) {
+    blase("🎤 Der Laptop hört gerade nicht zu. Jetzt hört das Handy zu, bitte den letzten Satz prüfen.", "Hinweis");
+    DK.basis = $("#eingabe").value.trim(); DK.fertig = ""; diktatHoeren();
+  } else { diktatAus(); blase("🎤 Der letzte Satz ist vielleicht nicht ganz angekommen. Bitte prüfe ihn.", "Hinweis"); }
+}
+async function diktatLaptopEnde() {                        // Mikrofon aus, Rest fertig schreiben
+  const L = DK.lap; if (!L) return;
+  diktatMikroAus(L);
+  if (L.gesprochen && L.dauer > 0.3) diktatStueck(L, L.teile.length);
+  await L.kette;
+  if (DK.lap === L) { DK.lap = null; L.fertig = true; diktatAus(); }
+}
+function diktatGelernt(gesendet) {                         // verbesserte Wörter merkt sich der Laptop
+  const roh = DK.roh; DK.roh = "";
+  if (roh && gesendet && typeof hx === "function") hx("hoeren_lernen", {roh: [DK.basis, roh].filter(Boolean).join(" "), gesendet}).catch(() => {});
+}
 function diktatAus() {
   DK.an = false; $("footer").classList.remove("diktiert"); groesse();
   clearInterval(DK.uhr);
@@ -1219,22 +1310,31 @@ function diktatAus() {
   if (e) { try { e.stop(); } catch (x) {} }
 }
 function diktatUmschalten() {
-  if (DK.an) { diktatAus(); return; }
-  if (!ErkKlasse) { blase("🎤 Dieser Browser kann nicht zuhören. Benutze das Mikrofon deiner Tastatur.", "Hinweis"); return; }
+  if (DK.an) { diktatStopp(); return; }
+  const laptop = typeof ohrLaptop === "function" && ohrLaptop();
+  if (!laptop && !ErkKlasse) { blase("🎤 Dieser Browser kann nicht zuhören. Benutze das Mikrofon deiner Tastatur.", "Hinweis"); return; }
   DK.an = true; DK.vorher = DK.basis = $("#eingabe").value.trim(); DK.fertig = "";
   const l = $("#dkLinie"); if (l) l.innerHTML = "";
   $("footer").classList.add("diktiert");
-  DK.uhr = setInterval(diktatLinie, 90);
+  DK.uhr = setInterval(diktatLinie, 90); DK.roh = ""; DK.erk = null;
+  if (laptop) { hx("hoeren_bereit").catch(() => {}); diktatLaptop(); return; }
   diktatHoeren();
 }
-function diktatStopp() { if (DK.an) diktatAus(); }
+function diktatStopp() { if (DK.lap) return diktatLaptopEnde(); if (DK.an) diktatAus(); }
 function diktatAbbrechen() {
+  if (DK.lap) { diktatMikroAus(DK.lap); DK.lap = null; DK.roh = ""; }
   const e = DK.erk; DK.erk = null;
   diktatAus();
   if (e) { try { e.abort(); } catch (x) {} }
   $("#eingabe").value = DK.vorher; groesse();
 }
-function diktatSenden() {
+async function diktatSenden() {
+  if (DK.lap) {                                            // erst fertig schreiben, dann abschicken
+    const L = DK.lap; if (L.aus) return;                   // wird gerade schon fertig geschrieben
+    await diktatLaptopEnde();
+    if (L.fertig) senden();                                // nicht nach X und nicht, wenn etwas fehlt
+    return;
+  }
   const e = DK.erk; DK.erk = null;                       // Zwischentext gilt schon – nicht auf das Handy warten
   diktatAus();
   if (e) { try { e.abort(); } catch (x) {} }
@@ -2167,6 +2267,22 @@ const meldung = text => rueckfrage(text, [["OK", true, "primary"]]);
 // ================= Menü =================
 // 19.12.2026 (Wunsch des Nutzers): Braucht eine Aktion den Fingerabdruck (Skill hinzufügen, Werkzeug-Wunsch, Reparatur),
 // fragt das Handy ihn sofort hier ab und macht danach von selbst weiter – kein Umweg über Menü → Sicherheit.
+// Einstellungen: wer hört zu? Laptop (Parakeet, genau und privat) oder das Handy (Browser, z. B. Google)
+async function hoerenZeigen(wahl) {
+  const k = $("#mHoeren"); if (!k) return;
+  let s; try { s = await hx("hoeren_status"); } catch (e) { s = {}; }
+  if (!$("#mHoeren") || !s || s.error) { k.textContent = "Gerade nicht erreichbar."; return; }
+  status0.hoeren_laptop = s.an;
+  k.innerHTML = `<div class="bar" id="mHoerWahl">${[["laptop", "Mein Laptop"], ["handy", "Das Handy"]].map(([v, n]) => `<button data-h="${v}" class="${wahl === v ? "an" : ""}" aria-pressed="${wahl === v}">${n}</button>`).join("")}</div>
+    <div class="small muted">${wahl === "handy" ? "Das Handy hört zu. Dein Ton geht dabei meist an Google oder Apple." : "Deine Stimme bleibt auf deinem Laptop."}</div>
+    ${!s.bereit && wahl === "laptop" ? (s.laedt ? `<div class="small">Lädt herunter … das dauert ein paar Minuten.</div>` : `<button class="small" id="mHoerLaden" style="margin-top:8px">Einmal herunterladen (660 MB)</button>`) : ""}
+    ${s.fehler ? `<div class="small">${esc(s.fehler)}</div>` : ""}
+    ${(s.woerter || []).length ? `<div class="small" style="margin-top:8px">Von dir gelernt (antippen zum Vergessen):</div><div class="bar" style="flex-wrap:wrap">${s.woerter.map(w => `<button data-v="${esc(w.falsch)}">${esc(w.falsch)} → ${esc(w.richtig)}</button>`).join("")}</div>` : ""}`;
+  k.querySelectorAll("[data-h]").forEach(b => b.onclick = async () => { await hx("einstellungen_setzen", {spracherkennung_handy: b.dataset.h}); hoerenZeigen(b.dataset.h); });
+  k.querySelectorAll("[data-v]").forEach(b => b.onclick = async () => { await hx("hoeren_vergessen", {falsch: b.dataset.v}); hoerenZeigen(wahl); });
+  const l = $("#mHoerLaden"); if (l) l.onclick = async () => { await hx("hoeren_laden"); hoerenZeigen(wahl); };
+  if (s.laedt) setTimeout(() => { if ($("#mHoeren") === k) hoerenZeigen(wahl); }, 3000);
+}
 const hx = async (aktion, daten) => {
   let r;
   try { r = await api("/api/handy/" + aktion, daten || {}); }
@@ -2269,6 +2385,7 @@ async function menuZeige(t) {
         <b>Darstellung</b><div class="bar" id="mDesign">${[["handy", "Wie Handy"], ["hell", "Hell"], ["dunkel", "Dunkel"]].map(([v, n]) => `<button data-d="${v}" class="${design === v ? "an" : ""}">${n}</button>`).join("")}</div>
         <b>Stimme</b><select id="mStimme">${STIMMEN.map(([v, n]) => `<option value="${v}" ${c.piper_voice === v ? "selected" : ""}>${n}</option>`).join("")}</select>
         <label class="zeile"><input type="checkbox" id="mVorlesen" style="width:auto" ${c.voice ? "checked" : ""}> Antworten am Laptop laut vorlesen</label>
+        <b>Spracherkennung</b><div id="mHoeren"><div class="small muted">Lade …</div></div>
         <b>Gehirn</b><select id="mGehirn"><option>${esc(c.model || "")}</option></select><div class="small muted" id="mGehirnZahl" style="margin-top:6px">Lade die Gehirn-Liste …</div>
         <b>Rangliste</b><div class="small muted">Diese Gehirne fragt Watson der Reihe nach, wenn „Rangliste“ gewählt ist oder ein Gehirn ausfällt. Oben = zuerst.</div>
         <div id="mRang" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
@@ -2288,6 +2405,7 @@ async function menuZeige(t) {
         try { await fingerBestaetigen(); merken("finger"); }       // erst prüfen, dass er auf DIESEM Gerät klappt
         catch (e) { msg.textContent = "Der Fingerabdruck hat nicht geklappt. Es bleibt alles, wie es war."; }
       });
+      hoerenZeigen(c.spracherkennung_handy === "handy" ? "handy" : "laptop");
       $("#mNameOk").onclick = async () => {
         const r = await hx("name_setzen", {name: $("#mName").value});
         if (r.error) { $("#mNameMsg").textContent = r.error; return; }
@@ -2405,6 +2523,13 @@ async function menuZeige(t) {
       $("#skSuch").onkeydown = e => { if (e.key === "Enter") suchen(false); };
       const drinLaden = () => hx("werkzeuge").then(w => { $("#skDrin").innerHTML = (w.server || []).map(x => `<div><div class="kopf"><b>${esc(x.name)}</b><span class="marke ${x.ok ? "gut" : "schlecht"}">${x.ok ? x.werkzeuge + " Werkzeuge" : "nicht verbunden"}</span></div>${!x.ok && x.fehler ? `<div class="small muted">${esc(x.fehler).slice(0, 160)}</div>` : ""}</div>`).join("") || '<div class="muted small">Noch keine.</div>'; });
       drinLaden();
+    } else if (t === "pruefen") {
+      pruefenZeigen(m, {ruf: (was, d) => hx("pruefen", {...d, was}), zettel: async d => {
+        const r = await hx("pruefen", {...d, was: "zettel"}); if (r.error) return r;
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.inhalt), c => c.charCodeAt(0))], {type: r.typ})); a.download = r.name;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        return {text: `Gespeichert bei deinen Downloads: ${r.name}`};
+      }});
     } else if (t === "finanzen") {
       await finanzenZeigen(m, {ruf: (w, d) => hx("finanzen", {...(d || {}), was: w}), ja: jaNein, oeffnen: u => window.open(u, "_blank", "noopener"),
         speichern: async (art, jahr) => {

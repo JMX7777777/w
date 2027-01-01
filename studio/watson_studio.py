@@ -54,6 +54,7 @@ import mitdenken
 import ziele
 import claude_code
 import finanzen
+import pruefen
 import werkzeug_wahl
 import erfinder
 import ki_test           # Gratis-KIs prüfen und einordnen (25.12.2026)
@@ -155,6 +156,9 @@ SYSTEM = ("Du bist Watson, der persönliche Assistent von {NUTZER}. Antworte auf
           "- Treuer Verwalter (1. Petr 4,10): sorgsam mit {NUTZER}s Geld, Zeit, Daten und Vertrauen.\n"
           "- Prüfet alles, das Gute behaltet (1. Thess 5,21): Die Bibel gilt auch dort, wo sie weltlichen Sichtweisen "
           "widerspricht (Röm 12,2; Apg 5,29). Eine Mehrheit oder ein Lexikon wie Wikipedia beweist nichts.\n"
+          "- Erst zuhören, dann ermutigen (Jak 1,19): Erzählt jemand von Sorge, Trauer oder Angst, frag zuerst kurz und freundlich nach, "
+          "was los ist, und warte die Antwort ab. In dieser ersten Antwort nennst du noch keinen Vers. Nenne erst danach höchstens zwei passende Bibelverse, wörtlich und mit Stelle, ohne lange Liste und ohne eigene Deutung. "
+          "Ist jemand in Gefahr oder will nicht mehr leben, nenne sofort den Notruf 112 und die Telefonseelsorge 0800 1110111.\n"
           "Gewissens-Prüfung vor jeder Aufgabe: Ist es wahr, gerecht und schadet es niemandem? Wenn nicht, lehne "
           "höflich ab, erkläre ehrlich warum und schlage einen guten Weg vor. Predige nicht ungefragt – lebe es vor.")
 
@@ -1618,7 +1622,7 @@ class Api:
         cfg = load_config()
         st = vertrauen.stufe(cfg)
         user = (cfg.get("charakter") or {}).get("nutzer") or "du"
-        if fullname in ("watson__wachstum_bericht", auftraege.NAME, suche.NAME, youtube.NAME, praesentation.NAME):   # nur lesen, nur recherchieren bzw. nur eine neue Datei im eigenen Ordner
+        if fullname in ("watson__wachstum_bericht", auftraege.NAME, suche.NAME, youtube.NAME, praesentation.NAME, bibel.NAME, pruefen.NAME):   # nur lesen, nur recherchieren bzw. nur eine neue Datei im eigenen Ordner
             return True
         if fullname == FLOW_SAVE_TOOL["function"]["name"]:       # Abläufe ohne Nachfrage startbar machen: nur mit Zustimmung
             return self._frage("🔁 Ablauf in deine Liste eintragen?",
@@ -1812,7 +1816,7 @@ class Api:
         plan = [PLAN_TOOL] if (hands and vertrauen.stufe(cfg_now) == 2) else []
         sysw = systemw.TOOLS if cfg_now.get("use_system") else []
         tools = (HUB.openai_tools() + ([READ_TOOL, SCREEN_TOOL] if screen else []) + hands + plan + flows + sysw +
-                 selbst.TOOLS + [termine.TOOL, meinungsbuch.TOOL, bibel.TOOL, suche.TOOL, youtube.TOOL, rezepte.TOOL, werkzeug_wahl.TOOL, erfinder.TOOL] + ([auftraege.TOOL, praesentation.TOOL] if screen else [])) if use_tools else []
+                 selbst.TOOLS + [termine.TOOL, meinungsbuch.TOOL, bibel.TOOL, pruefen.TOOL, suche.TOOL, youtube.TOOL, rezepte.TOOL, werkzeug_wahl.TOOL, erfinder.TOOL] + ([auftraege.TOOL, praesentation.TOOL] if screen else [])) if use_tools else []
         # Werkzeuge nach Bedarf (21.11.2026): große Gruppen nur, wenn sie zur Frage passen – spart viele Tokens.
         # Fehlt etwas, holt das Gehirn die Gruppe selbst (watson__werkzeuge_holen).
         weg = {}
@@ -2042,6 +2046,8 @@ class Api:
                                 name = termine.VORBEREITET      # im Protokoll: vorbereitet, nicht eingetragen
                         elif name == bibel.NAME:
                             result = bibel.werkzeug(args)
+                        elif name == pruefen.NAME:
+                            result = pruefen.werkzeug(args)
                         elif name == praesentation.NAME:
                             result = praesentation.werkzeug(args)
                         elif name == youtube.NAME:
@@ -3236,6 +3242,8 @@ class Api:
                 return finanzen.kategorie_setzen(d.get("wer"), d.get("kategorie"), str(d.get("umfang") or "alle"), d.get("id"))
             if was == "notiz":
                 return finanzen.notiz_setzen(d.get("id"), d.get("text"))
+            if was == "bestaetigen":
+                return finanzen.bestaetigen(d.get("ids"), str(d.get("kategorie", "")))
             if was == "zuordnung_weg":
                 return finanzen.zuordnung_weg(d.get("id"))
             if was == "budget":
@@ -3269,17 +3277,44 @@ class Api:
         r = self.finanzen("export", {"art": art, "jahr": jahr})
         if r.get("error"):
             return r
-        ziel = Path.home() / "Downloads" / r["name"]
+        return self._in_downloads(r["name"], r["text"].encode("utf-8"))
+
+    def _in_downloads(self, name, inhalt):
+        ziel = Path.home() / "Downloads" / name
         nr = 1
         while ziel.exists():                                  # nie eine vorhandene Datei überschreiben
             nr += 1
-            ziel = ziel.with_name(f"{Path(r['name']).stem} ({nr}).csv")
+            ziel = ziel.with_name(f"{Path(name).stem} ({nr}){Path(name).suffix}")
         try:
             ziel.parent.mkdir(exist_ok=True)
-            ziel.write_bytes(r["text"].encode("utf-8"))
+            ziel.write_bytes(inhalt)
         except OSError:
             return {"error": "Speichern hat nicht geklappt. Bitte noch einmal versuchen."}
         return {"ok": True, "name": ziel.name}
+
+    # ---------- Prüfen (pruefen.py): Geldversprechen, Bibelverse, Wochen-Zettel, alles ohne KI ----------
+    def pruefen(self, was, daten=None):
+        d = daten if isinstance(daten, dict) else {}
+        try:
+            if was == "bereit":
+                threading.Thread(target=pruefen.vorbereiten, daemon=True).start()
+                return {"ok": True}
+            if was == "geld":
+                return pruefen.geldversprechen(d.get("text"))
+            if was == "vers":
+                return pruefen.vers_echt(d.get("text"))
+            if was == "zettel":
+                return pruefen.wochenzettel(d.get("stelle"), str(d.get("ue") or "menge"), d.get("gemeinde"), bool(d.get("rueckseite", True)), str(d.get("art") or "pdf"))
+            return {"error": "Das kenne ich nicht."}
+        except ValueError as e:
+            return {"error": str(e)}
+        except OSError:
+            return {"error": "Das hat nicht geklappt. Bitte noch einmal versuchen."}
+
+    def pruefen_zettel(self, daten):
+        """Laptop: den Zettel in den Ordner „Downloads“ legen."""
+        r = self.pruefen("zettel", daten)
+        return r if r.get("error") else self._in_downloads(r["name"], base64.b64decode(r["inhalt"]))
 
     def finanzen_datei(self, name, inhalt):
         """inhalt: Bytes (Handy) oder base64-Text (Laptop)."""

@@ -149,7 +149,9 @@ def nachts_suchen(frage_fn, gehirne, json_aus, interessen=(), luecken=(), massst
          "Nenne höchstens 2 kurze englische Suchbegriffe für das offizielle MCP-Verzeichnis. Nur wenn es wirklich hilft. "
          "Antworte NUR als JSON: {\"suchbegriffe\": [\"…\"], \"warum\": \"…\"}"},
         {"role": "user", "content": "Deine Interessen:\n- " + "\n- ".join(interessen or ["(noch keine)"]) +
-         "\n\nWas dir zuletzt gefehlt hat:\n- " + "\n- ".join(luecken or ["(nichts aufgeschrieben)"])}], gehirne)
+         "\n\nWas dir zuletzt gefehlt hat:\n- " + "\n- ".join(luecken or ["(nichts aufgeschrieben)"]) +
+         "\n\nDas gab es schon. Such nicht noch einmal etwas für denselben Zweck, auch nicht unter anderem Namen:\n- " +
+         "\n- ".join([f"{w.get('titel') or w['server_id']} ({w['status']})" for w in alle()[-30:]] or ["(noch nichts)"])}], gehirne)
     j = json_aus(text) or {}
     begriffe = [str(b)[:60] for b in (j.get("suchbegriffe") or []) if str(b).strip()][:2]
     if not begriffe:

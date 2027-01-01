@@ -279,3 +279,51 @@ def test_bauplan_verraet_nichts(ordner):
 def test_unbekanntes_pdf_zeigt_seine_ueberschrift(ordner):
     with pytest.raises(ValueError, match="Überschrift: „Freistellungsauftrag“"):
         f.einlesen("a.pdf", pdf([[(50, 90, "irgendein Text")]]).replace(b"(irgendein Text)", b"(Freistellungsauftrag)").replace(b"/Length 61", b"/Length 67"))
+
+
+def _zerrissen(*ersatz):
+    """Ein Auszug mit drei Buchungen; die Datumszeile der zweiten wird durch ersatz ersetzt."""
+    s = [(50, 60, "Kontoauszug 1/2024 Seite 1 von 1"), (50, 72, f"Girokonto 1000000001, {IBAN}, DKB-Cash"),
+         (50, 100, "Datum"), (120, 100, "Erläuterung"), (460, 100, "Betrag Soll EUR", "r"), (550, 100, "Betrag Haben EUR", "r"),
+         (120, 114, "Kontostand am 31.12.2023, Auszug Nr. 0"), (550, 114, "100,00", "r"),
+         (50, 130, "05.01.2024"), (120, 130, "Kartenzahlung"), (460, 130, "-10,00", "r"), (120, 140, "Laden Eins"),
+         *ersatz, (460, 156, "-20,00", "r"), (120, 166, "Laden Zwei"),
+         (50, 182, "09.01.2024"), (120, 182, "Kartenzahlung"), (460, 182, "-5,00", "r"), (120, 192, "Laden Drei"),
+         (120, 210, "Kontostand am 31.01.2024 um 18:05 Uhr"), (550, 210, "65,00", "r"), (50, 800, "Deutsche Kreditbank AG Vorsitzender des Aufsichtsrats")]
+    return pdf([s])
+
+
+@pytest.mark.parametrize("ersatz,tag", [
+    ([(50, 156, "0"), (57.5, 156, "8.01.2024Kartenzahlung")], "2024-01-08"),             # so stand es auf einem echten Auszug
+    ([(50, 156, "08.0"), (72, 156, "1.2024"), (120, 156, "Kartenzahlung")], "2024-01-08"),
+    ([(50, 156, "#8.#1.2024"), (120, 156, "Kartenzahlung")], "2024-01-05")])              # unlesbar: Tag der Buchung davor
+def test_zerrissenes_datum(ordner, ersatz, tag):
+    import kontoauszug
+    a = kontoauszug.lesen(_zerrissen(*ersatz))
+    assert [(b["tag"].isoformat(), b["cent"]) for b in a["buchungen"]] == [("2024-01-05", -1000), (tag, -2000), ("2024-01-09", -500)]
+    assert "Laden Zwei" in a["buchungen"][1]["text"] and a["buchungen"][1]["art"] == "Kartenzahlung"
+
+
+def test_bauplaene_aller_abgelehnten_dateien_bleiben(ordner):
+    import json
+    for text in ("Geheimes Schreiben", "Vertrauliche Saldenmitteilung für Frau Muster 4711"):
+        with pytest.raises(ValueError):
+            f.einlesen("a.pdf", pdf([[(50, 60, text)]]))
+    roh = (ordner / "finanzen-bauplan.json").read_text(encoding="utf-8")
+    assert len(json.loads(roh)) == 2
+    assert "saldenmitteilung" in roh and not any(x in roh for x in ("Geheim", "Muster", "4711", "Vertraulich"))
+
+
+def _erster(ende):
+    return pdf([[(50, 60, "Kontoauszug 1/2023 Seite 1 von 1"), (50, 72, f"Tagesgeld 1000000001, {IBAN}"),
+                 (50, 100, "Datum"), (120, 100, "Erläuterung"), (460, 100, "Betrag Soll EUR", "r"), (550, 100, "Betrag Haben EUR", "r"),
+                 (50, 114, "20.11.2023Zahlungseingang"), (550, 114, "250,00", "r"), (120, 126, "Übertrag von Konto eins"),
+                 (120, 140, "Kontostand am 04.12.2023 um 18:05 Uhr"), (550, 140, ende, "r"),
+                 (50, 800, "Deutsche Kreditbank AG Vorsitzender des Aufsichtsrats")]])
+
+
+def test_allererster_auszug_eines_neuen_kontos_hat_keinen_alten_kontostand(ordner):
+    r = f.einlesen("a.pdf", _erster("250,00"))
+    assert r["neu"] == 1 and r["konto"] == "Tagesgeld" and (r["von"], r["bis"]) == ("2023-11-20", "2023-12-04")
+    with pytest.raises(ValueError, match="Prüfcode"):                        # fehlt der Kontostand aus anderem Grund, geht es nicht auf
+        f.einlesen("b.pdf", _erster("260,00"))

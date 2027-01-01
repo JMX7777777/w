@@ -13,6 +13,7 @@ import calendar
 import csv
 import ctypes
 import datetime
+import functools
 import hashlib
 import io
 import json
@@ -23,6 +24,7 @@ import zipfile
 import zlib
 
 import kontoauszug
+import finanzen_worte
 import pfade
 import termine
 
@@ -39,7 +41,7 @@ KEIN_VERTRAG = {"Lebensmittel", "Essen gehen", "Bargeld", *NICHT_GEZAEHLT}
 REGELN = [(k, r, re.compile(m, re.I)) for k, r, m in (
     ("Hauskauf", "aus", r"grunderwerb|\bnotar|grundbuch|\bmakler|immobilienkauf|hauskauf|kaufpreis"),
     ("Zinsen", "ein", r"\bzinsen\b|habenzins"),
-    ("Sparen", "", r"trade republic|scalable capital|baader bank|flatex|smartbroker|wertpapier|\bdepot\b|etf[- ]?spar|fondsspar|sparplan"),
+    ("Sparen", "", r"trade republic|scalable capital|union investment|deka(?:bank| invest)|\bdws\b|baader bank|flatex|smartbroker|wertpapier|\bdepot\b|etf[- ]?spar|fondsspar|sparplan"),
     ("Umbuchung", "", r"umbuchung|übertrag\b|uebertrag\b|eigenes konto|tagesgeld|ausgleich kreditkarte"),
     ("Erstattung", "ein", r"erstattung|rückzahlung|rueckzahlung|gutschrift retoure|finanzamt|finanzkasse"),
     ("Kindergeld", "ein", r"familienkasse|kindergeld"),
@@ -47,6 +49,7 @@ REGELN = [(k, r, re.compile(m, re.I)) for k, r, m in (
     ("Spenden & Gemeinde", "aus", r"\bspende|\bzehnt|kirche\b|church|missions|freie evangelische|christliche"),
     ("Wohnen", "aus", r"\bmiete\b|hausgeld|nebenkosten|hausverwaltung|wohnungsbau|wohnbau"),
     ("Kredite", "aus", r"\bkredit(?!karte)|\bdarlehen|ratenzahlung|\bklarna rate|finanzierung"),
+    ("Auto & Reise", "aus", r"tankstelle|\btankst"),               # vor den Supermärkten: „Edeka Tankstelle“
     ("Lebensmittel", "aus", r"\brewe\b|\bedeka\b|\baldi\b|\blidl\b|\bpenny\b|\bnetto\b|kaufland|\bnorma\b|\btegut\b|alnatura|\bcombi\b|famila|\bdm\b|dm-drogerie|rossmann"),
     ("Kinder & Schule", "aus", r"\bkita\b|kindergarten|krippe|\bschule|\bhort\b|musikschule|schulverein"),
     ("Auto & Reise", "aus", r"autohaus|werkstatt|\breifen|\besso\b|\baral\b|\bshell\b|\bjet[- ]tank|totalenergies|\bagip\b|\bomv\b|\btankstelle|deutsche bahn|\bdb vertrieb|logpay|flixbus|\bparken|parkhaus|ladesäule|deutschlandticket|\badac\b"),
@@ -55,7 +58,7 @@ REGELN = [(k, r, re.compile(m, re.I)) for k, r, m in (
     ("Abos & Medien", "aus", r"netflix|spotify|disney|\bapple\b|itunes|google|youtube|audible|\bdazn\b|openai|chatgpt|anthropic|amazon prime|prime video|canva|microsoft|adobe"),
     ("Versicherung", "aus", r"versicherung|allianz|\bhuk\b|\bergo\b|\baxa\b|debeka|signal iduna|continentale|\bvgh\b|\blvm\b|\bdevk\b"),
     ("Freizeit", "aus", r"schwimmbad|\bkino|museum|theater|fitness|\bsport|eventim|\bzoo\b|aquarium"),
-    ("Einkaufen", "aus", r"amazon|amzn|kleinanzeigen|\bebay|zalando|\bikea\b|\botto\b|decathlon|media ?markt|saturn|\bobi\b|bauhaus|hornbach|thalia|\baction\b|\btedi\b|\bkik\b|\bh&m\b"),
+    ("Einkaufen", "aus", r"amazon|amzn|kleinanzeigen|\bebay|zalando|\botto\b|decathlon|media ?markt|saturn|thalia|\bkik\b|\bh&m\b"),
     ("Essen gehen", "aus", r"restaurant|pizz|\bcaf[eé]\b|bäcker|baecker|mcdonald|burger|\bkfc\b|subway|lieferando|\bwolt\b|imbiss|döner|doener"),
     ("Gesundheit", "aus", r"apotheke|\barzt|praxis|klinik|optik|\bzahn|fielmann|krankenkasse"),
     ("Bargeld", "aus", r"bargeld|geldautomat|\batm\b|auszahlung"),
@@ -83,7 +86,7 @@ def _dpapi(daten, zu):
 
 
 def _laden():
-    leer = {"buchungen": [], "konten": {}, "eigene": {}, "budgets": {}, "vertraege": {}, "ziele": [], "ok": [], "amazon": {}, "eigene_zweck": {}, "alle_ok": [], "gemerkt": []}
+    leer = {"buchungen": [], "konten": {}, "eigene": {}, "budgets": {}, "vertraege": {}, "ziele": [], "ok": [], "amazon": {}, "eigene_zweck": {}, "alle_ok": [], "gemerkt": [], "paypal": [], "geprueft": {}}
     if not DATEI.exists():
         return leer
     try:
@@ -226,7 +229,14 @@ def _einlesen_pdf(roh):
     try:
         a = kontoauszug.lesen(roh)
     except kontoauszug.NichtAufgegangen as e:
-        DATEI.with_name("finanzen-bauplan.json").write_text(json.dumps(e.bauplan, ensure_ascii=False), encoding="utf-8")       # ohne Inhalte, nur auf diesem PC
+        ziel = DATEI.with_name("finanzen-bauplan.json")                         # ohne Inhalte, nur auf diesem PC; die letzten 10 Dateien
+        with _lock:
+            try:
+                alt = json.loads(ziel.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                alt = []
+            alt = [x for x in (alt if isinstance(alt, list) else [alt]) if x != e.bauplan]
+            ziel.write_text(json.dumps([*alt, e.bauplan][-10:], ensure_ascii=False), encoding="utf-8")
         raise
     von, bis = a["von"].isoformat(), a["bis"].isoformat()
     with _lock:
@@ -294,11 +304,79 @@ def _einlesen_amazon(bestellungen):
     return {"neu": 0, "doppelt": 0, "vorgemerkt": 0, "unlesbar": 0, "konto": "Amazon", "amazon": len(bestellungen), "zugeordnet": passt}
 
 
+# PayPal: Aktivitäten als CSV. Die Spalten heißen je nach Sprache und Jahr etwas anders.
+_PP = {"tag": ("datum", "date"), "wer": ("name",), "typ": ("typ", "type", "beschreibung", "description"), "status": ("status",), "waehrung": ("währung", "currency"),
+       "brutto": ("brutto", "gross", "betrag", "amount"), "code": ("transaktionscode", "transaction id"), "zu": ("zugehöriger transaktionscode", "reference txn id"),
+       "was": ("artikelbezeichnung", "item title", "betreff", "subject"), "ref": ("bankreferenz", "bank reference id", "bank reference"), "hinweis": ("hinweis", "note")}
+
+
+def _paypal(roh):
+    """-> Liste der Käufe aus einer PayPal-Datei, oder None, wenn es etwas anderes ist."""
+    try:
+        text = roh.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = roh.decode("cp1252", "replace")
+    text = text.replace("\x00", "")
+    kopf = text[:5000].split("\n", 1)[0].lower()
+    if not re.search(r"transaktionscode|transaction id", kopf) or not re.search(r"brutto|gross|betrag|amount", kopf) or not re.search(r"datum|date", kopf):
+        return None
+    zeilen = []
+    try:
+        for z in csv.DictReader(io.StringIO(text), delimiter=max(",;\t", key=kopf.count)):
+            z = {str(k).strip().lower(): v.strip() for k, v in z.items() if isinstance(v, str)}
+            zeilen.append({fach: next((z[n] for n in namen if z.get(n)), "") for fach, namen in _PP.items()})
+    except csv.Error:
+        raise ValueError("Die PayPal-Datei lässt sich nicht lesen.") from None
+    kaeufe, bank = {}, {}
+    for z in zeilen:
+        try:
+            z["cent"], z["tag"] = cent(z["brutto"]), _pp_tag(z["tag"])
+        except ValueError:
+            continue
+        if re.search(r"storn|abgelehnt|denied|cancel|fehlgeschlagen|failed", z["status"], re.I) or not z["code"]:
+            continue
+        if re.search(r"bankgutschrift|abbuchung|bank deposit|bankkonto|general withdrawal|card deposit|währungsumrechnung|currency conversion|autorisierung|authorization", z["typ"], re.I):
+            if z["cent"] and z["waehrung"] in ("", "EUR") and not re.search(r"umrechnung|conversion|autoris|authoriz", z["typ"], re.I):
+                bank[z["zu"] or z["code"]] = z
+        elif z["cent"] < 0:
+            kaeufe[z["code"]] = z
+    out = []
+    for code, z in kaeufe.items():
+        b = bank.get(code) or bank.get(z["zu"]) or {}
+        if not b and z["waehrung"] not in ("", "EUR"):
+            continue                                     # ohne den Euro-Betrag ist kein Vergleich möglich
+        out.append({"code": code, "tag": z["tag"], "cent": -abs(b.get("cent", z["cent"])), "wer": re.sub(r"\s+", " ", z["wer"])[:60],
+                    "was": re.sub(r"\s+", " ", z["was"] or z["hinweis"])[:120], "ref": b.get("ref") or z["ref"]})
+    return out
+
+
+def _pp_tag(text):
+    try:
+        return _tag(text).isoformat()
+    except ValueError:
+        pass
+    for form in ("%d/%m/%Y", "%Y-%m-%d"):
+        try:
+            return datetime.datetime.strptime(text, form).date().isoformat()
+        except ValueError:
+            pass
+    raise ValueError("kein Datum")
+
+
+def _einlesen_paypal(kaeufe):
+    with _lock:
+        d = _laden()
+        d["paypal"] = list({k["code"]: k for k in d["paypal"] + kaeufe}.values())
+        _speichern(d)
+    return {"neu": 0, "doppelt": 0, "vorgemerkt": 0, "unlesbar": 0, "konto": "PayPal", "paypal": len(kaeufe), "zugeordnet": len(_paypal_paare(d))}
+
+
 def ist_bankdatei(text):
     """Umsatzliste, Kontoauszug oder Bestell-Liste? So etwas darf nie an ein Gehirn im Internet gehen."""
     t = str(text or "")
     anfang = t[:6000]
     return bool((re.search(r"Betrag \((€|EUR)\)", anfang) and re.search(r"Buchungsdatum|Buchungstag|Belegdatum", anfang))
+                or (re.search(r"transaktionscode|transaction id", anfang, re.I) and re.search(r"\bbrutto\b|\bgross\b", anfang, re.I))
                 or (re.search(r"\border id\b", anfang, re.I) and re.search(r"total owed", anfang, re.I))
                 or (re.search(r"kontoauszug", anfang, re.I) and re.search(r"\bIBAN\b|kontonummer", anfang, re.I) and re.search(r"kontostand|\bsaldo\b", t, re.I)))
 
@@ -310,6 +388,9 @@ def einlesen(name, roh):
     bestellungen = _amazon(roh)
     if bestellungen is not None:
         return _einlesen_amazon(bestellungen)
+    kaeufe = _paypal(roh)
+    if kaeufe is not None:
+        return _einlesen_paypal(kaeufe)
     try:
         text = roh.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -410,7 +491,7 @@ def _haendler(b):
     return f"{m.group(1).strip()} (PayPal)" if m and re.search(r"[^\W\d_]{2}", m.group(1)) else None
 
 
-def _einkauf(d, b):
+def _einkauf(d, b, paypal=None):
     """Zum Anzeigen und Auswerten: Händler statt „PayPal“ und die Artikel einer Amazon-Bestellung. Gespeichert bleibt, was die Bank schrieb."""
     out = dict(b)
     haendler = _haendler(b)
@@ -419,7 +500,52 @@ def _einkauf(d, b):
     kauf = [a for n in dict.fromkeys(_BESTELLUNG.findall(b["zweck"])) for a in d["amazon"].get(n, [])]
     if kauf:
         out["kauf"] = kauf[:20]
+    elif paypal:
+        if paypal["wer"]:
+            out.update(wer=f"{paypal['wer']} (PayPal)", bank=b["wer"], gl="", ma="")
+        if paypal["was"]:
+            out["kauf"] = [paypal["was"]]
     return out
+
+
+_PP_NUMMER = re.compile(r"(?<!\d)\d{13}(?!\d)")
+
+
+def _pp_nummer(b):
+    m = _PP_NUMMER.search(b["zweck"]) if "paypal" in f"{b['wer']} {b.get('bank', '')} {b['zweck']}".lower() else None
+    return m.group() if m else ""
+
+
+def _paypal_paare(d):
+    """Welcher PayPal-Kauf gehört zu welcher Abbuchung? Erst über die Nummer, dann über Betrag und Tage – aber nur, wenn es eindeutig ist. -> {Platz der Buchung: Kauf}"""
+    if not d["paypal"]:
+        return {}
+    buchungen = {i: (b, _pp_nummer(b), _name((_haendler(b) or "").removesuffix(" (PayPal)"))) for i, b in enumerate(d["buchungen"]) if b["cent"] < 0 and "paypal" in f"{b['wer']} {b['zweck']}".lower()}
+    nummern = {n: i for i, (_, n, _) in buchungen.items() if n}
+    zu, offen = {}, []
+    for k in d["paypal"]:
+        if k["ref"] in nummern and nummern[k["ref"]] not in zu:
+            zu[nummern[k["ref"]]] = k
+        elif not (k["ref"] and _PP_NUMMER.fullmatch(k["ref"])):
+            offen.append(k)
+    je = {}
+    for i, (b, _, _) in buchungen.items():
+        je.setdefault(b["cent"], []).append(i)
+    passt = lambda k, i: 0 <= (datetime.date.fromisoformat(buchungen[i][0]["tag"]) - datetime.date.fromisoformat(k["tag"])).days <= 10
+    gleich = lambda k, i: bool(buchungen[i][2]) and bool(set(buchungen[i][2].split()) & {w for w in _name(k["wer"]).split() if len(w) > 2}) if k["wer"] else False
+    genau = lambda k, i: bool(k["wer"]) and _name(k["wer"]) == buchungen[i][2]
+    for regel in (genau, gleich, lambda k, i: not buchungen[i][2] or gleich(k, i)):
+        paare = [(k, [i for i in je.get(k["cent"], []) if i not in zu and passt(k, i) and regel(k, i)]) for k in offen]
+        wie_oft = {}
+        for _, l in paare:
+            for i in l:
+                wie_oft[i] = wie_oft.get(i, 0) + 1
+        for k, l in paare:
+            if len(l) == 1 and wie_oft[l[0]] == 1:
+                zu[l[0]] = k
+        vergeben = {id(k) for k in zu.values()}
+        offen = [k for k in offen if id(k) not in vergeben]
+    return zu
 
 
 def _bestellungen(b):
@@ -448,9 +574,37 @@ def _zweck_schluessel(b):
     return f"{_name(b['wer'])}|{z.lower()}" if z else ""
 
 
+_BALLAST = re.compile(r"\b(?:EREF|KREF|MREF|SVWZ|ABWA|ABWE|IBAN|BIC)\+|,?\s*Ihr\s*Einkauf\s*bei.*|VISA Debitkartenumsatz.*", re.I)
+
+
+@functools.lru_cache(20000)
+def _regel(text, richtung):
+    return next((kat for kat, r, muster in REGELN if r in ("", richtung) and muster.search(text)), None)
+
+
+def _gekauft(b):
+    """Was wirklich gekauft wurde, weiß Watson aus der Notiz oder der Artikelliste. Mehrere ganz verschiedene Artikel: lieber nichts behaupten."""
+    if b["cent"] > 0:
+        return None
+    if b.get("notiz"):
+        w = finanzen_worte.ware(b["notiz"])
+        if w:
+            return w[0]
+    arten = {w[0] if w else None for w in map(finanzen_worte.ware, b.get("kauf", []))}
+    return arten.pop() if len(arten) == 1 else None
+
+
+_BANK = re.compile(r"sparkasse|volksbank|raiffeisenbank|\bvr[- .]?bank|commerzbank|deutsche bank|postbank|sparda|targobank|santander|hypovereinsbank|landesbank|\bolb\b|rabobank|abn amro|geldmaat|geldautomat|euronet|cardpoint", re.I)
+
+
 def _kategorie(d, b, mit_karte):
     if b.get("eigen") or _zweck_schluessel(b) in d["eigene_zweck"]:
         return b.get("eigen") or d["eigene_zweck"][_zweck_schluessel(b)]
+    if not b.get("notiz") and _name(b["wer"]) not in d["eigene"] and d["geprueft"].get(_fragename(b)):
+        return d["geprueft"][_fragename(b)]
+    gekauft = _gekauft(b)
+    if gekauft:
+        return gekauft
     eigen = d["eigene"].get(_name(b["wer"]))
     if eigen:
         return eigen
@@ -458,8 +612,18 @@ def _kategorie(d, b, mit_karte):
     if mit_karte and re.search(r"kreditkarten?-?abrechnung", text, re.I):
         return "Umbuchung"                               # die einzelnen Käufe stehen schon in der Karten-Datei
     richtung = "ein" if b["cent"] > 0 else "aus"
-    for kat, r, muster in REGELN:
-        if r in ("", richtung) and muster.search(text):
+    karte = re.search(r"visa|debit|girocard|kartenzahlung", f"{b['zweck']} {b['art']}", re.I)
+    if richtung == "aus" and karte and _BANK.search(b["wer"]):
+        return "Bargeld"                                # mit der Karte bei einer Bank: das ist der Geldautomat
+    regel = _regel(text, richtung)
+    if regel and regel != "Einkaufen":
+        return regel
+    if richtung == "aus":
+        ware = finanzen_worte.ware(_BALLAST.sub(" ", b["zweck"]))
+        kat = ware[0] if ware else regel or finanzen_worte.haendler(b["wer"]) or finanzen_worte.haendler(re.sub(r"[._]+", " ", b["wer"]))
+        if not kat and (karte or b.get("gl") or b.get("bank") or re.search("lastschrift", f"{b['zweck']} {b['art']}", re.I)):
+            kat = finanzen_worte.marke(b["wer"])         # nicht bei Überweisungen: Menschen heißen manchmal wie eine Marke
+        if kat:
             return kat
     if b.get("bank") and _name(b["bank"]) in d["eigene"]:
         return d["eigene"][_name(b["bank"])]
@@ -509,7 +673,7 @@ def _regelmaessig_in(d, buchungen, ein, letzter_tag):
     gleich = lambda b: (b["gl"], b["ma"]) if b["gl"] and b["ma"] else (_name(b["wer"]),)
     zu = {_name(b["wer"]): gleich(b) for b in buchungen if not b.get("q")}      # Buchungen aus dem PDF gehören zum selben Vertrag wie die aus der CSV
     for b in buchungen:
-        if (b["cent"] > 0) != ein or b["kat"] in KEIN_VERTRAG:
+        if (b["cent"] > 0) != ein or (b["kat"] in KEIN_VERTRAG and not b.get("vermutet")):
             continue
         gruppen.setdefault(zu.get(_name(b["wer"]), gleich(b)) if b.get("q") else gleich(b), []).append(b)
     out = []
@@ -581,14 +745,19 @@ def _alles(heute):
     d = _laden()
     karten = {k for k, v in d["konten"].items() if v.get("karte")}
     monate = {x["tag"][:7] for x in d["buchungen"] if x["konto"] in karten}            # nur hier sind die einzelnen Käufe bekannt
+    paare = _paypal_paare(d)
     davor = lambda t: _plus_monate(datetime.date.fromisoformat(t[:7] + "-01"), -1).isoformat()[:7]
-    b = [dict(x, kat=_kategorie(d, x, bool(monate) and (x["tag"][:7] in monate or davor(x["tag"]) in monate))) for x in (_einkauf(d, y) for y in d["buchungen"])]
+    b = [dict(x, kat=_kategorie(d, x, bool(monate) and (x["tag"][:7] in monate or davor(x["tag"]) in monate))) for x in (_einkauf(d, y, paare.get(i)) for i, y in enumerate(d["buchungen"]))]
     _eigene_konten(d, b)
     je = {}
     for x in b:                                          # gleicht sich alles, entscheidet die Reihenfolge
         kern = (x["konto"], x["tag"], x["cent"], x["wer"], x["zweck"])
         je[kern] = je.get(kern, 0) + 1
         x["id"] = _schluessel("buchung", *kern, je[kern])
+    for g in _vorschlaege(d, b).values():
+        if g["kategorie"] not in NICHT_GEZAEHLT:          # Sparen verschwände aus den Ausgaben, das entscheidet der Nutzer
+            for x in g["roh"]:
+                x.update(kat=g["kategorie"], vermutet=True)
     return d, b, _regelmaessig(d, b, False), _regelmaessig(d, b, True)
 
 
@@ -728,7 +897,7 @@ def _spenden(b):
 def _ansehen(d, x):
     """Alles, was zu einer Buchung bekannt ist – damit man erkennt, wofür sie war."""
     konto = d["konten"].get(x["konto"]) or {}
-    return {"id": x["id"], "notiz": x.get("notiz", ""), "bestellung": _bestellungen(x), "zweck_name": _zweck(x), "einzeln": bool(x.get("eigen")), "tag": x["tag"], "wer": x["wer"], "zweck": x["zweck"], "cent": x["cent"], "kat": x["kat"], "kauf": x.get("kauf", []), "art": x["art"],
+    return {"id": x["id"], "notiz": x.get("notiz", ""), "bestellung": _bestellungen(x), "paypal": _pp_nummer(x), "zweck_name": _zweck(x), "einzeln": bool(x.get("eigen")), "vermutet": bool(x.get("vermutet")), "tag": x["tag"], "wer": x["wer"], "zweck": x["zweck"], "cent": x["cent"], "kat": x["kat"], "kauf": x.get("kauf", []), "art": x["art"],
             "bank": x.get("bank", ""), "konto": konto.get("name", ""), "auszug": (konto.get("auszuege") or {}).get(x.get("q"), [])}
 
 
@@ -742,11 +911,84 @@ def _alte_sammler(d, b):
     return {n for n, z in je.items() if len(z) >= 2}
 
 
-def _unsortiert(d, b):
+def _fragename(x):
+    """So heißt ein Kauf in der geprüften Liste: der Laden, und wenn bekannt der Artikel."""
+    return _name(x["wer"]) + ("|" + " ".join(x["kauf"]).lower()[:120] if x.get("kauf") else "")
+
+
+def _vorschlaege(d, b):
+    """Wo ein Wort wie „Auto“ oder „Urlaub“ dabeisteht, hat Watson eine Vermutung. Sie gilt sofort, der Nutzer kann sie ändern. -> {Gruppe: …}"""
+    je, sorten = {}, {}
+    for x in reversed(b):
+        if x["cent"] >= 0 or (x["kat"] != "Sonstiges" and not x.get("vermutet")) or x.get("eigen") or _zweck_schluessel(x) in d["eigene_zweck"] or d["eigene"].get(_name(x["wer"])):
+            continue
+        fund = finanzen_worte.hinweis(x.get("notiz", "")) or finanzen_worte.hinweis(" ".join(x.get("kauf", []))) or finanzen_worte.hinweis(_BALLAST.sub(" ", x["zweck"])) or finanzen_worte.hinweis(x["wer"])
+        sorten.setdefault(_name(x["wer"]), set()).add(fund and fund[0])
+        if fund:
+            s = _schluessel("vorschlag", _name(x["wer"]), _zweck_schluessel(x), *fund)
+            g = je.setdefault(s, {"id": s, "wer": x["wer"], "zweck": _zweck(x), "wort": fund[1], "kategorie": fund[0], "anzahl": 0, "cent": 0, "roh": []})
+            g["anzahl"] += 1
+            g["cent"] -= x["cent"]
+            g["roh"].append(x)
+    for g in je.values():
+        g["ganz"] = len(sorten[_name(g["wer"])]) == 1          # alles mit diesem Namen deutet auf dasselbe
+    return je
+
+
+def geprueft_setzen(zu):
+    """Von Hand geprüfte Läden ({Name: Kategorie}, Name wie in _fragename). Gilt fest, nur der Nutzer selbst geht vor. -> Anzahl"""
+    gut = {str(n): k for n, k in zu.items() if k in AUSGABEN[:-1] or k in NICHT_GEZAEHLT}
+    with _lock:
+        d = _laden()
+        d["geprueft"].update(gut)
+        d.pop("vermutung", None)                                 # so hießen früher die Vermutungen von Qwen; sie waren zu oft falsch
+        _speichern(d)
+    return len(gut)
+
+
+def _vorschlag_karten(d, vorschlaege):
+    je = {}
+    for g in vorschlaege.values():
+        v = je.setdefault(g["kategorie"], {"kategorie": g["kategorie"], "fragt": g["kategorie"] in NICHT_GEZAEHLT, "anzahl": 0, "cent": 0, "gruppen": []})
+        v["anzahl"] += g["anzahl"]
+        v["cent"] += g["cent"]
+        v["gruppen"].append({**{k: g[k] for k in ("id", "wer", "zweck", "wort", "anzahl", "cent")}, "buchungen": [_ansehen(d, x) for x in g["roh"][:6]]})
+    for v in je.values():
+        v["gruppen"].sort(key=lambda g: -g["cent"])
+    return sorted(je.values(), key=lambda v: -v["cent"])
+
+
+def bestaetigen(ids, kategorie=""):
+    """Vermutungen abnicken, oder gesammelt in eine andere Kategorie legen. Gilt auch für spätere Buchungen derselben Art."""
+    if kategorie and kategorie not in AUSGABEN + NICHT_GEZAEHLT:
+        raise ValueError("Diese Kategorie gibt es nicht.")
+    with _lock:
+        d, b, _, _ = _alles(datetime.date.today())
+        platz, n, alle = {x["id"]: i for i, x in enumerate(b)}, 0, _vorschlaege(d, b)
+        for i in ids if isinstance(ids, list) else []:
+            g = alle.get(str(i))
+            if not g:
+                continue
+            n += g["anzahl"]
+            kat = kategorie or g["kategorie"]
+            schluessel = _zweck_schluessel(g["roh"][0])
+            if schluessel:
+                d["eigene_zweck"][schluessel] = kat
+            elif g["ganz"] and not any(x.get("kauf") for x in g["roh"]):      # ein Laden verkauft Verschiedenes: dann gilt es nur für diese Käufe
+                d["eigene"][_name(g["wer"])] = kat
+                d["alle_ok"] = sorted({*d["alle_ok"], _name(g["wer"])})
+            else:
+                for x in g["roh"]:
+                    d["buchungen"][platz[x["id"]]]["eigen"] = kat
+        _speichern(d)
+    return {"ok": True, "anzahl": n}
+
+
+def _unsortiert(d, b, schon=()):
     je, alt = {}, _alte_sammler(d, b)
     for x in reversed(b):
         frei = not x.get("eigen") and _zweck_schluessel(x) not in d["eigene_zweck"]
-        if frei and x["cent"] < 0 and (x["kat"] == "Sonstiges" or _name(x["wer"]) in alt):
+        if frei and x["id"] not in schon and x["cent"] < 0 and (x["kat"] == "Sonstiges" or _name(x["wer"]) in alt):
             w = je.setdefault(_name(x["wer"]), {"wer": x["wer"], "anzahl": 0, "cent": 0, "buchungen": [], "bisher": d["eigene"].get(_name(x["wer"]), ""), "gruppen": {}})
             z = _zweck(x)
             g = w["gruppen"].setdefault(z.lower(), {"name": z, "anzahl": 0, "cent": 0, "id": x["id"]})
@@ -758,13 +1000,13 @@ def _unsortiert(d, b):
             w["cent"] -= x["cent"]
     for w in je.values():
         w["gruppen"] = sorted(w["gruppen"].values(), key=lambda g: -g["cent"])[:12]
-    return sorted(je.values(), key=lambda w: -w["cent"])[:10]
+    return sorted(je.values(), key=lambda w: (-w["anzahl"], -w["cent"]))[:10]      # wer oft vorkommt, erspart die meiste Arbeit
 
 
 def _kaeufe(d, b):
     """Amazon-Käufe der letzten 90 Tage, bei denen noch niemand gesagt hat, was es war."""
     ab = (datetime.date.fromisoformat(b[-1]["tag"]) - datetime.timedelta(days=90)).isoformat()
-    return [_ansehen(d, x) for x in reversed(b) if x["tag"] >= ab and x["cent"] < 0 and _bestellungen(x) and not x.get("eigen") and not x.get("notiz")][:8]
+    return [_ansehen(d, x) for x in reversed(b) if x["tag"] >= ab and x["cent"] < 0 and (_bestellungen(x) or _pp_nummer(x) and not _haendler(x) and not x.get("bank")) and not x.get("eigen") and not x.get("notiz")][:8]
 
 
 def _haus(d, b):
@@ -800,6 +1042,8 @@ def stand(monat=None, heute=None):
     heute = heute or datetime.date.today()
     with _lock:
         d, b, vertraege, eingaenge = _alles(heute)
+    vorschlaege = _vorschlaege(d, b)
+    schon = {x["id"] for g in vorschlaege.values() for x in g["roh"]}
     if not b:
         return {"leer": True, "kategorien_liste": AUSGABEN + NICHT_GEZAEHLT, "budget_liste": AUSGABEN}
     monate = sorted({x["tag"][:7] for x in b}, reverse=True)
@@ -848,7 +1092,7 @@ def stand(monat=None, heute=None):
             "jahre": _jahre(verlauf_alle), "luecken": _luecken(d),
             "sparquote": round(100 * (ein_voll - sum(m["aus"] for m in voll)) / ein_voll) if ein_voll else None,
             "pro_tag": frei // tage if frisch and frei and frei > 0 else None, "kommend": _kommend(vertraege, eingaenge, heute),
-            "ziele": _ziele(d, heute), "spenden": _spenden(b), "unsortiert": _unsortiert(d, b), "kaeufe": _kaeufe(d, b), "haus": _haus(d, b), "gemerkt": _gemerkt(d),
+            "ziele": _ziele(d, heute), "spenden": _spenden(b), "unsortiert": _unsortiert(d, b, schon), "vorschlaege": _vorschlag_karten(d, vorschlaege), "kaeufe": _kaeufe(d, b), "haus": _haus(d, b), "gemerkt": _gemerkt(d),
             "konten": _konten(d), "zusammen": _kontostand(d, True)[0], "budget_liste": AUSGABEN, "monate": monate, "von": b[0]["tag"], "bis": b[-1]["tag"], "alt_tage": (heute - datetime.date.fromisoformat(b[-1]["tag"])).days,
             "einnahmen": sum(x["cent"] for x in im if x["cent"] > 0), "ausgaben": sum(je.values()),
             "kategorien": [{"name": k, "cent": c, "schnitt": round(ueblich.get(k, 0) / len(davor)) if davor else None} for k, c in sorted(je.items(), key=lambda x: -x[1])],

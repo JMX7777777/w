@@ -39,7 +39,7 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api")) return;
-  if (!["/", "/index.html", "/markdown.js", "/i18n.js", "/finanzen.js", "/logo.png", "/manifest.json"].includes(u.pathname)) return;
+  if (!["/", "/index.html", "/markdown.js", "/i18n.js", "/finanzen.js", "/pruefen.js", "/logo.png", "/manifest.json"].includes(u.pathname)) return;
   e.respondWith(fetch(e.request).then(r => { if (r.ok) { const k = r.clone(); caches.open(C).then(c => c.put(e.request, k)); } return r; })
     .catch(() => caches.match(e.request)));
 });
@@ -144,6 +144,34 @@ def init(**helfer):
     H.update(helfer)
 
 
+HOEREN = {"laedt": False, "fehler": ""}        # Herunterladen der genauen Spracherkennung
+_hoeren_sperre = threading.Lock()
+
+
+def _hoeren_laden():
+    def los():
+        import parakeet
+        try:
+            parakeet.herunterladen()
+        except Exception as e:
+            HOEREN["fehler"] = f"Herunterladen hat nicht geklappt: {e}"
+        finally:
+            HOEREN["laedt"] = False
+    with _hoeren_sperre:
+        if HOEREN["laedt"]:
+            return
+        HOEREN.update(laedt=True, fehler="")
+    threading.Thread(target=los, daemon=True).start()
+
+
+def _parakeet_an():
+    import parakeet
+    try:
+        return parakeet.an(H["config_laden"]() if "config_laden" in H else {})
+    except Exception:
+        return False
+
+
 # ---------------- PIN ----------------
 def passwort_pruefen_staerke(pw):
     """Ein starkes Passwort: mindestens 12 Zeichen, mit Buchstaben UND Ziffern oder Sonderzeichen."""
@@ -188,7 +216,7 @@ ERST_PIN_SPERRE = threading.Lock()
 
 def seitenstand():
     """Kennung der ausgelieferten Handy-Seite; ändert sich bei jeder neuen Fassung."""
-    return str(max((HIER / f).stat().st_mtime_ns for f in ("handy.html", "i18n.js", "markdown.js", "finanzen.js")))
+    return str(max((HIER / f).stat().st_mtime_ns for f in ("handy.html", "i18n.js", "markdown.js", "finanzen.js", "pruefen.js")))
 
 
 def _ueber_tunnel(host):
@@ -530,8 +558,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._antwort(200, SW_JS.encode("utf-8"), "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"})
         if pfad == "/markdown.js":
             return self._antwort(200, (HIER / "markdown.js").read_bytes(), "text/javascript; charset=utf-8")
-        if pfad == "/finanzen.js":
-            return self._antwort(200, (HIER / "finanzen.js").read_bytes(), "text/javascript; charset=utf-8")
+        if pfad in ("/finanzen.js", "/pruefen.js"):
+            return self._antwort(200, (HIER / pfad[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if pfad == "/i18n.js":
             return self._antwort(200, (HIER / "i18n.js").read_bytes(), "text/javascript; charset=utf-8")
         if pfad == "/logo.png":
@@ -542,7 +570,7 @@ class Handler(BaseHTTPRequestHandler):
         if pfad == "/api/status":
             rp, _ = self._rp_origin()
             return self._antwort(200, {"angemeldet": self._angemeldet(), "pin_gesetzt": pin_gesetzt(), "passwort": ist_passwort(),
-                                       "name": H["name"](), "fingerabdruck_moeglich": bool(rp),
+                                       "name": H["name"](), "fingerabdruck_moeglich": bool(rp), "hoeren_laptop": _parakeet_an(),
                                        "ui_sprache": (H["config_laden"]().get("ui_sprache") if "config_laden" in H else None) or "de",
                                        "erst_pin_moeglich": (not pin_gesetzt()) and _ueber_tunnel(
                                            self.headers.get("X-Forwarded-Host") or self.headers.get("Host")),
@@ -589,7 +617,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._antwort(404, {"error": "Nicht gefunden"})
 
     # Was das Handy darf (bewusst begrenzt: keine Schlüssel, kein Tresor, keine Vertrauensstufe)
-    HANDY_EINSTELLUNGEN = ("model", "piper_voice", "tts_engine", "voice", "rangliste")
+    HANDY_EINSTELLUNGEN = ("model", "piper_voice", "tts_engine", "voice", "rangliste", "spracherkennung_handy")
 
     def _handy_aktion(self, aktion, d):
         api = H["api"]
@@ -608,12 +636,28 @@ class Handler(BaseHTTPRequestHandler):
             teil = {k: d[k] for k in self.HANDY_EINSTELLUNGEN if k in d}
             if "voice" in teil:
                 teil["voice"] = bool(teil["voice"])
+            if "spracherkennung_handy" in teil:
+                teil["spracherkennung_handy"] = "handy" if teil["spracherkennung_handy"] == "handy" else "laptop"
             if "rangliste" in teil:                     # Ersatz-Rangliste vom Handy (Wunsch des Nutzers, 22.12.2026)
                 rl = teil["rangliste"] if isinstance(teil["rangliste"], list) else []
                 teil["rangliste"] = [{"rang": i + 1, "model": str(r.get("model") or "")[:120]}
                                      for i, r in enumerate(rl[:20]) if isinstance(r, dict) and r.get("model")]
             api.save_config(teil)
             return {"ok": True}
+        if aktion.startswith("hoeren_"):                # Spracherkennung auf dem Laptop (parakeet.py)
+            import parakeet
+            if aktion == "hoeren_bereit":
+                if _parakeet_an():
+                    parakeet.vorwaermen()
+                return {"ok": True}
+            if aktion == "hoeren_lernen":
+                parakeet.lernen(d.get("roh"), d.get("gesendet"))
+                return {"ok": True}
+            if aktion == "hoeren_vergessen":
+                parakeet.vergessen(d.get("falsch"))
+            if aktion == "hoeren_laden":
+                _hoeren_laden()
+            return {"bereit": parakeet.bereit(), "an": _parakeet_an(), "woerter": parakeet.woerter(), **HOEREN}
         if aktion == "sicherung_status":                # tägliche Sicherung nach OneDrive (sicherung.py)
             return api.backup_status()
         if aktion == "sicherung_jetzt":
@@ -805,6 +849,8 @@ class Handler(BaseHTTPRequestHandler):
             st = api.mcp_status()
             return {"anzahl": st.get("count", 0), "server": [{"name": x["name"], "ok": x["ok"], "fehler": x.get("error"),
                                                              "werkzeuge": len(x.get("tools") or [])} for x in st.get("servers", [])]}
+        if aktion == "pruefen":
+            return api.pruefen(str(d.get("was") or "")[:20], d)
         if aktion == "finanzen":
             return api.finanzen(str(d.get("was") or "")[:20], d)
         if aktion == "verbinden_liste":
@@ -1332,7 +1378,8 @@ class Handler(BaseHTTPRequestHandler):
             self.rfile.read(min(n, 4_000_000))
             return self._antwort(400, {"error": "Die Aufnahme ist leer oder zu lang."})
         ohren = H.get("ohren")
-        if not ohren:
+        genau, live = _parakeet_an(), "live=1" in self.path.partition("?")[2].split("&")
+        if not ohren and not genau:
             self.rfile.read(n)
             return self._antwort(503, {"error": "Spracherkennung ist auf dem Laptop nicht verfügbar."})
         daten = self.rfile.read(n)
@@ -1351,10 +1398,25 @@ class Handler(BaseHTTPRequestHandler):
                 return self._antwort(200, {"text": ""})
             import stimme
             t0 = time.time()
-            text = ohren.transcribe(pcm, sicher=True)
+            text = None
+            if genau:
+                import parakeet
+                try:
+                    text = parakeet.text(pcm, live=live)
+                except Exception as e:
+                    if live or not ohren:
+                        raise
+                    if "fehler_melden" in H:
+                        H["fehler_melden"]("Handy/Parakeet", e)
+            if live:                                   # Zwischentext: lieber keiner als ein langsamer
+                return self._antwort(200, {"text": text})
+            if text is None:
+                text = ohren.transcribe(pcm, sicher=True)
             ende = bool(text) and bool(stimme.GESPRAECH_ENDE_RE.match(text))
             return self._antwort(200, {"text": text, "ende": ende, "sekunden": round(time.time() - t0, 1)})
         except Exception as e:
+            if live:
+                return self._antwort(200, {"text": None})
             if "fehler_melden" in H:
                 H["fehler_melden"]("Handy/Hören", e)
             return self._antwort(500, {"error": f"Spracherkennung: {e}"})

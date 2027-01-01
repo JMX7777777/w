@@ -9,6 +9,7 @@
 <script src="i18n.js"></script>
 <script src="markdown.js"></script>
 <script src="finanzen.js"></script>
+<script src="pruefen.js"></script>
 <style>
 :root{--accent:#185FA5;--accentSoft:#E6F1FB;--accentText:#0C447C;--bg:#f6f5f2;--side:#efeee9;--panel:#ffffff;--panel2:#f3f2ee;--line:#e3e1da;--text:#1d1d1b;--muted:#6b6a64;--ok:#3B6D11;--okSoft:#EAF3DE;--busy:#BA7517;--err:#c63b33;--errSoft:#fcebeb;--user:#185FA5;--userText:#ffffff;--gold:#FAC775}
 /* Schmale, unauffällige Bildlaufleiste wie bei Claude: keine Pfeile, keine helle Schiene, nur sichtbar beim Drüberfahren */
@@ -345,6 +346,7 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
       <button data-tab="bibel" title="Bibel lesen und studieren (eigenes Fenster)"><i class="ti ti-book"></i>Bibel</button>
       <button data-tab="omega" title="Die eigenständige Omega-Bibel-App öffnen" style="display:none"><i class="ti ti-book-2"></i>Omega-App</button>
       <button data-tab="powerpoint" title="Folien für Predigt und Schulung machen"><i class="ti ti-presentation"></i>PowerPoint</button>
+      <button data-tab="pruefen" title="Geldfalle, Bibelvers, Wochen-Zettel"><i class="ti ti-shield-check"></i>Prüfen</button>
       <button data-tab="finanzen" title="Umsätze, Verträge und Budgets"><i class="ti ti-wallet"></i>Finanzen</button>
       <button data-tab="verbinden" title="Google, Notion, Canva und andere Programme mit Watson verbinden"><i class="ti ti-plug-connected"></i>Verbinden</button>
       <button data-tab="ablaeufe" title="Automatische Abläufe"><i class="ti ti-bolt"></i>Abläufe</button>
@@ -736,6 +738,11 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
       .vbText{flex:1;min-width:0}.vbText b{display:block}.vbText .fehler{color:var(--err)}
       .vbKarte button{flex:0 0 auto}.vbSchritt{margin:0 0 14px;padding-left:22px}.vbSchritt li{margin:8px 0;line-height:1.5}
     </style>
+    <div id="pagePruefen" class="page">
+      <div class="pageHead"><h1><i class="ti ti-shield-check"></i>Prüfen</h1><p>Geldversprechen und Bibelverse prüfen, Wochen-Zettel drucken. Alles ohne Internet.</p></div>
+      <div id="prSeite"></div>
+    </div>
+
     <div id="pageFinanzen" class="page">
       <div class="pageHead"><h1><i class="ti ti-wallet"></i>Finanzen</h1><p>Deine Umsätze, Verträge und Budgets. Alles bleibt auf deinem Laptop.</p></div>
       <div id="fzSeite"></div>
@@ -981,7 +988,7 @@ function renderTopbar() {
 }
 
 const pages = {start: "pageChat", ablaeufe: "pageAblaeufe", gehirne: "pageGehirne", gedaechtnis: "pageGedaechtnis", charakter: "pageCharakter",
-  wachstum: "pageWachstum", video: "pageVideo", powerpoint: "pagePowerpoint", stimme: "pageStimme", skills: "pageSkills", finanzen: "pageFinanzen", verbinden: "pageVerbinden", einstellungen: "pageEinstellungen", werkzeuge: "pageWerkzeuge", agenten: "pageAgenten", hilfe: "pageHilfe"};
+  wachstum: "pageWachstum", video: "pageVideo", powerpoint: "pagePowerpoint", stimme: "pageStimme", skills: "pageSkills", finanzen: "pageFinanzen", pruefen: "pagePruefen", verbinden: "pageVerbinden", einstellungen: "pageEinstellungen", werkzeuge: "pageWerkzeuge", agenten: "pageAgenten", hilfe: "pageHilfe"};
 let currentTab = "start";
 function showTab(t) {
   currentTab = t;
@@ -994,6 +1001,7 @@ function showTab(t) {
   if (t === "gehirne") { renderBrains(); renderRank(); renderCredit(); }
   if (t === "gedaechtnis") { api("/api/memory").then(j => $("#memText").textContent = j.text || "(leer)"); renderFacts(); renderBackup(); }
   if (t === "werkzeuge") P().mcp_status().then(renderTools);
+  if (t === "pruefen") pruefenZeigen($("#prSeite"), {ruf: (was, d) => P().pruefen(was, d), zettel: async d => { const r = await P().pruefen_zettel(d); return r.error ? r : {text: `Gespeichert im Ordner „Downloads“: ${r.name}`}; }});
   if (t === "finanzen") finanzenZeigen($("#fzSeite"), {ruf: (w, d) => P().finanzen(w, d), ja: text => frage("Daten löschen?", text, {ja: "Löschen", nein: "Abbrechen"}), oeffnen: u => P().open_link(u),
     speichern: async (art, jahr) => { const r = await P().finanzen_export(art, jahr); return r.error || `✓ Gespeichert im Ordner „Downloads“: ${r.name}`; },
     datei: f => new Promise((gut, schlecht) => { const l = new FileReader(); l.onerror = schlecht; l.onload = () => P().finanzen_datei(f.name, String(l.result).split(",")[1] || "").then(gut, schlecht); l.readAsDataURL(f); })});

@@ -32,9 +32,9 @@ def kats(s):
 
 # ---------- genauer zuordnen ----------
 def test_ueberweisungen_an_dieselbe_person_werden_nach_zweck_getrennt(ordner):
-    u = familie()["unsortiert"][0]
-    assert u["wer"] == "Maria Beispiel" and u["anzahl"] == 4
-    assert {(g["name"], g["anzahl"]) for g in u["gruppen"]} == {("Garage", 2), ("Ruecklage Kinder", 1), ("Danke fuers Auslegen", 1)}
+    s = familie()
+    assert {(v["kategorie"], g["zweck"], g["anzahl"]) for v in s["vorschlaege"] for g in v["gruppen"]} == {("Wohnen", "Garage", 2), ("Sparen", "Ruecklage Kinder", 1)}
+    assert [(u["wer"], u["anzahl"]) for u in s["unsortiert"]] == [("Maria Beispiel", 1)]                     # nur der Rest wird noch gefragt
 
 
 def test_zuordnung_nach_zweck_laesst_die_anderen_in_ruhe(ordner):
@@ -70,7 +70,7 @@ def test_gemerktes_laesst_sich_ansehen_und_vergessen(ordner):
     g = stand()["gemerkt"]
     assert [(x["wer"], x["zweck"], x["kategorie"]) for x in g] == [("maria beispiel", "garage", "Wohnen")]
     f.zuordnung_weg(g[0]["id"])
-    assert stand()["gemerkt"] == [] and set(kats(stand()).values()) == {"Sonstiges"}
+    assert stand()["gemerkt"] == [] and {b["zweck"] for b in stand()["buchungen"] if b["vermutet"]} == {"Garage Dezember"}
 
 
 def test_hinweis_vergleicht_nur_gleichen_zweck_und_zeigt_die_buchungen(ordner):

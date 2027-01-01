@@ -50,6 +50,12 @@ def _text(woerter):
     return " ".join(w["text"] for w in woerter)
 
 
+# Fachwörter, die in einem abgelehnten PDF verraten, was für ein Schreiben es ist, ohne etwas über den Nutzer zu sagen
+FACHWORT = re.compile(r"(?i)\b(kontoauszug|saldenmitteilung|saldenbestätigung|rechnungsabschluss|kreditkarte|kreditkartenabrechnung|debitkarte|visa|tagesgeld|girokonto|"
+                      r"sparkonto|festgeld|depot|darlehen|kredit|zinsen|umsätze|umsatzübersicht|buchungsdatum|wertstellung|abrechnung|saldo|belastung|gutschrift|soll|haben|betrag|"
+                      r"erläuterung|datum|mitteilung|preise|entgelt|steuer|bescheinigung|vertrag|kündigung|auszug|nummer|iban|eur)\b")
+
+
 class NichtAufgegangen(ValueError):
     """bauplan: Wortformen und Lage ohne Inhalt (jeder Buchstabe x, jede Ziffer 9), damit sich der Fehler finden lässt."""
     bauplan = None
@@ -91,12 +97,16 @@ def lesen(roh):
             erster = None                                    # mehrere Lesarten versuchen: gültig ist nur, was auf den Cent aufgeht
             for luft in (2, 1, 3):                            # Abstand, ab dem ein neues Wort beginnt: erst das Übliche, dann enger und weiter
                 seiten = [_zeilen(s, luft) for s in p.pages]
-                for streng, gedruckt in itertools.product((False, True), (False, True)):
+                for locker, streng, gedruckt in itertools.product((False, True), (False, True), (False, True)):
                     try:
-                        r = _auswerten(seiten, streng, gedruckt)
+                        r = _auswerten(seiten, streng, gedruckt, locker)
                     except ValueError as e:
-                        if str(e).startswith(KEIN_AUSZUG) and len(str(e)) == len(KEIN_AUSZUG) and not erster and (titel := _ueberschrift(p)):
-                            raise ValueError(f"{KEIN_AUSZUG} Überschrift: „{titel}“.") from None
+                        if str(e).startswith(KEIN_AUSZUG) and not erster:
+                            fremd = {"unbekannt": sorted({w.lower() for s in seiten for _, l in s for w in FACHWORT.findall(_text(l))}), **_bauplan(seiten[:3], {"buchungen": []})}
+                            titel = _ueberschrift(p) if len(str(e)) == len(KEIN_AUSZUG) else ""
+                            fehler = NichtAufgegangen(f"{KEIN_AUSZUG} Überschrift: „{titel}“." if titel else str(e))
+                            fehler.bauplan = fremd
+                            raise fehler from None
                         if erster:
                             continue
                         raise
@@ -115,7 +125,7 @@ def lesen(roh):
     raise fehler
 
 
-def _auswerten(seiten, streng=False, gedruckt=False):
+def _auswerten(seiten, streng=False, gedruckt=False, locker=False):
     if not any(seiten):
         raise ValueError(KEIN_TEXT)
     text = "\n".join(_text(l) for s in seiten for _, l in s)
@@ -124,7 +134,7 @@ def _auswerten(seiten, streng=False, gedruckt=False):
     elif re.search(r"Renault\s*Bank|305 ?200 ?37", text) and re.search(r"(?m)^\s*alter Kontostand|alt \(\d\d\.", text):
         r = _renault(text)
     elif re.search(r"Wir haben für Sie gebucht|Betrag Soll EUR", text):
-        r = _konto(seiten, text, streng, gedruckt)
+        r = _konto(seiten, text, streng, gedruckt, locker)
     else:
         art = next((n for n, muster in ANDERES if re.search(muster, text, re.I)), "")
         raise ValueError(KEIN_AUSZUG + (f" Es sieht nach etwas anderem aus: {art}." if art else ""))
@@ -148,8 +158,9 @@ def _kanten(seiten, links):
     return {k for k in x if sum(abs(k - a) <= 1.5 for a in x) >= 2}
 
 
-def _konto(seiten, text, streng=False, gedruckt=False):
-    """streng: nur Beträge genau an den Kanten der Spalten zählen. gedruckt: das gedruckte Vorzeichen gilt, nicht die Spalte."""
+def _konto(seiten, text, streng=False, gedruckt=False, locker=False):
+    """locker: eine Zeile am linken Rand mit Betrag ist auch ohne lesbares Datum eine Buchung (dann gilt der Tag der Buchung davor).
+    streng: nur Beträge genau an den Kanten der Spalten zählen. gedruckt: das gedruckte Vorzeichen gilt, nicht die Spalte."""
     iban = IBAN.search(text)
     zeit = re.search(r"Kontoauszug Nummer .*?vom (\d\d\.\d\d\.\d{4}) bis (\d\d\.\d\d\.\d{4})", text)
     r = {"nummer": iban.group(1).replace(" ", "") if iban else "", "karte": False, "anfang": None, "ende": None, "buchungen": [],
@@ -199,11 +210,14 @@ def _konto(seiten, text, streng=False, gedruckt=False):
                 continue
             t = _text(l)
             stand = re.match(r"Kontostand am (\d\d\.\d\d\.\d{4})(, Auszug| um \d)", t)
-            tag = re.match(r"(\d\d\.\d\d\.(?:\d{4})?)\s*(?:\d\d\.\d\d\.(?!\d)\s*)?", t) if l[0]["x0"] < rand + 15 else None
+            # manchmal zerreißt die Bank das Datum („0 8.01.2024Kartenzahlung“): einzelne Lücken zwischen den Ziffern sind erlaubt
+            tag = re.match(r"(\d ?\d ?\. ?\d ?\d ?\.(?:\d ?\d ?\d ?\d)?)\s*(?:\d\d\.\d\d\.(?!\d)\s*)?", t) if l[0]["x0"] < rand + 15 else None
             if stand:
                 anker.append([y, "anfang" if "Auszug" in stand.group(2) else "ende", _tag(stand.group(1)), ""])
             elif tag:
-                anker.append([y, "buchung", tag.group(1), t[tag.end():]])
+                anker.append([y, "buchung", tag.group(1).replace(" ", ""), t[tag.end():]])
+            elif locker and geld and l[0]["x0"] < rand + 15:
+                anker.append([y, "buchung", "", re.sub(r"^\S*\d\S*\s*", "", t)])
             else:
                 texte.append((y, t))
         paare = sorted((abs(a[0] - y), i, j) for i, a in enumerate(anker) for j, (y, _) in enumerate(betraege) if abs(a[0] - y) <= 9)
@@ -235,10 +249,15 @@ def _konto(seiten, text, streng=False, gedruckt=False):
         r["buchungen"] += [b for _, b in offen]
         if fertig:
             break
+    if r["von"] is None and r["bis"] and r["anfang"] is None and r["buchungen"] and len(r["buchungen"][0]["tag"]) == 10:
+        r["anfang"], r["von"] = 0, _tag(r["buchungen"][0]["tag"])        # allererster Auszug eines neuen Kontos: es begann bei null
     if r["von"] is None or r["bis"] is None:
         raise ValueError(KEIN_AUSZUG)
+    davor = r["von"]
     for b in r["buchungen"]:
-        if len(b["tag"]) == 6:                               # altes Format: das Jahr ergibt sich aus dem Zeitraum
+        if not b["tag"]:
+            b["tag"] = davor
+        elif len(b["tag"]) == 6:                             # altes Format: das Jahr ergibt sich aus dem Zeitraum
             moeglich = []
             for jahr in (r["bis"].year, r["bis"].year - 1):
                 try:
@@ -250,6 +269,7 @@ def _konto(seiten, text, streng=False, gedruckt=False):
             b["tag"] = next((t for t in moeglich if t <= r["bis"] + datetime.timedelta(days=7)), moeglich[-1])
         else:
             b["tag"] = _tag(b["tag"])
+        davor = b["tag"]
         b["art"] = re.sub(r"\s*/? ?Wert: ?[\d.]+\s*$", "", b["art"]).strip()
         b["text"] = "\n".join(b["text"])
     return r
