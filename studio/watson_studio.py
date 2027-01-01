@@ -3242,6 +3242,14 @@ class Api:
                 return finanzen.kategorie_setzen(d.get("wer"), d.get("kategorie"), str(d.get("umfang") or "alle"), d.get("id"))
             if was == "eingang":
                 return finanzen.eingang_setzen(d.get("wer"), d.get("kategorie"))
+            if was == "gruppe_neu":
+                return finanzen.gruppe_neu(d.get("name"))
+            if was == "gruppe_name":
+                return finanzen.gruppe_name(d.get("id"), d.get("name"))
+            if was == "gruppe_weg":
+                return finanzen.gruppe_weg(d.get("id"), d.get("nach"))
+            if was == "gruppe_zurueck":
+                return finanzen.gruppe_zurueck(d.get("id"))
             if was == "haushalt":
                 return finanzen.haushalt_setzen(d.get("namen"))
             if was == "notiz":
