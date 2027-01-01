@@ -1,4 +1,4 @@
-"""KI-Test (25.12.2026, Wunsch Jim): Walter prüft die kostenlosen KIs selbst und ordnet sie danach ein.
+"""KI-Test (25.12.2026, Wunsch des Nutzers): Walter prüft die kostenlosen KIs selbst und ordnet sie danach ein.
 
 Jede Nacht 2 KIs (neue zuerst, sonst die am längsten nicht geprüfte): 2× Programmieren, Denken, Deutsch/Bibel, Ehrlichkeit.
 Erreichbarkeit zählt jeder Aufruf im Alltag mit (alltag()) – „überlastet“ heißt nicht erreichbar, nicht „dumm“.
@@ -26,6 +26,10 @@ WIEDER, WIEDER_WEG = 6.5 * 86400, 2 * 86400           # neu prüfen nach einer W
 H = {}
 _lock = threading.RLock()
 _laeuft = threading.Lock()
+
+
+class Ungeeignet(Exception):
+    """Diese KI kann keine normalen Fragen beantworten (z. B. reine Werkzeug-KI)."""
 
 
 class Tageslimit(Exception):
@@ -130,6 +134,8 @@ def _fragen(modell, system, text, pause):
             a = H["frage"](modell, [{"role": "system", "content": system}, {"role": "user", "content": text}])
             return a or "", time.time() - t
         except Exception as e:
+            if re.search(r"Fehler 4(00|13|22)", str(e)):  # unsere Anfrage passt nicht zu DIESER KI -> mit den anderen weiter
+                raise Ungeeignet(str(e))
             if not liegt_an_ki(e):
                 raise Tageslimit(str(e))
         if not versuch:
@@ -247,6 +253,9 @@ def runde(anzahl=PRO_NACHT, pause=20):
         for m in _faellig(d, time.time())[:anzahl]:
             try:
                 r = pruefen(m, pause)
+            except Ungeeignet as e:                      # für eine Woche zurückstellen, nichts bewerten
+                _aendern(lambda d, m=m: _modell(d, m).update(versucht=time.time(), erreicht=True))
+                r = {"modell": m, "erreichbar": False, "note": None, "grund": str(e)[:120]}
             except Tageslimit as e:                      # Limit/Internet: nichts bewerten, morgen weiter
                 out["hinweis"] = str(e)[:200]
                 break

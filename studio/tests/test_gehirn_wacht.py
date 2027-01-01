@@ -81,7 +81,7 @@ def test_nur_internet_werkzeuge_und_nichts_persoenliches(monkeypatch):
     g._claude(g._auftrag({}), starten=lambda a, **k: gesehen.append((a, k)) or R)
     a, k = gesehen[0]
     assert a[a.index("--tools") + 1] == "WebSearch,WebFetch" and "ANTHROPIC_API_KEY" not in k["env"]
-    assert "jim" not in k["input"].lower() and "@" not in k["input"]
+    assert "c:\\users" not in k["input"].lower() and "@" not in k["input"]
 
 
 def test_quellen_nur_aus_dem_internet():

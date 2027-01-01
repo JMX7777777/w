@@ -1,12 +1,12 @@
 # Datenschutz-Wächter für Watson – Bauplan
 
-Stand: 2026-12-03 · Besitzer: Jim · Geschrieben von James (Claude)
+Stand: 2026-12-03 · Besitzer: Ben · Geschrieben von James (Claude)
 
 ## 1. Worum es geht und warum
 
-Watson denkt mit KI-Gehirnen im Internet (OpenRouter, optional ChatGPT-Plan). Alles, was Jim schreibt,
+Watson denkt mit KI-Gehirnen im Internet (OpenRouter, optional ChatGPT-Plan). Alles, was Ben schreibt,
 anhängt oder was Watson aus dem Gedächtnis mitschickt, verlässt heute ungefiltert den Laptop.
-Jim will Watson auch **am Arbeitsplatz** nutzen, z. B. um Word-Dateien besser formulieren zu lassen, und dabei
+Ben will Watson auch **am Arbeitsplatz** nutzen, z. B. um Word-Dateien besser formulieren zu lassen, und dabei
 **keinen DSGVO-Fehler machen können**.
 
 Der Wächter ist ein neuer Baustein, der **komplett offline auf dem Laptop** läuft:
@@ -14,16 +14,16 @@ Der Wächter ist ein neuer Baustein, der **komplett offline auf dem Laptop** lä
 1. **Vor dem Senden** findet er persönliche Daten und ersetzt sie durch Platzhalter
    (`Jan Müller` → `[PERSON_1]`, `jan@firma.de` → `[EMAIL_1]`).
 2. Die Zuordnung Platzhalter ↔ echter Wert bleibt **nur lokal**.
-3. **Nach der Antwort** setzt er die echten Werte wieder ein, bevor Jim sie sieht oder ein Werkzeug sie benutzt.
+3. **Nach der Antwort** setzt er die echten Werte wieder ein, bevor Ben sie sieht oder ein Werkzeug sie benutzt.
 
 ## 2. Ziele, Nicht-Ziele, Anti-Ziele
 
 **Ziele**
 - Jede Anfrage an ein KI-Gehirn läuft durch den Wächter – Gespräch, Team, Nachtarbeit, Wartung, ChatGPT-Plan.
 - Die Nebentüren (Websuche, YouTube, MCP-/n8n-Werkzeuge) werden ebenfalls geprüft (siehe 5.6).
-- Jim sieht bei jeder Antwort, ob und was geschützt wurde („🛡️ 3 persönliche Daten geschützt“, aufklappbar).
-- Bei angehängten Dokumenten sieht Jim **vor** dem Senden den gefilterten Text und bestätigt mit „Senden“.
-- Läuft auf Jims Laptop (Windows 11 ARM, Snapdragon X Plus, 24 GB) in ~1 s pro normaler Nachricht.
+- Ben sieht bei jeder Antwort, ob und was geschützt wurde („🛡️ 3 persönliche Daten geschützt“, aufklappbar).
+- Bei angehängten Dokumenten sieht Ben **vor** dem Senden den gefilterten Text und bestätigt mit „Senden“.
+- Läuft auf Bens Laptop (Windows 11 ARM, Snapdragon X Plus, 24 GB) in ~1 s pro normaler Nachricht.
 
 **Nicht-Ziele (diese Version)**
 - Word-Dateien im gleichen Layout zurückschreiben → eigener zweiter Bauplan, baut auf diesem Wächter auf.
@@ -57,10 +57,10 @@ Der Wächter ist ein neuer Baustein, der **komplett offline auf dem Laptop** lä
   das Paket steht aber **nicht** in `requirements.txt` (nebenbei prüfen/ergänzen).
 - Oberfläche: `app.html` (Laptop) und `handy.html` (Handy) – beide brauchen die Schild-Anzeige.
 
-### Wo gebaut wird (Jim, 2026-12-03)
+### Wo gebaut wird (Ben, 2026-12-03)
 
 - Gebaut wird **direkt im installierten Watson**: `C:\Users\NAME\AppData\Local\Programs\Watson`
-  (entspricht `studio/` im Repo, Stand v1.5.2). Jim sammelt dort mehrere Neuerungen und lädt sie später
+  (entspricht `studio/` im Repo, Stand v1.5.2). Ben sammelt dort mehrere Neuerungen und lädt sie später
   gesammelt auf GitHub hoch.
 - **Vor der ersten Änderung** eine vollständige Sicherung des Programmordners (ohne `.venv`) anlegen,
   z. B. unter `C:\Users\NAME\OneDrive\Watson-Sicherungen\vor-waechter-2026-12-03\`.
@@ -75,14 +75,14 @@ Der Wächter ist ein neuer Baustein, der **komplett offline auf dem Laptop** lä
   sichtbar (bewusste frühere Entscheidung, siehe Kommentar bei `create_window`). James startet zum Testen nur mit
   `--minimiert` und testet den Wächter über Watsons lokale Schnittstelle, nicht über das Fenster.
 
-**Freigegeben von Jim am 2026-12-03.**
+**Freigegeben von Ben am 2026-12-03.**
 
 ## 4. Gewählter Weg und die Alternativen
 
 | Weg | Was | Abwägung |
 |---|---|---|
 | A – nur Regeln | Muster (E-Mail, Telefon, IBAN …) + Namen aus Watsons Gedächtnis | schnell, durchschaubar; übersieht unbekannte Namen |
-| **B – Regeln + kleines lokales Erkennungs-Modell** | wie A, dazu ein ONNX-Modell für Namen/Orte/Firmen | **gewählt (Jim, 2026-12-03)**: fängt auch unbekannte Namen, ~1 s, passt zur vorhandenen Technik |
+| **B – Regeln + kleines lokales Erkennungs-Modell** | wie A, dazu ein ONNX-Modell für Namen/Orte/Firmen | **gewählt (Ben, 2026-12-03)**: fängt auch unbekannte Namen, ~1 s, passt zur vorhandenen Technik |
 | C – Microsoft Presidio | fertiges Rahmenwerk mit spaCy | viele schwere Abhängigkeiten, auf Windows ARM unsicher, Deutsch schwächer als B |
 
 Eine lokale *schreibende* KI (Ollama o. ä.) wurde verworfen: auf diesem Laptop zu langsam und zu schwach.
@@ -105,7 +105,7 @@ Eine lokale *schreibende* KI (Ollama o. ä.) wurde verworfen: auf diesem Laptop 
    (mit Prüfziffer), Postanschrift (Straße + Hausnr., PLZ + Ort), Geburtsdatum/Datum neben „geb.“,
    Steuer-ID, Sozialversicherungsnummer, Personalausweis-/Passnummer, KFZ-Kennzeichen, IP-Adresse, URLs mit Namen.
 2. **Bekannte Namen:** Namen von Personen, die Watson aus Notizblock/Wissensbuch/Gesprächen kennt,
-   inkl. Jims eigenem Namen aus der Einrichtung.
+   inkl. Bens eigenem Namen aus der Einrichtung.
 3. **Lokales Modell** für Personennamen, die nicht in 1–2 stecken.
 
 **Was nicht geschützt wird (James' Entscheidung, damit Watson nützlich bleibt):** Städte, Länder und Firmennamen
@@ -137,7 +137,7 @@ bitte prüfen.“ Bei Dokumenten erscheint er in der Vorschau.
 
 In `brain_message()` vor dem Bauen des `payload` (und vor der ChatGPT-Weiche): Nachrichten schützen.
 Nach der Antwort: `content` und alle `tool_calls[].function.arguments` zurücksetzen. Der Systemtext (Charakter,
-Maßstab, Gedächtnis-Auszüge) wird ebenfalls gefiltert – dort stehen Jims Daten.
+Maßstab, Gedächtnis-Auszüge) wird ebenfalls gefiltert – dort stehen Bens Daten.
 Die Token-Zählung (`tokens_zaehlen`) bleibt, bekommt aber nur Zahlen, nie Text.
 
 ### 5.6 Nebentüren
@@ -148,12 +148,12 @@ Die Token-Zählung (`tokens_zaehlen`) bleibt, bekommt aber nur Zahlen, nie Text.
 - Werkzeuge, die **lokal** arbeiten (Dateien, Bildschirm, Hände), bekommen die echten Werte.
 - Liste, welches Werkzeug „ins Internet“ zählt, steht in `waechter.py` und ist leicht erweiterbar.
 
-### 5.7 Was Jim sieht
+### 5.7 Was Ben sieht
 
 - Unter jeder Antwort, wenn etwas geschützt wurde: **„🛡️ 3 persönliche Daten geschützt“** – aufklappbar:
   Liste „Jan Müller → [PERSON_1]“ und der Text, wie er wirklich rausging. Auch auf dem Handy.
 - **Dokumente:** Beim Anhängen zeigt Watson zuerst die gefilterte Fassung (Platzhalter farbig markiert).
-  Jim kann Stellen zusätzlich markieren („das auch schützen“) oder freigeben („das ist kein Name“) und klickt
+  Ben kann Stellen zusätzlich markieren („das auch schützen“) oder freigeben („das ist kein Name“) und klickt
   **„Senden“**. Ohne Klick geht nichts raus.
 - Einstellungen: Wächter an/aus (Standard **an**; Ausschalten nur mit deutlicher Warnung),
   Liste „immer freigeben“ und Liste „immer schützen“ (z. B. Name der eigenen Firma oder eines Kunden).
@@ -162,7 +162,7 @@ Die Token-Zählung (`tokens_zaehlen`) bleibt, bekommt aber nur Zahlen, nie Text.
 
 - Modell fehlt/lädt nicht: Regeln + bekannte Namen laufen weiter, und unter jeder Antwort steht
   „🛡️ eingeschränkt – Erkennungs-Modell fehlt“. Der Herzschlag meldet es morgens.
-- Der Wächter selbst stürzt ab: Anfrage wird **nicht** gesendet; Jim bekommt eine klare Meldung mit der Wahl
+- Der Wächter selbst stürzt ab: Anfrage wird **nicht** gesendet; Ben bekommt eine klare Meldung mit der Wahl
   „Trotzdem ungeschützt senden“ (Anti-Ziel „stilles Durchlassen“).
 - Fehlerbuch, Logs und Fehlermeldungen an die Wartung enthalten nur Platzhalter, nie echte Werte.
 
@@ -179,7 +179,7 @@ nicht perfekt ist, und dass Arbeitgeber/Datenschutzbeauftragte ihn nicht als Rec
 - Rundreise-Test: schützen → zurücksetzen ergibt exakt den Ursprungstext.
 - Werkzeug-Test: ein `tool_call` mit `[EMAIL_1]` kommt beim Werkzeug als echte Adresse an.
 - **Nachttest** (`selbsttest.py`): ein Beispielsatz wird gefiltert; schlägt das fehl, meldet der Herzschlag es.
-- Geschwindigkeit gemessen auf Jims Laptop und im Bauplan-Ergebnis notiert.
+- Geschwindigkeit gemessen auf Bens Laptop und im Bauplan-Ergebnis notiert.
 
 ## 8. Dem Bauer überlassen
 

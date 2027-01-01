@@ -39,7 +39,7 @@ def fake_pocket(monkeypatch, ladungen):
 def test_synth_laedt_modell_einmal_und_merkt_stimmen(monkeypatch):
     ladungen = []
     fake_pocket(monkeypatch, ladungen)
-    a, rate = pocket_stimme.synth("Hallo Jim.", "juergen")
+    a, rate = pocket_stimme.synth("Hallo Ben.", "juergen")
     pocket_stimme.synth("Noch ein Satz.", "juergen")
     pocket_stimme.synth("Hallo.", "anna")
     assert rate == 24000 and a.dtype == np.float32 and len(a) == 2400
@@ -97,7 +97,7 @@ def test_installieren_nicht_doppelt(monkeypatch):
 def test_mund_spricht_mit_pocket(monkeypatch):
     monkeypatch.setattr(pocket_stimme, "synth", lambda text, s: (np.zeros(10, dtype=np.float32) + 0.1, 24000))
     mund = object.__new__(stimme.Mund)
-    a, rate = mund._synth("Hallo Jim.", "pocket:juergen")
+    a, rate = mund._synth("Hallo Ben.", "pocket:juergen")
     assert rate == 24000 and len(a) == 10
 
 
@@ -110,7 +110,7 @@ def test_mund_ohne_pocket_laedt_nach_und_nimmt_martin(monkeypatch):
     monkeypatch.setattr(pocket_stimme, "installieren_starten", lambda: gestartet.append(True))
     monkeypatch.setattr(stimme.Mund, "_synth_kokoro", classmethod(lambda cls, t, s: (martin.append(s), (np.zeros(5), 24000))[1]))
     mund = object.__new__(stimme.Mund)
-    a, rate = mund._synth("Hallo Jim.", "pocket:anna")
+    a, rate = mund._synth("Hallo Ben.", "pocket:anna")
     assert gestartet == [True] and martin == ["martin"] and rate == 24000
 
 

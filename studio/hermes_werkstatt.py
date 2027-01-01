@@ -1,4 +1,4 @@
-"""Hermes Agent als zweite KI in der Code-Werkstatt (25.12.2026, Wunsch Jim). Arbeitet mit den kostenlosen Gehirnen.
+"""Hermes Agent als zweite KI in der Code-Werkstatt (25.12.2026, Wunsch des Nutzers). Arbeitet mit den kostenlosen Gehirnen.
 
 Der Käfig (Docker im Ubuntu):
   - Hermes sieht nur die Projektkopie. Deren .git ist schreibgeschützt, sonst könnte er Windows-Git fremde Befehle unterschieben.

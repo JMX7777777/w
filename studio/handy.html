@@ -9,10 +9,11 @@
 <link rel="apple-touch-icon" href="/logo.png">
 <script src="/i18n.js"></script>
 <script src="/markdown.js"></script>
+<script src="/finanzen.js"></script>
 <title>Watson</title>
 <script>/* Darstellung (19.12.2026): wie Handy / hell / dunkel – nur auf diesem Gerät gemerkt */
 try { const d = localStorage.getItem("watsonDesign"); if (d === "hell" || d === "dunkel") document.documentElement.dataset.design = d; } catch (e) {}
-/* Rand des Handys (Uhr oben, Tasten unten): schwarz im Dunkelmodus, sonst hell wie die Seite (26.12.2026, Wunsch Jim) */
+/* Rand des Handys (Uhr oben, Tasten unten): schwarz im Dunkelmodus, sonst hell wie die Seite (26.12.2026, Wunsch des Nutzers) */
 { const w = document.documentElement, hell = matchMedia("(prefers-color-scheme: light)");
   const rand = () => { const d = w.dataset.design || (hell.matches ? "hell" : "dunkel"); document.querySelector('meta[name="theme-color"]').content = d === "hell" ? "#f4f6fb" : "#000000"; };
   rand(); hell.addEventListener("change", rand); new MutationObserver(rand).observe(w, {attributes: true, attributeFilter: ["data-design"]}); }</script>
@@ -141,7 +142,7 @@ footer button{width:44px;height:44px;padding:0;border-radius:50%;display:grid;pl
 /* 19.12.2026 wie die Claude-App: Nebenknöpfe ohne Rand, sanft gefüllt */
 footer > button:not(.primary):not(#gBtn),.plusWrap > button,#dkLeiste > button:not(.primary){border:0;background:var(--glass2);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 #senden,#gBtn{background:var(--grad);border:0;color:#fff;box-shadow:0 6px 20px rgba(109,139,255,.45)}
-/* wie in der Claude-App (19.12.2026, Wunsch Jim): leeres Feld -> Gesprächsknopf, sobald Text drinsteht -> Pfeil */
+/* wie in der Claude-App (19.12.2026, Wunsch des Nutzers): leeres Feld -> Gesprächsknopf, sobald Text drinsteht -> Pfeil */
 footer:not(.hatText) #senden{display:none}
 footer.hatText #gBtn{display:none}
 .plusWrap{position:relative}
@@ -151,6 +152,7 @@ footer.hatText #gBtn{display:none}
 .plusMenu button:active{background:var(--glass2)}
 .anhang{font-size:13px;margin:0 14px 8px;padding:9px 13px;border-radius:14px;background:var(--accentSoft);color:var(--accentText);border:1px solid rgba(109,139,255,.3);display:none}
 /* ---------- Anmeldung ---------- */
+#fingerBtn.laeuft{visibility:hidden}      /* solange das Handy selbst nach dem Finger fragt */
 #login{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:28px;gap:14px;text-align:center}
 #login img{width:92px;height:92px;border-radius:28px;box-shadow:0 0 0 1px var(--line2),0 20px 60px rgba(139,92,246,.45);margin-bottom:6px}
 #login h2{font-size:30px;font-weight:700;letter-spacing:-.03em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -168,7 +170,7 @@ footer.hatText #gBtn{display:none}
 #menuSeite,#stimmeSeite,#videoSeite{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;max-width:780px;margin:0 auto;background:var(--bg);background-image:inherit;animation:hoch .3s cubic-bezier(.2,.8,.2,1)}
 @keyframes hoch{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 #menuSeite .inhalt,#stimmeSeite .inhalt,#videoSeite .inhalt{flex:1;overflow-y:auto;padding:16px 14px calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
-/* Menü als ruhige Liste (25.12.2026, Wunsch Jim): Startseite + jeder Punkt als eigene Seite */
+/* Menü als ruhige Liste (25.12.2026, Wunsch des Nutzers): Startseite + jeder Punkt als eigene Seite */
 #menuSeite header button{border-radius:50%}
 #menuSeite:not(.unter) #menuZurueck,#menuSeite.unter header img,#menuSeite.unter #menuZustand,#menuSeite:not(.gespraeche) #menuPlus,#menuSeite.unter #menuStart,#menuSeite:not(.unter) #menuInhalt,#menuSeite.unter #abBtn2,#menuSeite.unter #alsApp{display:none!important}
 #menuStart{animation:rein .25s ease}
@@ -218,7 +220,7 @@ footer.hatText #gBtn{display:none}
 #bbText .w.selw{text-decoration:underline 3px;text-decoration-color:var(--accent);text-underline-offset:5px}
 #bbMark{display:none;flex-direction:column;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line2);background:var(--bg2)}
 #bbMark.offen{display:flex;max-height:72vh;overflow-y:auto;overscroll-behavior:contain;flex-shrink:1;min-height:0}
-/* Lesemodus (26.12.2026, Wunsch Jim): nur der Bibeltext, unten Vorheriges und Nächstes */
+/* Lesemodus (26.12.2026, Wunsch des Nutzers): nur der Bibeltext, unten Vorheriges und Nächstes */
 #bbLesenAn{white-space:nowrap;width:auto;padding:0 12px}#bbUnten{display:none}#bbText .lk{display:none}
 #bibelSeite.lesen{max-width:none}#bibelSeite.lesen>header,#bibelSeite.lesen #bbLeiste,#bibelSeite.lesen #bbWahl,#bibelSeite.lesen #bbMark,#bibelSeite.lesen .weiter,#bibelSeite.lesen .zurueck,#bibelSeite.lesen .nz{display:none}
 #bibelSeite.lesen #bbText{padding:calc(22px + env(safe-area-inset-top)) max(20px,calc(50% - 360px)) 30px}#bibelSeite.lesen #bbText .lk{display:inline}
@@ -361,10 +363,11 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
   <h2 style="margin:0" id="loginName">Watson</h2>
   <input type="text" autocomplete="username" value="Watson" style="display:none" aria-hidden="true">
   <div id="anmeldenTeil" style="display:contents">
-    <div class="muted">Melde dich mit Fingerabdruck oder Passwort an.</div>
+    <div class="muted" id="anText">Melde dich mit Fingerabdruck oder Passwort an.</div>
     <input id="pin" type="password" autocomplete="current-password" maxlength="128" placeholder="Passwort">
     <button class="primary" id="pinBtn" style="min-width:200px">Anmelden</button>
-    <button id="fingerBtn" style="min-width:200px;display:none">Mit Fingerabdruck anmelden</button>
+    <button class="ghost small" id="fingerBtn" style="display:none;min-height:44px">Mit Fingerabdruck anmelden</button>
+    <button class="ghost small" id="pwErsatz" style="display:none;min-height:44px">Passwort eingeben</button>
   </div>
   <div id="codeTeil" style="display:none;flex-direction:column;align-items:center;gap:10px">
     <div class="muted" style="max-width:320px" id="codeHinweis">Zweiter Schritt: Gib deinen Code ein.</div>
@@ -429,6 +432,8 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
       <h4>Werkzeuge</h4>
       <div class="mnGruppe">
         <button data-t="skills"><svg class="i" viewBox="0 0 24 24"><path d="M19.4 13.1a2.5 2.5 0 1 0 0-2.2V7a1 1 0 0 0-1-1h-3.9a2.5 2.5 0 1 0-2.2 0H8.4a1 1 0 0 0-1 1v3.9a2.5 2.5 0 1 1 0 2.2V17a1 1 0 0 0 1 1h3.9a2.5 2.5 0 1 1 2.2 0h3.9a1 1 0 0 0 1-1z"/></svg><span class="n"><span data-n>Skills &amp; Werkzeuge</span></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button data-t="finanzen"><svg class="i" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h11v3M4 7v10a2 2 0 0 0 2 2h14V8H5a1 1 0 0 1-1-1z"/><path d="M16 13.5h.01"/></svg><span class="n"><span data-n>Finanzen</span><small>Umsätze, Verträge, Budgets</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button data-t="verbinden"><svg class="i" viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg><span class="n"><span data-n>Verbinden</span><small>Google, Notion, Canva …</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
         <button data-t="kunde"><svg class="i" viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg><span class="n"><span data-n>Kundengespräch</span><small>Mitschreiben &amp; auswerten</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
         <button data-t="powerpoint"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v3M8 21l4-2 4 2M8 12v-2M12 12V8M16 12v-3"/></svg><span class="n"><span data-n>PowerPoint</span><small>Predigt &amp; Schulung</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
         <button data-t="werkstatt"><svg class="i" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span class="n"><span data-n>Code-Werkstatt</span><small>Projekte &amp; n8n-Abläufe</small></span><svg class="i pf" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
@@ -562,7 +567,11 @@ async function api(pfad, daten) {
   if ((r.headers.get("Content-Type") || "").startsWith("audio/")) return r.blob();
   return r.json();
 }
-function zeigeLogin() { $("#app").style.display = "none"; $("#login").style.display = "flex"; setTimeout(() => $("#pin").focus(), 100); }
+function zeigeLogin(vonSelbst = true) {
+  menuSchliessen();                                       // ein offenes Menü läge sonst über der Anmeldung
+  $("#app").style.display = "none"; $("#login").style.display = "flex"; anmeldungZeigen();
+  if (!nurFinger()) setTimeout(() => $("#pin").focus(), 100); else if (vonSelbst) fingerVonSelbst();
+}
 function zeigeApp() { $("#login").style.display = "none"; $("#app").style.display = "flex"; meldungenStarten(); lebenTakt(200); kgSenden(); }
 // ---------- Lebenszeichen: Ist Walter wach, was tut er gerade, wie weit ist ein Hintergrund-Auftrag? ----------
 let denkAnzeige = null, lebenUhr = null, lebenFehler = 0, lebenLetzt = null, lebenStoppId = null;
@@ -653,7 +662,7 @@ function meldungenStarten() {
   holen(); meldUhr = setInterval(holen, 20000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) holen(); });
 }
-// Als App vom Startbildschirm steht nirgends die Adresse, nur der gewählte Name (26.12.2026, Wunsch Jim)
+// Als App vom Startbildschirm steht nirgends die Adresse, nur der gewählte Name (26.12.2026, Wunsch des Nutzers)
 let appFrage = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); appFrage = e; $("#alsApp").style.display = ""; });
 addEventListener("appinstalled", () => { appFrage = null; $("#alsApp").style.display = "none"; });
@@ -679,13 +688,35 @@ async function start() {
   }
   if (s.ui_sprache === "en" && window.watsonSprache) window.watsonSprache("en");   // Menüs auf Englisch
   nameZeigen(s.name || "Watson");
-  $("#fingerBtn").style.display = s.fingerabdruck_eingerichtet && window.PublicKeyCredential ? "" : "none";
+  anmeldungZeigen();
   $("#anmeldenTeil").style.display = "contents"; $("#erstPinTeil").style.display = "none";
   if (s.angemeldet && LAPTOP_BIBEL) { zeigeApp(); $("#bibelZu").style.display = "none"; document.title = name + " – Bibel"; bibelOeffnen(); return; }
   if (!s.pin_gesetzt && s.erst_pin_moeglich) { zeigeLogin(); $("#anmeldenTeil").style.display = "none"; $("#erstPinTeil").style.display = "flex"; setTimeout(() => $("#pinNeu").focus(), 100); return; }
   if (!s.pin_gesetzt) { zeigeLogin(); $("#pinMsg").textContent = "Es ist noch kein Passwort festgelegt – bitte in Watson unter Einstellungen → Watson auf dem Handy."; return; }
   if (s.angemeldet) { zeigeApp(); begruessen(); fingerAnbieten(); if (sessionStorage.getItem("bibelOffen")) bibelOeffnen(); } else zeigeLogin();
 }
+// ---------- Womit anmelden? (Wahl in den Einstellungen, gilt je Gerät) ----------
+const anmeldeArt = () => { try { return localStorage.getItem("anmeldeArt") || ""; } catch (e) { return ""; } };
+const fingerGeht = () => !!(status0.fingerabdruck_eingerichtet && window.PublicKeyCredential);
+const nurFinger = () => anmeldeArt() === "finger" && fingerGeht();
+let fingerLaeuft = false, fingerVersucht = false;
+function anmeldungZeigen(passwort = false) {
+  const nur = nurFinger() && !passwort;
+  $("#pin").style.display = $("#pinBtn").style.display = nur ? "none" : "";
+  $("#fingerBtn").style.display = fingerGeht() && anmeldeArt() !== "passwort" ? "" : "none";
+  $("#pwErsatz").style.display = nur ? "" : "none";            // der Weg zum Passwort ist immer da
+  $("#anText").style.display = nur ? "none" : "";
+  $("#anText").textContent = $("#fingerBtn").style.display ? "Melde dich mit deinem Passwort an." : "Melde dich mit Fingerabdruck oder Passwort an.";
+}
+function fingerVonSelbst() {      // einmal je Öffnen von selbst fragen, aber nie im Hintergrund
+  if (fingerVersucht || document.hidden || !nurFinger()) return;
+  fingerVersucht = true; fingerAnmelden(true);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (!fingerLaeuft) fingerVersucht = false; }
+  else if ($("#login").style.display === "flex") fingerVonSelbst();
+});
+$("#pwErsatz").onclick = () => { $("#pinMsg").textContent = ""; anmeldungZeigen(true); $("#pin").focus(); };
 // ---------- Fingerabdruck (Passkey) ----------
 const b64uZuBytes = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 const bytesZuB64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -696,18 +727,22 @@ function credJson(c) {
   if (r.authenticatorData) { out.response.authenticatorData = bytesZuB64u(r.authenticatorData); out.response.signature = bytesZuB64u(r.signature); if (r.userHandle) out.response.userHandle = bytesZuB64u(r.userHandle); }
   return out;
 }
-$("#fingerBtn").onclick = async () => {
-  $("#pinMsg").textContent = "";
+$("#fingerBtn").onclick = () => fingerAnmelden(false);
+async function fingerAnmelden(leise) {
+  if (fingerLaeuft) return;
+  fingerLaeuft = true; $("#pinMsg").textContent = ""; $("#fingerBtn").classList.add("laeuft");
+  const geht_nicht = text => { if (!leise) $("#pinMsg").textContent = text; };
   try {
     const s = await fetch("/api/passkey/login_start", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}", credentials: "same-origin"}).then(r => r.json());
-    if (s.error) { $("#pinMsg").textContent = s.error; return; }
+    if (s.error) { geht_nicht(s.error); return; }
     const o = s.optionen; o.challenge = b64uZuBytes(o.challenge);
     (o.allowCredentials || []).forEach(c => c.id = b64uZuBytes(c.id));
     const cred = await navigator.credentials.get({publicKey: o});
     const r = await fetch("/api/passkey/login", {method: "POST", headers: {"Content-Type": "application/json"}, credentials: "same-origin", body: JSON.stringify({vorgang: s.vorgang, credential: credJson(cred)})}).then(r => r.json());
-    if (r.ok) { zeigeApp(); begruessen(); } else $("#pinMsg").textContent = r.error;
-  } catch (e) { $("#pinMsg").textContent = "Fingerabdruck abgebrochen oder nicht möglich – du kannst das Passwort nehmen."; }
-};
+    if (r.ok) { zeigeApp(); begruessen(); } else geht_nicht(r.error);
+  } catch (e) { geht_nicht("Fingerabdruck abgebrochen oder nicht möglich – du kannst das Passwort nehmen."); }
+  finally { fingerLaeuft = false; $("#fingerBtn").classList.remove("laeuft"); }
+}
 function fingerAnbieten() {
   if (!status0.fingerabdruck_moeglich || status0.fingerabdruck_eingerichtet || !window.PublicKeyCredential) return;
   let spaeter = false; try { spaeter = localStorage.getItem("fingerSpaeter") === "1"; } catch (e) {}
@@ -769,7 +804,7 @@ $("#erstPinBtn").onclick = async () => {
   else $("#pinMsg").textContent = r.error || "Das hat nicht geklappt.";
 };
 $("#pinNeu2").onkeydown = e => { if (e.key === "Enter") $("#erstPinBtn").click(); };
-$("#abBtn").onclick = async () => { await api("/api/abmelden", {}); zeigeLogin(); };
+$("#abBtn").onclick = async () => { await api("/api/abmelden", {}); fingerVersucht = true; zeigeLogin(false); };
 $("#neuBtn").onclick = () => { if (beschaeftigt) { blase("Watson antwortet gerade noch – einen Moment, dann kannst du ein neues Gespräch starten.", "Hinweis"); return; } chatId = null; try { localStorage.removeItem("watsonChat"); } catch (e) {} $("#chat").innerHTML = ""; begruessen(); };
 function blase(text, wer, art = "", info = null) {
   const d = document.createElement("div"); d.className = "msg " + art;
@@ -1312,7 +1347,7 @@ $("#stWeiter").onclick = () => { if (!ST.rec && ST.nr < ST.gesamt) stZeige(ST.nr
 $("#stZurueck").onclick = () => { if (!ST.rec && ST.nr > 1) stZeige(ST.nr - 1); };
 $("#stimmeBtn").onclick = stimmeOeffnen;
 
-// ================= Bibel-Leser (Wunsch Jim, 22.12.2026) =================
+// ================= Bibel-Leser (Wunsch des Nutzers, 22.12.2026) =================
 // Wählregister Buch -> Kapitel -> Vers; Text ohne Kapitel- und Versnummern, die Nummern stecken nur in den Sprungmarken.
 const BB = {inhalt: null, ue: localStorage.getItem("bbUe") || "", code: "", kap: 1, vers: 1, reiter: "buch", wahlCode: "", wahlKap: 1, verse: [], marks: [], notizen: [], sel: null, par: false, zurueck: null, jesus: {}, rot: localStorage.getItem("bbRot") !== "0"};
 try { Object.assign(BB, JSON.parse(localStorage.getItem("bbOrt") || "{}")); } catch (e) {}
@@ -1459,7 +1494,7 @@ $("#bbRot").classList.toggle("an", BB.rot);
 $("#bbRot").onclick = () => { BB.rot = !BB.rot; localStorage.setItem("bbRot", BB.rot ? "1" : "0"); $("#bbRot").classList.toggle("an", BB.rot);
   toast(BB.rot ? "Worte Jesu werden rot hervorgehoben" : "Worte Jesu nicht mehr hervorgehoben"); bbZeichne(); };
 $("#bbPar").onclick = () => { BB.par = !BB.par; $("#bbPar").classList.toggle("an", BB.par); bbMarkZu(); bbZeichne(); };
-// Markieren (Wunsch Jim, 22.12.2026): Vers antippen -> Farbleiste; ganzer Vers oder nur Wörter, Farbe nach Wahl
+// Markieren (Wunsch des Nutzers, 22.12.2026): Vers antippen -> Farbleiste; ganzer Vers oder nur Wörter, Farbe nach Wahl
 function bbMarkZeigen() {
   const b = bbBuch(BB.code), s = BB.sel;
   $("#bbMark").classList.add("offen");
@@ -1551,7 +1586,7 @@ async function bbLexikon(w, hebr) {
     bbLese(q.code, q.kap, q.vers);
   });
 }
-// Stufe 3: Hintergrund zum Vers (26.12.2026, Wunsch Jim: Fakten statt Prediger-Meinungen) – wo, wann, wer, Namen, Belege
+// Stufe 3: Hintergrund zum Vers (26.12.2026, Wunsch des Nutzers: Fakten statt Prediger-Meinungen) – wo, wann, wer, Namen, Belege
 const ORTSARTEN = {City: "Stadt", Settlement: "Ortschaft", Water: "Gewässer", Mountain: "Berg", Region: "Gegend", Landmark: "Wegmarke / Bauwerk", Valley: "Tal", Island: "Insel", Path: "Weg"};
 const sicherLink = u => /^https:\/\//.test(u || "") ? esc(u) : "";
 function belegHtml(f, sprung) {
@@ -1950,7 +1985,7 @@ function bbVoriges() {
   if (BB.kap > 1) bbLese(BB.code, BB.kap - 1, 1);
   else if (BB.inhalt[i - 1]) bbLese(BB.inhalt[i - 1].code, BB.inhalt[i - 1].verse.length, 1);
 }
-// Lesemodus (26.12.2026, Wunsch Jim): Vollbild, nur der Text und unten Vorheriges / Nächstes
+// Lesemodus (26.12.2026, Wunsch des Nutzers): Vollbild, nur der Text und unten Vorheriges / Nächstes
 const ALS_APP = matchMedia("(display-mode: standalone)").matches;
 const bbLiest = () => $("#bibelSeite").classList.contains("lesen");
 function bbVollbild(an) {
@@ -2009,7 +2044,7 @@ function bbWahl(reiter) {
   }
   g.scrollIntoView({block: "nearest"});
 }
-// Register der Markierungen (Wunsch Jim, 22.12.2026): was wurde wann markiert, neueste zuerst, nach Tagen
+// Register der Markierungen (Wunsch des Nutzers, 22.12.2026): was wurde wann markiert, neueste zuerst, nach Tagen
 async function bbRegister(g) {
   g.innerHTML = '<div class="muted small">Lade …</div>';
   const r = await hx("bibel_register", {uebersetzung: BB.ue});
@@ -2130,7 +2165,7 @@ function rueckfrage(text, knoepfe) {                 // -> Wert des Knopfs; Zur�
 const jaNein = async text => (await rueckfrage(text, [["Abbrechen", false], ["Ja", true, "primary"]])) === true;
 const meldung = text => rueckfrage(text, [["OK", true, "primary"]]);
 // ================= Menü =================
-// 19.12.2026 (Wunsch Jim): Braucht eine Aktion den Fingerabdruck (Skill hinzufügen, Werkzeug-Wunsch, Reparatur),
+// 19.12.2026 (Wunsch des Nutzers): Braucht eine Aktion den Fingerabdruck (Skill hinzufügen, Werkzeug-Wunsch, Reparatur),
 // fragt das Handy ihn sofort hier ab und macht danach von selbst weiter – kein Umweg über Menü → Sicherheit.
 const hx = async (aktion, daten) => {
   let r;
@@ -2226,7 +2261,10 @@ async function menuZeige(t) {
     } else if (t === "einstellungen") {
       const c = await hx("einstellungen");
       const design = document.documentElement.dataset.design || "handy";
-      m.innerHTML = `<b>Name</b><div class="small muted">So heißt dein Assistent. Am Laptop hört er dann auch auf „Hey“ und diesen Namen.</div>
+      const art = nurFinger() ? "finger" : anmeldeArt() === "passwort" || !fingerGeht() ? "passwort" : "";
+      m.innerHTML = `<b>Anmelden mit</b><div class="bar" id="mAnmelden">${[["finger", "Fingerabdruck"], ["passwort", "Passwort"]].map(([v, n]) => `<button data-a="${v}" class="${art === v ? "an" : ""}" aria-pressed="${art === v}">${n}</button>`).join("")}</div>
+        <div class="small muted">Gilt für dieses Gerät. Auch bei „Fingerabdruck“ kommst du immer mit „Passwort eingeben“ hinein.</div><div class="small" id="mAnmeldenMsg" role="status"></div>
+        <b>Name</b><div class="small muted">So heißt dein Assistent. Am Laptop hört er dann auch auf „Hey“ und diesen Namen.</div>
         <div style="display:flex;gap:8px"><input id="mName" maxlength="30" autocomplete="off" aria-label="Name" value="${esc(c.assistent || name)}" style="flex:1"><button class="primary small" id="mNameOk">Speichern</button></div><div class="small" id="mNameMsg"></div>
         <b>Darstellung</b><div class="bar" id="mDesign">${[["handy", "Wie Handy"], ["hell", "Hell"], ["dunkel", "Dunkel"]].map(([v, n]) => `<button data-d="${v}" class="${design === v ? "an" : ""}">${n}</button>`).join("")}</div>
         <b>Stimme</b><select id="mStimme">${STIMMEN.map(([v, n]) => `<option value="${v}" ${c.piper_voice === v ? "selected" : ""}>${n}</option>`).join("")}</select>
@@ -2241,6 +2279,15 @@ async function menuZeige(t) {
         <b>Eigenes Gehirn (auf dem Laptop, ohne Internet)</b><div class="small muted" id="mLokal">Lade …</div>
         <label class="zeile"><input type="checkbox" id="lokal_zuerst" style="width:auto"> Einfache Fragen zuerst selbst beantworten</label>
         <button class="small" id="mLokalMessen">Jetzt neu messen</button>`;
+      m.querySelectorAll("#mAnmelden button").forEach(b => b.onclick = async () => {
+        const msg = $("#mAnmeldenMsg"), merken = v => { try { localStorage.setItem("anmeldeArt", v); } catch (e) {} menuZeige("einstellungen"); };
+        msg.textContent = "";
+        if (b.dataset.a === "passwort") return merken("passwort");
+        if (!status0.fingerabdruck_moeglich || !window.PublicKeyCredential) { msg.textContent = "Auf diesem Gerät ist kein Fingerabdruck möglich."; return; }
+        if (!status0.fingerabdruck_eingerichtet) return fingerEinrichten(msg, () => merken("finger"));
+        try { await fingerBestaetigen(); merken("finger"); }       // erst prüfen, dass er auf DIESEM Gerät klappt
+        catch (e) { msg.textContent = "Der Fingerabdruck hat nicht geklappt. Es bleibt alles, wie es war."; }
+      });
       $("#mNameOk").onclick = async () => {
         const r = await hx("name_setzen", {name: $("#mName").value});
         if (r.error) { $("#mNameMsg").textContent = r.error; return; }
@@ -2358,6 +2405,17 @@ async function menuZeige(t) {
       $("#skSuch").onkeydown = e => { if (e.key === "Enter") suchen(false); };
       const drinLaden = () => hx("werkzeuge").then(w => { $("#skDrin").innerHTML = (w.server || []).map(x => `<div><div class="kopf"><b>${esc(x.name)}</b><span class="marke ${x.ok ? "gut" : "schlecht"}">${x.ok ? x.werkzeuge + " Werkzeuge" : "nicht verbunden"}</span></div>${!x.ok && x.fehler ? `<div class="small muted">${esc(x.fehler).slice(0, 160)}</div>` : ""}</div>`).join("") || '<div class="muted small">Noch keine.</div>'; });
       drinLaden();
+    } else if (t === "finanzen") {
+      await finanzenZeigen(m, {ruf: (w, d) => hx("finanzen", {...(d || {}), was: w}), ja: jaNein, oeffnen: u => window.open(u, "_blank", "noopener"),
+        speichern: async (art, jahr) => {
+          const r = await hx("finanzen", {was: "export", art, jahr}); if (r.error) return r.error;
+          const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([r.text], {type: "text/csv;charset=utf-8"})); a.download = r.name;
+          document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+          return `✓ Gespeichert bei deinen Downloads: ${r.name}`;
+        },
+        datei: async f => (await fetch("/api/handy/finanzen_datei?name=" + encodeURIComponent(f.name), {method: "POST", body: f})).json()});
+    } else if (t === "verbinden") {
+      await verbindenZeigen(m);
     } else if (t === "sicherheit") {
       await sicherheitZeigen(m);
     } else if (t === "powerpoint") {
@@ -2392,16 +2450,16 @@ async function menuZeige(t) {
     } else if (t === "verbesserungen") {
       // Selbst-Verbesserung: was Walter nachts an sich geändert hat – mit „Rückgängig“ bzw. „Einbauen?“ (Fingerabdruck)
       const r = await hx("selbst_liste");
-      const ST = {eingebaut: "✅ eingebaut", wartet_auf_jim: "🔐 wartet auf dein Ja", abgelehnt: "✋ nicht eingebaut",
+      const ST = {eingebaut: "✅ eingebaut", wartet_auf_ja: "🔐 wartet auf dein Ja", abgelehnt: "✋ nicht eingebaut",
                   zurueckgenommen: "↩ automatisch zurückgenommen", rueckgaengig: "↩ rückgängig gemacht", fehlgeschlagen: "⚠ konnte nicht arbeiten", laeuft: "⏳ läuft"};
       m.innerHTML = `<div style="text-align:right"><button class="ghost small" data-weg="verbesserungen">🗑 Alle löschen</button></div><div class="small muted">Jede Nacht repariert und verbessert ${esc(name)} sich selbst: Claude Code baut in einer Kopie, alle Tests müssen grün sein, drei Prüfer müssen Ja sagen. Neues wirkt nach dem nächsten Neustart.</div>` +
         '<div class="liste">' + ((r.eintraege || []).map(e => `<div data-sv="${e.nr}"><div class="kopf"><b>${esc(e.titel)}</b><span style="margin-left:auto;display:flex;align-items:center;gap:6px"><span class="marke">${ST[e.status] || esc(e.status)}</span>${e.status === "eingebaut" || e.status === "laeuft" ? "" : `<button class="ghost small" data-weg="verbesserungen:${e.nr}" aria-label="Löschen">🗑</button>`}</span></div>` +
           (e.erklaerung ? `<div class="small">${esc(e.erklaerung)}</div>` : "") +
-          (e.gruende && e.gruende.length && e.status === "wartet_auf_jim" ? `<div class="small" style="color:var(--err)">${esc(e.gruende.join("; "))}</div>` : "") +
+          (e.gruende && e.gruende.length && e.status === "wartet_auf_ja" ? `<div class="small" style="color:var(--err)">${esc(e.gruende.join("; "))}</div>` : "") +
           (e.grund && e.status !== "eingebaut" ? `<div class="small muted">${esc(e.grund)}</div>` : "") +
           `<div class="small muted">Nr. ${e.nr} · ${esc(e.datum || "")}</div>` +
           (e.status === "eingebaut" ? `<div style="margin-top:6px"><button class="small" data-svr="${e.nr}">↩ Rückgängig</button></div>` : "") +
-          (e.status === "wartet_auf_jim" ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="primary small" data-sve="${e.nr}">Einbauen</button><button class="small" data-svn="${e.nr}">Nein</button></div>` : "") +
+          (e.status === "wartet_auf_ja" ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="primary small" data-sve="${e.nr}">Einbauen</button><button class="small" data-svn="${e.nr}">Nein</button></div>` : "") +
           `<div class="small msg5"></div></div>`).join("") || '<div class="muted small">Noch nichts – die erste Selbst-Verbesserung kommt heute Nacht.</div>') + '</div>';
       wegKnoepfe(m, "verbesserungen");
       const tun = async (b, aktion, frage) => {
@@ -2568,6 +2626,88 @@ function kgTakt() {
 }
 // ================= PowerPoint (praesentation.py) =================
 const PP = {neu: false, inhalt: "", vorlage: null, schoen: "morgenrot", quelle: "", lebendig: true, lektion: null, uhr: null};
+// ---- Verbinden: Google, Notion, Canva … (verbinden.py). Anmelden geht am Handy oder am Laptop. ----
+const VB_FARBE = {"google-kalender": "#1a73e8", gmail: "#d93025", "google-drive": "#188038", notion: "#3d3d3a", todoist: "#c5392f", canva: "#7d2ae8", miro: "#8a6d00", wix: "#0b5cff", dropbox: "#0061fe", "cal-com": "#334155", airtable: "#b4235a", clickup: "#6d4de0", monday: "#c81e4e", atlassian: "#0b57c2", linear: "#5058c8", vercel: "#27272a", zapier: "#b93c00", make: "#8b2fc9"};
+const VB = {offen: "", google: ""};              // offen: Anmeldung am Handy läuft; google: Einrichtung läuft für dieses Programm
+function vbFeld(id, platz, art) { return `<input id="${id}" type="${art || "text"}" placeholder="${esc(platz)}" aria-label="${esc(platz)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%;box-sizing:border-box;margin-top:8px;font-size:16px">`; }
+function vbAnmeldung(m, d) {                       // Schritte für die Anmeldung am Handy
+  m.innerHTML = `<h4>${esc(d.name)} verbinden</h4><ol style="padding-left:22px;line-height:1.55;display:grid;gap:14px">
+    <li><a id="vbLos" href="${/^https?:/.test(d.url) ? esc(d.url) : "#"}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;padding:13px;border-radius:14px;background:var(--grad);color:#fff;text-decoration:none;font-weight:650">Anmeldeseite öffnen</a><span>Melde dich dort an und erlaube Watson den Zugriff.</span></li>
+    <li>Danach zeigt der Browser „Website nicht erreichbar“. <b>Das ist richtig so.</b></li>
+    <li>Tippe oben auf die Adresse (sie beginnt mit 127.0.0.1), kopiere sie ganz und komm hierher zurück.</li>
+    <li>Füge sie hier ein:${vbFeld("vbAdresse", "127.0.0.1…")}</li></ol>
+    <div id="vbFehler" class="aus" role="alert" style="min-height:1.4em"></div>
+    <button id="vbFertig" class="primary" style="width:100%;margin-top:8px">Fertig</button>
+    <button id="vbZurueck" style="width:100%;margin-top:10px">Zurück zur Liste</button>`;
+  m.querySelector("#vbZurueck").onclick = () => { VB.offen = ""; menuZeige("verbinden"); };
+  m.querySelector("#vbFertig").onclick = async e => {
+    const k = e.currentTarget; k.disabled = true;
+    try {
+      const x = await hx("verbinden_adresse", {id: d.id, adresse: m.querySelector("#vbAdresse").value});
+      if (x.error) { m.querySelector("#vbFehler").textContent = x.error; return; }
+      VB.offen = ""; menuZeige("verbinden");
+    } catch (x) { m.querySelector("#vbFehler").textContent = "Der Laptop ist gerade nicht erreichbar. Bitte nochmal versuchen."; }
+    finally { k.disabled = false; }
+  };
+}
+function vbEinrichten(m, d, seite, kennung) {               // Google: einmal den eigenen Zugang eintragen
+  m.innerHTML = `<h4>Google einmal einrichten</h4><div class="small muted">Google verlangt dafür einen eigenen Zugang. Das ist kostenlos und gilt dann für Kalender, Gmail und Drive.</div>
+    <ol style="padding-left:22px;line-height:1.55;display:grid;gap:14px">
+    <li><a href="${esc(seite)}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;padding:13px;border-radius:14px;background:var(--grad);color:#fff;text-decoration:none;font-weight:650">Google-Seite öffnen</a><span>Melde dich mit deinem Google-Konto an.</span></li>
+    <li>Wähle „Create a new project“ (neues Projekt erstellen). Als Namen kannst du „Watson“ eintragen.</li>
+    <li>Lass „Desktop app“ und das Häkchen „Use this client for an AI-powered agent“ so. Sind sie nicht gesetzt, bitte auswählen.</li>
+    <li>Stimme den Richtlinien zu und tippe auf „Continue“ (Weiter).</li>
+    <li>Google zeigt jetzt Client-ID und Clientschlüssel. Kopiere beide hier hinein:${vbFeld("vbGId", "Client-ID (… .apps.googleusercontent.com)")}${vbFeld("vbGGeheim", "Clientschlüssel", "password")}</li></ol>
+    <div class="small muted">Zeigt Google den Schlüssel nur mit Sternchen? Tippe dort auf den Namen des Clients und dann auf „Add secret“ (Schlüssel hinzufügen).</div>
+    <div id="vbFehler" class="aus" role="alert" style="min-height:1.4em"></div>
+    <button id="vbGFertig" class="primary" style="width:100%;margin-top:8px">Speichern und weiter</button>
+    <button id="vbZurueck" style="width:100%;margin-top:10px">Zurück zur Liste</button>`;
+  const feld = m.querySelector("#vbGId"); feld.value = localStorage.getItem("vbGId") || kennung || "";      // bleibt, wenn das Handy die Seite beim Wechsel zum Browser neu lädt
+  feld.oninput = () => localStorage.setItem("vbGId", feld.value);
+  m.querySelector("#vbZurueck").onclick = () => { VB.google = ""; menuZeige("verbinden"); };
+  m.querySelector("#vbGFertig").onclick = async e => {
+    const k = e.currentTarget; k.disabled = true;
+    try {
+      const x = await hx("verbinden_google", {kennung: m.querySelector("#vbGId").value, schluessel: m.querySelector("#vbGGeheim").value});
+      if (x.error) { m.querySelector("#vbFehler").textContent = x.error; return; }
+      localStorage.removeItem("vbGId"); VB.google = ""; await vbStart(d);
+    } catch (x) { m.querySelector("#vbFehler").textContent = "Der Laptop ist gerade nicht erreichbar. Bitte nochmal versuchen."; }
+    finally { k.disabled = false; }
+  };
+}
+async function vbStart(d) {
+  const x = await hx("verbinden_anmelden", {id: d.id, hier: true});
+  if (x.error) await rueckfrage(x.error, [["OK", true, "primary"]]); else VB.offen = d.id;
+  menuZeige("verbinden");
+}
+async function verbindenZeigen(m) {
+  const r = await hx("verbinden_liste");
+  if (r.error) { m.innerHTML = `<div class="mnLeer">${esc(r.error)}</div>`; return; }
+  const an = ["verbunden", "neu_anmelden", "fehler", "laeuft"], alle = r.dienste || [], da = alle.filter(d => an.includes(d.zustand));
+  const offen = alle.find(d => d.id === VB.offen), gSoll = alle.find(d => d.id === VB.google);
+  if (gSoll && !r.google_bereit) return vbEinrichten(m, gSoll, r.google_seite, r.google_id);
+  if (offen && offen.zustand === "laeuft") {
+    if (offen.url) return vbAnmeldung(m, offen);
+    m.innerHTML = `<div class="mnLeer">Die Anmeldung wird vorbereitet …</div>`;
+    setTimeout(() => { if (m.isConnected && menuOrt === "verbinden") verbindenZeigen(m); }, 700); return;
+  }
+  VB.offen = "";
+  const text = {verbunden: () => "✓ verbunden", laeuft: () => "Anmeldung läuft – hier tippen", startet: () => "Verbinde …", neu_anmelden: () => "Bitte neu anmelden",
+    fehler: d => d.fehler || "Gerade nicht erreichbar", aus: d => d.fehler || d.kurz};
+  const zeile = d => `<button data-vb="${esc(d.id)}" style="height:auto"><span aria-hidden="true" style="flex:0 0 36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:700;background:${VB_FARBE[d.id] || "#475569"}">${esc(d.name.replace("Google ", "").slice(0, 1).toUpperCase())}</span><span class="n"><span>${esc(d.name)}</span><small style="white-space:normal" class="${d.zustand === "neu_anmelden" || d.zustand === "fehler" || (d.zustand === "aus" && d.fehler) ? "aus" : ""}">${esc(text[d.zustand](d))}</small></span></button>`;
+  const gruppen = [["Deine Verbindungen", da], ...[...new Set(alle.map(d => d.gruppe))].map(g => [g, alle.filter(d => d.gruppe === g && !da.includes(d))])];
+  m.innerHTML = `<div class="small muted">Tippe auf ein Programm. Du kannst dich gleich hier am Handy anmelden. Dein Passwort sieht Watson nie.</div>` +
+    gruppen.filter(([, l]) => l.length).map(([g, l]) => `<h4>${esc(g)}</h4><div class="mnGruppe">${l.map(zeile).join("")}</div>`).join("");
+  m.querySelectorAll("[data-vb]").forEach(b => b.onclick = async () => {
+    const d = alle.find(x => x.id === b.dataset.vb);
+    if (d.zustand === "startet") return;
+    if (d.zustand === "laeuft") { VB.offen = d.id; menuZeige("verbinden"); return; }
+    if (d.zustand === "verbunden") { if (await jaNein(`Verbindung zu ${d.name} trennen? Deine Daten dort bleiben unverändert.`)) { await hx("verbinden_trennen", {id: d.id}); menuZeige("verbinden"); } return; }
+    if (d.google && !r.google_bereit) { VB.google = d.id; menuZeige("verbinden"); return; }
+    await vbStart(d);
+  });
+  if (alle.some(d => d.zustand === "laeuft" || d.zustand === "startet")) setTimeout(() => { if (m.isConnected && menuOrt === "verbinden") verbindenZeigen(m); }, 2500);
+}
 async function ppZeigen(m) {
   clearTimeout(PP.uhr);
   const r = await hx("pp_liste");
@@ -2816,7 +2956,7 @@ async function sx(aktion, daten) {
   if (r.bestaetigen) { await fingerBestaetigen(); return sx(aktion, daten); }
   return r;
 }
-async function fingerEinrichten(ausgabe) {
+async function fingerEinrichten(ausgabe, danach = () => menuZeige("sicherheit")) {
   try {
     const s = await api("/api/passkey/einrichten_start", {});
     if (s.error) { ausgabe.textContent = s.error; return; }
@@ -2824,7 +2964,7 @@ async function fingerEinrichten(ausgabe) {
     (o.excludeCredentials || []).forEach(c => c.id = b64uZuBytes(c.id));
     const cred = await navigator.credentials.create({publicKey: o});
     const r = await api("/api/passkey/einrichten", {credential: credJson(cred), name: /iPhone|iPad/.test(navigator.userAgent) ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android-Handy" : "Mein Gerät"});
-    if (r.ok) { status0.fingerabdruck_eingerichtet = true; menuZeige("sicherheit"); } else ausgabe.textContent = r.error;
+    if (r.ok) { status0.fingerabdruck_eingerichtet = true; danach(); } else ausgabe.textContent = r.error;
   } catch (e) { ausgabe.textContent = "Abgebrochen oder auf diesem Gerät nicht möglich."; }
 }
 async function sicherheitZeigen(m) {
@@ -2979,7 +3119,7 @@ $("#mnAlle").onclick = () => menuOeffnen("gespraeche");
 document.querySelectorAll("#menuStart [data-t]").forEach(b => b.onclick = () => menuOeffnen(b.dataset.t));
 $("#abBtn2").onclick = () => { menuSchliessen(); $("#abBtn").click(); };
 
-// ================= Zurück-Taste / Zurück-Wischen (25.12.2026, Wunsch Jim) =================
+// ================= Zurück-Taste / Zurück-Wischen (25.12.2026, Wunsch des Nutzers) =================
 // Jede offene Ebene hat einen Eintrag im Browser-Verlauf. „Zurück“ schließt nur die oberste. Ganz unten liegt ein
 // Eintrag für den Chat: dort kommt erst ein Hinweis, das nächste „Zurück“ verlässt die Seite.
 const zSichtbar = s => getComputedStyle($(s)).display !== "none";

@@ -1,4 +1,4 @@
-"""Aufgaben für den KI-Test (25.12.2026, Wunsch Jim). Jede Woche andere, aber für alle KIs dieselben – so ist es fair.
+"""Aufgaben für den KI-Test (25.12.2026, Wunsch des Nutzers). Jede Woche andere, aber für alle KIs dieselben – so ist es fair.
 Geprüft wird mit festen Regeln (Muster, nachgerechnete Lösungen, laufender Code), nie von einer anderen KI.
 """
 import collections

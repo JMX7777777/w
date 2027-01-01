@@ -1,4 +1,4 @@
-"""Leerlauf (25.12.2026, Wunsch Jim): Wird Watson nicht gebraucht, erledigt er seine Aufgaben. Kommt eine Frage, hat sie
+"""Leerlauf (25.12.2026, Wunsch des Nutzers): Wird Watson nicht gebraucht, erledigt er seine Aufgaben. Kommt eine Frage, hat sie
 Vorrang – die Aufgaben laufen im Hintergrund weiter, warten aber mit ihrer nächsten Gehirn-Anfrage, bis die Antwort da ist
 (die Gratis-Gehirne haben Grenzen, und der Laptop soll frei sein).
 """

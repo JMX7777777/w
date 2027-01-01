@@ -6,6 +6,8 @@ Gehirne ausfallen (kein Internet, Grenzen erreicht, überlastet). Es ist schwäc
 aber Walter ist damit nie mehr hilflos. Weil nichts den Laptop verlässt, braucht es keinen Datenschutz-Wächter.
 """
 import json
+import socket
+import urllib.parse
 import urllib.request
 
 PREFIX = "lokal/"
@@ -26,6 +28,9 @@ def _name(cfg):
 
 
 def _holen(pfad, daten=None, timeout=5):
+    ziel = urllib.parse.urlsplit(ADRESSE)
+    # Erst kurz anklopfen: läuft Ollama nicht, wartet Windows sonst 2 s – vor jeder Antwort (gemessen 31.12.2026)
+    socket.create_connection((ziel.hostname, ziel.port), timeout=0.3).close()
     body = json.dumps(daten).encode("utf-8") if daten is not None else None
     req = urllib.request.Request(ADRESSE + pfad, body, {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -197,7 +202,7 @@ def geladen(cfg=None):
 
 
 def aufwaermen(cfg=None, minuten=None):
-    """Gehirn im Hintergrund laden und bereithalten. Standard seit 23.12.2026 (Wunsch Jim): dauerhaft geladen
+    """Gehirn im Hintergrund laden und bereithalten. Standard seit 23.12.2026 (Wunsch des Nutzers): dauerhaft geladen
     (Einstellung "lokal_bereithalten" in Minuten, -1 = immer; vorher fiel es nach 60 Minuten aus dem Speicher
     und kam bis zum nächsten Neustart nicht wieder). qwen3.5:4b belegt dabei etwa 4 GB Arbeitsspeicher."""
     if minuten is None:

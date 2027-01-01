@@ -16,7 +16,7 @@ from pathlib import Path
 
 ORDNER = Path(__file__).resolve().parent / "bibel"
 DATEI = {"menge": "menge1939.txt.gz", "luther": "luther1912.txt.gz"}
-TITEL = {"menge": "Menge-Bibel 1939", "luther": "Lutherbibel 1912", "walter": "Omega-Bibel (nach Luther 1912)"}   # Name seit 22.12.2026 auf Jims Wunsch: Omega
+TITEL = {"menge": "Menge-Bibel 1939", "luther": "Lutherbibel 1912", "walter": "Omega-Bibel (nach Luther 1912)"}   # Name seit 22.12.2026 auf Bens Wunsch: Omega
 # Walter-Fassung (bibel_modern.py): wächst Buch für Buch, liegt in den Daten (je Buch eine .txt), nicht im Programm
 WALTER_ORDNER = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_modern"
 STANDARD = "menge"
@@ -201,7 +201,7 @@ def stelle(text, pfad=None, uebersetzung=None):
     return [v for v in laden(pfad, uebersetzung) if v["buch"] == code and v["kapitel"] == k and von <= v["vers"] <= min(bis, von + 30)]
 
 
-# ---- Bibel-Leser am Handy (Wunsch Jim, 22.12.2026): Wählregister Buch -> Kapitel -> Vers, dann hinspringen ----
+# ---- Bibel-Leser am Handy (Wunsch des Nutzers, 22.12.2026): Wählregister Buch -> Kapitel -> Vers, dann hinspringen ----
 def inhalt(uebersetzung=None):
     """-> [{"code", "name", "verse": [Versanzahl je Kapitel]}] in Bibel-Reihenfolge, nur vorhandene Bücher."""
     zaehler = {}
@@ -312,7 +312,7 @@ def von_luther(ue, code, kap, vers):
     return [s]
 
 
-# ---- Markierungen (Wunsch Jim, 22.12.2026): ganzen Vers oder einzelne Wörter farbig markieren ----
+# ---- Markierungen (Wunsch des Nutzers, 22.12.2026): ganzen Vers oder einzelne Wörter farbig markieren ----
 # Ganze Verse werden in Luther-Zählung gespeichert (gelten so für jede Übersetzung), Wörter in der eigenen Zählung.
 MARK_DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_markierungen.json"
 NOTIZ_DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_notizen.json"
@@ -416,7 +416,7 @@ def _versmap(ue):
 
 
 def register(uebersetzung=None, datei=None, notiz_datei=None):
-    """Alle Markierungen und Notizen, neueste zuerst, mit Stelle und Text (Wunsch Jim, 22.12.2026: sehen, was ich
+    """Alle Markierungen und Notizen, neueste zuerst, mit Stelle und Text (Wunsch des Nutzers, 22.12.2026: sehen, was ich
     wann markiert habe). Ganze Verse/Notizen in der Zählung und im Text der gewählten Übersetzung."""
     ue0 = uebersetzung or STANDARD
     texte = {}
@@ -801,7 +801,7 @@ def lexikon(strong, ue=None, anzahl=60):
             "stellen": stellen}
 
 
-# ---- Volltextsuche (Wunsch Jim, 22.12.2026): Wörter in der ganzen Bibel finden ----
+# ---- Volltextsuche (Wunsch des Nutzers, 22.12.2026): Wörter in der ganzen Bibel finden ----
 _VT = {}
 
 
@@ -849,7 +849,7 @@ def als_text(verse):
 
 
 def als_lesetext(verse, titel=None):
-    """Zum Lesen (Wunsch Jim, 21.12.2026): oben die Bibelstelle als Überschrift, darunter Fließtext ohne
+    """Zum Lesen (Wunsch des Nutzers, 21.12.2026): oben die Bibelstelle als Überschrift, darunter Fließtext ohne
     Versnummern. Zusammenhängende Verse bilden einen Abschnitt; die Nummern bleiben intern gespeichert."""
     gruppen = []
     for v in verse:
@@ -876,7 +876,7 @@ TOOL = {"type": "function", "function": {
         "stelle": {"type": "string", "description": "Bibelstelle, z. B. „Johannes 3,16“ oder „Psalm 23,1-6“"},
         "suche": {"type": "string", "description": "Stichworte, z. B. „Vergebung Feinde lieben“"},
         "uebersetzung": {"type": "string", "enum": ["menge", "luther", "omega", "beide"],
-                         "description": "Welche Bibel: menge (Standard), luther, omega (Omega-Bibel: Jims eigene "
+                         "description": "Welche Bibel: menge (Standard), luther, omega (Omega-Bibel: Bens eigene "
                                         "Übertragung von Luther 1912 in heutiges Deutsch) oder beide (Menge + Luther)"}}}}}
 
 

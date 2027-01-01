@@ -1,4 +1,4 @@
-"""Neuheiten-Suche (25.12.2026, Wunsch Jim): Watson hält Ausschau, wie er besser werden kann – statt sich kleine
+"""Neuheiten-Suche (25.12.2026, Wunsch des Nutzers): Watson hält Ausschau, wie er besser werden kann – statt sich kleine
 Python-Programme auszudenken.
 
 Jede Nacht:

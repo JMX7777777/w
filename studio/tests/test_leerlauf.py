@@ -1,4 +1,4 @@
-"""Aufgaben im Leerlauf, Fragen haben Vorrang, unterbrochene Runde geht weiter (25.12.2026, Wunsch Jim)."""
+"""Aufgaben im Leerlauf, Fragen haben Vorrang, unterbrochene Runde geht weiter (25.12.2026, Wunsch des Nutzers)."""
 import json
 import threading
 import time

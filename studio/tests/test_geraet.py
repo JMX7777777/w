@@ -1,4 +1,4 @@
-"""Handy-Modus: Laptop bleibt still, bis Jim wirklich am Laptop ist (Wunsch JMX, 17.12.2026)."""
+"""Handy-Modus: Laptop bleibt still, bis Ben wirklich am Laptop ist (Wunsch JMX, 17.12.2026)."""
 import time
 import handy
 

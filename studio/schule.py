@@ -1,6 +1,6 @@
-"""Bibelschule (Stufe 4, 22.12.2026 – Jims „eigenes Logos“ für seinen Unterricht).
+"""Bibelschule (Stufe 4, 22.12.2026 – Bens „eigenes Logos“ für seinen Unterricht).
 
-Lektionen: Jim gibt eine Bibelstelle oder ein Thema ein. Walter sammelt offline Bibeltext (Omega-Bibel), Querverweise,
+Lektionen: Ben gibt eine Bibelstelle oder ein Thema ein. Walter sammelt offline Bibeltext (Omega-Bibel), Querverweise,
 Grundtext-Wörter, Personen/Orte mit Namensbedeutung, Zeit und geschichtliche Belege (keine Kommentare) und lässt Claude Code (Sonnet, still im Hintergrund) daraus eine Lektion schreiben.
 Daraus entstehen drei druckbare Seiten: Lektion (für den Lehrer), Arbeitsblatt (für die Schüler, ohne Lösungen)
 und Folien (Präsentation). Gespeichert in %LOCALAPPDATA%\\Watson\\bibelschule\\.
@@ -205,10 +205,10 @@ Mache 3-6 Abschnitte, 3-6 Grundtext-Wörter, 5-8 Querverweise, 4-6 Gesprächsfra
 
 
 def _json_aus(text):
-    a, b = text.find("{"), text.rfind("}")
-    if a < 0 or b < 0:
+    a = text.find("{")
+    if a < 0:
         raise ValueError("Keine Lektion in der Antwort gefunden.")
-    return json.loads(text[a:b + 1])
+    return json.JSONDecoder(strict=False).raw_decode(text[a:])[0]
 
 
 def _id(titel):
@@ -293,7 +293,7 @@ FELDER = ("titel", "bibelstelle", "ziel", "merkvers", "einstieg", "hintergrund",
 
 
 def lektion_speichern(lek_id, neu):
-    """Von Jim bearbeitete Lektion speichern (die vorige Fassung bleibt in „fruehere-fassungen“)."""
+    """Von Ben bearbeitete Lektion speichern (die vorige Fassung bleibt in „fruehere-fassungen“)."""
     p = _pfad(lek_id)
     if not p.exists():
         return {"error": "Diese Lektion gibt es nicht mehr."}
@@ -317,7 +317,7 @@ Antworte NUR mit dem JSON."""
 
 
 def aendern_starten(lek_id, wunsch, aufruf=None):
-    """Walter (Claude Code) ändert die Lektion nach Jims Wunsch, im Hintergrund."""
+    """Walter (Claude Code) ändert die Lektion nach Bens Wunsch, im Hintergrund."""
     p = _pfad(lek_id)
     if not p.exists():
         return {"error": "Diese Lektion gibt es nicht mehr."}

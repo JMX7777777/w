@@ -30,14 +30,15 @@ ARTEN = {
     "klicken": (r"geklickt|angeklickt|gedrückt|gedrueckt|clicked|pressed",
                 ("klicken", "tasten", "taste", "browser_click", "browser_press")),
     "tippen": (r"getippt|eingetippt|eingegeben|eingetragen|ausgefüllt|ausgefuellt|typed|entered",
-               ("tippen", "browser_type", "browser_fill", "ablauf_merken", "lehre_merken", "werkstatt_wunsch", "ideenbuch")),
+               ("tippen", "browser_type", "browser_fill", "ablauf_merken", "lehre_merken", "werkstatt_wunsch", "ideenbuch",
+                "termin_eintragen", "create_event")),
     "senden": (r"gesendet|geschickt|verschickt|abgeschickt|versendet|weitergeleitet|gepostet|sent|emailed|posted",
                ("mail", "send", "senden", "post", "ablauf_starten", "ablauf „")),
     # „erstellt/angelegt“ nur mit Ding außerhalb des Gesprächs („Ich habe dir einen Plan erstellt“ ist Text und stimmt)
     "speichern": (r"gespeichert|abgespeichert|hinterlegt|saved|(datei|ordner|ablauf|termin|dokument|workflow|"
                   r"verknüpfung|eintrag|file|folder)\w*[^.!?\n]{0,60}\b(erstellt|angelegt|created)",
                   ("write", "edit", "create", "speichern", "merken", "lehre", "rezept", "move", "auftrag_hintergrund",
-                   "werkstatt_wunsch", "ideenbuch", "powershell")),
+                   "werkstatt_wunsch", "ideenbuch", "powershell", "termin_eintragen")),
     "löschen": (r"gelöscht|geloescht|entfernt|deleted|removed",
                 ("delete", "loeschen", "löschen", "remove", "powershell")),
     # „geprüft/angesehen“ nur mit Ort außerhalb des Gesprächs („Ich habe deinen Text geprüft“ stimmt ohne Werkzeug)
@@ -56,7 +57,7 @@ ARTEN = {
 }
 
 # „Ich starte jetzt einen Hintergrund-Auftrag“ / „Das Team arbeitet im Hintergrund“ – Gegenwart, darum eigene Regel.
-# Gefunden 19.12.2026: Ein Gratis-Gehirn kündigte eine Deep Research an, startete sie aber nie; Jim wartete Stunden.
+# Gefunden 19.12.2026: Ein Gratis-Gehirn kündigte eine Deep Research an, startete sie aber nie; Ben wartete Stunden.
 ANKUENDIGUNG = re.compile(r"\b(starte|beginne|übergebe|uebergebe|gebe|schicke)\b[^.!?\n]{0,80}"
                           r"\b(hintergrund|auftrag|recherche|research|team)"
                           r"|\b(team|ich)\b[^.!?\n]{0,25}\b(arbeite|arbeitet|recherchiere|recherchiert)\b"

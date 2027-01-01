@@ -1,4 +1,4 @@
-"""Christliche Quellen zuerst (27.12.2026, Wunsch Jim): Bei Glaubensfragen sucht Watson auf christlichen Seiten statt in
+"""Christliche Quellen zuerst (27.12.2026, Wunsch des Nutzers): Bei Glaubensfragen sucht Watson auf christlichen Seiten statt in
 Lexika wie Wikipedia. Welche Lehrer und Seiten der Nutzer schätzt, steht nur auf dem eigenen Computer in der Notiz
 „ueber-glaube.md“ (im Gedächtnis-Ordner). Zeilen dort: „- Name: seite1.de, seite2.org“ oder nur „- Name“.
 Bei einem dieser Namen sucht Watson auch auf YouTube und liest den gesprochenen Text der Predigt.
@@ -46,7 +46,7 @@ def lehrer():
 def genannt(frage):
     """Welche Lehrer aus der Notiz stehen in der Frage? (ganzer Name)"""
     f = " ".join(str(frage).lower().split())
-    return [n for n in lehrer() if n.lower() in f]
+    return [n for n in lehrer() if re.search(rf"(?<!\w){re.escape(n.lower())}s?(?!\w)", f)]
 
 
 _FUELL = re.compile(r"\b(was|wie|wo|warum|sagt|sagte|lehrt|lehrte|predigt|predigte|meint|denkt|über|zu|zum|zur|von|vom|die|der|das|den|dem|ein|eine|einer|"
@@ -65,7 +65,7 @@ def ist_glaube(frage):
 
 def _passt(url, seiten):
     host = urllib.parse.urlparse(url).netloc.lower()
-    return any(host == s or host.endswith("." + s) for s in seiten)
+    return any(host == s or host.endswith("." + s) for s in (x.removeprefix("www.") for x in seiten))
 
 
 def _auf_seiten(frage, seiten, anzahl):

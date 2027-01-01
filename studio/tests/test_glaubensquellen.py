@@ -1,4 +1,4 @@
-"""Christliche Quellen zuerst, nie Wikipedia (27.12.2026, Wunsch Jim)."""
+"""Christliche Quellen zuerst, nie Wikipedia (27.12.2026, Wunsch des Nutzers)."""
 import json
 from pathlib import Path
 

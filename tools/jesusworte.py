@@ -1,4 +1,4 @@
-"""Worte Jesu hervorheben („Red-Letter“, Wunsch Jim 22.12.2026).
+"""Worte Jesu hervorheben („Red-Letter“, Wunsch des Nutzers 22.12.2026).
 
 Vorlage: King James Version von eBible.org (eng-kjv2006, gemeinfrei) – dort sind die Worte Jesu mit \\wj markiert.
 1. python tools/jesusworte.py kjv <ordner-mit-usfm>   -> studio/bibel/jesus_kjv.json.gz  {"MAT 5:3": "… ⟦…⟧ …"}

@@ -1,4 +1,4 @@
-"""Nachts übersetzen (22.12.2026, Wunsch Jim): die langen englischen Erklärungen auf Deutsch.
+"""Nachts übersetzen (22.12.2026, Wunsch des Nutzers): die langen englischen Erklärungen auf Deutsch.
 
 1. Grundtext-Lexikon (STEPBible TBESG/TBESH, CC BY 4.0): ausführliche Erklärungen, häufigste Wörter zuerst
    -> %LOCALAPPDATA%\\Watson\\bibel_lexikon_de.json  {"G0025": "…"}
@@ -8,7 +8,7 @@
 Claude Code (Sonnet) still im Hintergrund, 3 gleichzeitig, ca. 9.000 Zeichen je Aufruf. Kontingent-Wächter: ab
 GRENZE (Standard 70 %) des 5-Stunden- oder Wochen-Fensters Pause bis zum Zurücksetzen. Abbrechen jederzeit möglich,
 beim nächsten Start geht es dort weiter.
-3. Omega-Bibel nachprüfen -> Vorschläge, die Jim annimmt oder ablehnt (studio/omega.py)
+3. Omega-Bibel nachprüfen -> Vorschläge, die Ben annimmt oder ablehnt (studio/omega.py)
 Aufruf: python tools/nacht_uebersetzen.py [lexikon|omega|easton|alles]
 """
 import json
@@ -28,7 +28,7 @@ DATEN = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson"
 LEX_DE = DATEN / "bibel_lexikon_de.json"
 BIB_DE = DATEN / "bibliothek_de.json"
 GRENZE = float(os.environ.get("NACHT_GRENZE") or 0.70)            # 5-Stunden-Fenster
-GRENZE_WOCHE = float(os.environ.get("NACHT_GRENZE_WOCHE") or 0.50)  # Wochen-Fenster: genug übrig für Jim und Walter
+GRENZE_WOCHE = float(os.environ.get("NACHT_GRENZE_WOCHE") or 0.50)  # Wochen-Fenster: genug übrig für Ben und Walter
 STAND = DATEN / "nacht_uebersetzen.json"
 
 ANWEISUNG = """Du übersetzt Einträge aus gemeinfreien bzw. frei lizenzierten Bibel-Lexika vom Englischen ins Deutsche,

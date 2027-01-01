@@ -5,6 +5,7 @@ Ein echtes Programmfenster (kein Browser). Die Oberfläche steht in app.html,
 die Arbeit im Hintergrund (Gehirne fragen, Einstellungen, Gedächtnis) macht diese Datei.
 Die Gehirne werden über OpenRouter angesprochen: ein Schlüssel für über 400 KIs.
 """
+import base64
 import json
 import re
 import subprocess
@@ -41,6 +42,7 @@ import herzschlag
 import meinungsbuch
 import widerspruch
 import werkzeug_auswahl
+import wirklichkeit
 import suche
 import youtube
 import lokales_gehirn
@@ -51,6 +53,7 @@ import nacht_neuigkeit
 import mitdenken
 import ziele
 import claude_code
+import finanzen
 import werkzeug_wahl
 import erfinder
 import ki_test           # Gratis-KIs prüfen und einordnen (25.12.2026)
@@ -69,6 +72,8 @@ import programmierer
 import selbstverbesserung
 import handy
 import mcp_suche
+import termine            # Termine in den Google-Kalender (31.12.2026)
+import verbinden          # Seite „Verbinden“: Anmeldung bei Google, Notion, Canva … (31.12.2026)
 import uhr               # Uhrzeit/Datum direkt vom Laptop, ohne Gehirn (25.12.2026)
 import waechter          # Datenschutz-Wächter: persönliche Daten bleiben auf dem Laptop (03.12.2026)
 import system_werkzeuge as systemw
@@ -452,6 +457,14 @@ def _brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wor
     msg, used = _brain_message_roh(model, geschuetzt, api_key, tools, timeout, erstes_wort, **extra)
     zeit_merken(f"Gehirn {str(used).split('/')[-1]}", time.time() - t0)
     return waechter.zuruecksetzen_nachricht(msg), used
+
+
+BANK_HINWEIS = ("Das ist eine Bankdatei. Ich gebe sie nicht an die KI weiter. Lies sie bitte unter „Finanzen“ ein, dort bleibt alles auf deinem Laptop.")
+
+
+def ohne_bankdaten(ergebnis):
+    """Was ein Werkzeug gelesen hat, geht ans Gehirn. Umsatzlisten und Kontoauszüge nicht."""
+    return "FEHLER: " + BANK_HINWEIS + " Sag das dem Nutzer." if finanzen.ist_bankdatei(ergebnis) else ergebnis
 
 
 def _brain_message_roh(model, messages, api_key, tools=None, timeout=180, erstes_wort=None, satz_cb=None):
@@ -936,7 +949,7 @@ wartung.init(frage=gehirn_frage, stark=dirigent.STARK, fehler_datei=FEHLER_FILE,
 
 
 def _claude_pruefer(messages):
-    """Claude Code als Ratgeber (ohne Werkzeuge, Jims Abo)."""
+    """Claude Code als Ratgeber (ohne Werkzeuge, Bens Abo)."""
     msg, used = claude_code.nachricht(claude_code.PREFIX + "sonnet", messages, timeout=600)
     return (msg.get("content") or ""), used
 
@@ -1147,7 +1160,7 @@ def look_at_screen(question, api_key, cfg):
     raise RuntimeError("Ich konnte den Bildschirm gerade nicht ansehen. " + last)
 
 
-# Hintergrund-Team (18.12.2026, Wunsch Jim „er muss alles erledigen können“): darf selbst suchen und lesen,
+# Hintergrund-Team (18.12.2026, Wunsch des Nutzers „er muss alles erledigen können“): darf selbst suchen und lesen,
 # aber nichts verändern (kein Klicken, Senden, Löschen) – das sieht im Hintergrund niemand.
 LESE_WERKZEUGE = frozenset({suche.NAME, youtube.NAME})
 
@@ -1177,7 +1190,7 @@ def stapel_waechter(datei=None, ziel=None, takt=2.0, einmal=False):
         time.sleep(takt)
 
 
-# Omega-Bibel als eigene App (23.12.2026, Wunsch Jim): installiert nach %LOCALAPPDATA%\Programs\OmegaBibel
+# Omega-Bibel als eigene App (23.12.2026, Wunsch des Nutzers): installiert nach %LOCALAPPDATA%\Programs\OmegaBibel
 OMEGA_ORDNER = Path(__import__("os").environ.get("LOCALAPPDATA", ".")) / "Programs" / "OmegaBibel"
 
 
@@ -1582,6 +1595,16 @@ class Api:
             return self._frage("🔁 Ablauf in deine Liste eintragen?",
                                f"Name: {str(args.get('name', ''))[:120]}\nPfad: {str(args.get('pfad', ''))[:120]}\n"
                                f"{str(args.get('beschreibung', ''))[:300]}", knopf_ja="Eintragen", knopf_nein="Nein")
+        if fullname == termine.NAME:
+            try:
+                was = termine.beschreibung(args)
+            except ValueError:
+                return True                   # falsche Angaben: nicht fragen, das Werkzeug sagt dem Gehirn, was fehlt
+            if not termine.verbunden(HUB) or st >= 3:      # nur ein Link bzw. der Nutzer vertraut schon
+                return True
+            ok = self._frage("📅 Termin in deinen Kalender eintragen?", was, knopf_ja="Eintragen", knopf_nein="Nein")
+            self._termin_ja = json.dumps(args, sort_keys=True) if ok else None      # gilt nur für genau diesen Termin
+            return ok
         if fullname == meinungsbuch.NAME:     # eigene Meinung bilden = Denken, keine Handlung -> nie fragen (Grundsatz des Besitzers)
             return True
         if fullname == werkzeug_wahl.NAME:    # nur suchen und WÜNSCHEN – eingesteckt wird erst nach Ja des Besitzers
@@ -1617,7 +1640,8 @@ class Api:
         beschreibung = haende.describe(fullname, args) if is_hand else \
             f"{fullname.replace('__', ' → ')}\n{json.dumps(args, ensure_ascii=False)[:300]}"
         is_risky = haende.risky(fullname, args) if is_hand else \
-            any(w in (fullname + json.dumps(args, ensure_ascii=False)).lower() for w in haende.RISKY_WORDS)
+            any(w in (fullname + json.dumps(args, ensure_ascii=False)).replace('"orderBy":', "").lower()   # sortieren, nicht bestellen
+                for w in haende.RISKY_WORDS)
         if is_risky:
             return self._grenze(beschreibung)                       # feste Grenze, auch auf Stufe 4
 
@@ -1729,7 +1753,8 @@ class Api:
         except Exception:
             return None
         text = (msg.get("content") or "").strip()
-        if not text or "WEITERGEBEN" in text.upper() or tatpruefung.pruefen(text, [])["falsch"]:
+        if not text or "WEITERGEBEN" in text.upper() or tatpruefung.pruefen(text, [])["falsch"] or \
+                wirklichkeit.widerspruch(text, wirklichkeit.verbunden(HUB), wirklichkeit.taten()):
             return None
         lokales_gehirn.aufwaermen(cfg)          # Gehirn weiter bereithalten
         return text, used, ["🏠 Mein eigenes Gehirn hat geantwortet"]
@@ -1758,7 +1783,7 @@ class Api:
         plan = [PLAN_TOOL] if (hands and vertrauen.stufe(cfg_now) == 2) else []
         sysw = systemw.TOOLS if cfg_now.get("use_system") else []
         tools = (HUB.openai_tools() + ([READ_TOOL, SCREEN_TOOL] if screen else []) + hands + plan + flows + sysw +
-                 selbst.TOOLS + [meinungsbuch.TOOL, bibel.TOOL, suche.TOOL, youtube.TOOL, rezepte.TOOL, werkzeug_wahl.TOOL, erfinder.TOOL] + ([auftraege.TOOL, praesentation.TOOL] if screen else [])) if use_tools else []
+                 selbst.TOOLS + [termine.TOOL, meinungsbuch.TOOL, bibel.TOOL, suche.TOOL, youtube.TOOL, rezepte.TOOL, werkzeug_wahl.TOOL, erfinder.TOOL] + ([auftraege.TOOL, praesentation.TOOL] if screen else [])) if use_tools else []
         # Werkzeuge nach Bedarf (21.11.2026): große Gruppen nur, wenn sie zur Frage passen – spart viele Tokens.
         # Fehlt etwas, holt das Gehirn die Gruppe selbst (watson__werkzeuge_holen).
         weg = {}
@@ -1775,6 +1800,7 @@ class Api:
         if use_tools and nur_werkzeuge is not None:
             extra += suche.HINWEIS + youtube.HINWEIS
         elif use_tools:
+            extra += termine.HINWEIS + verbinden.hinweis(HUB)
             extra += selbst.HINWEIS + meinungsbuch.HINWEIS + suche.HINWEIS + erfinder.HINWEIS + (auftraege.HINWEIS + praesentation.HINWEIS if screen else "")
             if any(youtube.ist_youtube(m.get("content") if isinstance(m.get("content"), str) else "") for m in messages[-3:]):
                 extra += youtube.HINWEIS          # nur wenn ein YouTube-Link im Gespräch ist (spart Tokens)
@@ -1783,6 +1809,9 @@ class Api:
         if flows and cfg_now.get("ablaeufe"):
             extra += "\n\nDeine Abläufe (n8n), startbar mit watson__ablauf_starten:\n" + "\n".join(
                 f"- {a['name']} (pfad: {a['pfad']}): {a.get('beschreibung', '')}" for a in cfg_now["ablaeufe"])
+        da, getan = (wirklichkeit.verbunden(HUB), wirklichkeit.taten()) if use_tools and nur_werkzeuge is None else ([], [])
+        extra += wirklichkeit.stand(da, getan)          # ganz am Ende: kleine Gehirne beachten das Letzte am besten
+        messages = wirklichkeit.verlauf(messages, da, getan)
         if extra and messages and messages[0]["role"] == "system":
             messages = [{"role": "system", "content": messages[0]["content"] + extra}] + messages[1:]
         if not tools:
@@ -1814,7 +1843,7 @@ class Api:
         candidates.sort(key=lambda m: PAUSE.get(m, 0) > time.time())
         candidates = lokales_gehirn.mit_notfall(candidates, cfg_now)   # ganz hinten: das eigene Gehirn (Notfall)
         model = candidates.pop(0)
-        msgs, log, retries, nudged = list(messages), [], 0, False
+        msgs, log, retries, nudged, erinnert = list(messages), [], 0, False, False
         taten = []          # was in diesem Auftrag wirklich gelaufen ist (für die Tat-Prüfung)
         for step in range(20 if hands else 8):
             if self._gestoppt(start_zeit):
@@ -1872,6 +1901,15 @@ class Api:
             if not calls:
                 text = (msg.get("content") or "").strip()
                 if text:
+                    falsch = [] if any("termin" in t["name"] and not t["ok"] for t in taten) else wirklichkeit.widerspruch(text, da, getan)
+                    if falsch and not erinnert:
+                        erinnert = True                     # verleugnet eine Verbindung oder eine eigene Tat -> einmal neu
+                        log.append("🔎 Wirklichkeits-Prüfung: Antwort passte nicht zum wirklichen Stand – neu geschrieben")
+                        msgs += [{"role": "assistant", "content": text},
+                                 {"role": "user", "content": wirklichkeit.nachhaken(falsch, da, getan)}]
+                        continue
+                    if falsch:
+                        return wirklichkeit.klarstellung(da, getan), model, log
                     # Tat-Prüfung: jede „Ich habe … getan“-Behauptung muss im Protokoll stehen
                     befund = tatpruefung.pruefen(text, taten)
                     if befund["falsch"] and not nudged:
@@ -1939,6 +1977,7 @@ class Api:
                     continue
                 if erlaubt:
                     lebenszeichen.chat_schritt(lebenszeichen.werkzeug_text(name, args))
+                    termin = None
                     try:
                         if name == FLOW_SAVE_TOOL["function"]["name"]:
                             c2 = load_config()
@@ -1966,6 +2005,12 @@ class Api:
                             result = werkzeug_wahl.run(args)
                         elif name == erfinder.NAME:
                             result = erfinder.run(args, selbst.wunsch_merken)
+                        elif name == termine.NAME:
+                            ja, self._termin_ja = getattr(self, "_termin_ja", None), None
+                            termin = termine.eintragen(args, HUB, bestaetigt=ja == json.dumps(args, sort_keys=True), frage=self._frage)
+                            result = termin["text"]
+                            if not termin["eingetragen"]:
+                                name = termine.VORBEREITET      # im Protokoll: vorbereitet, nicht eingetragen
                         elif name == bibel.NAME:
                             result = bibel.werkzeug(args)
                         elif name == praesentation.NAME:
@@ -2010,10 +2055,12 @@ class Api:
                         elif name == SCREEN_TOOL["function"]["name"]:
                             result, _ = look_at_screen(args.get("frage", ""), api_key, load_config())
                         else:
-                            result = HUB.call(name, args)
+                            result = HUB.call(name, args, frage=self._frage)
                     except Exception as e:
                         result = f"FEHLER beim Werkzeug: {e}"
-                    taten.append({"name": name, "ok": not str(result).strip().upper().startswith("FEHLER")})
+                    result = ohne_bankdaten(result)
+                    taten.append({"name": name, "ok": not str(result).strip().upper().startswith("FEHLER"),
+                                  **({"link": termin["link"]} if termin and termin.get("link") else {})})
                     protokoll(name, args, result)
                     vertrauen.schritt(haende.describe(name, args).split("\n")[0] if name in haende.NAMES else
                                       name.replace("__", " → "), result)
@@ -2030,7 +2077,8 @@ class Api:
                 else:
                     vertrauen.nicht_erlaubt()
                     taten.append({"name": name, "ok": False})
-                    result = "Der Nutzer hat dieses Werkzeug nicht erlaubt."
+                    result = ("Der Nutzer hat bei der Nachfrage auf Nein getippt (oder nicht geantwortet). Es wurde nichts geändert. Mit der "
+                              "Verbindung hat das nichts zu tun, sie besteht. Sag nur kurz, dass du es deshalb nicht getan hast.")
                     log.append(name.replace("__", " → ") + " (abgelehnt)")
                 msgs.append({"role": "tool", "tool_call_id": c.get("id", name), "content": result})
         text, used = self._ask(model, msgs + [{"role": "user", "content": "Bitte antworte jetzt mit dem, was du hast."}], api_key)
@@ -2039,6 +2087,7 @@ class Api:
 
     def _tat_abschluss(self, text, befund, taten, log, used, nachgehakt):
         """Ende der Tat-Prüfung: mitschreiben und – falls immer noch falsch – ehrlich unter die Antwort schreiben."""
+        text = wirklichkeit.wochentage(termine.links_anhaengen(text, taten))
         if befund["falsch"]:
             log.append("⚠ Tat-Prüfung: Behauptung ohne Beleg im Protokoll")
             tatpruefung.merken(befund, "falsch_geblieben", used, getattr(self, "_task_text", ""))
@@ -2081,6 +2130,8 @@ class Api:
                 parts.append("Dein Merkzettel über den Nutzer (passend zur Frage):\n" +
                              "\n".join(f"- {f['text']}{widerspruch.hinweis('merkzettel', f['id'])}" for f in facts))
             past = MEM.relevant_past(question, exclude_chat=chat_id)
+            da = wirklichkeit.verbunden(HUB)          # überholte Absagen („kein Zugriff“) nicht wieder hervorholen
+            past = [p for p in past or [] if p["role"] == "user" or not wirklichkeit.widerspruch(p["snip"], da, [])]
             if past:
                 parts.append("Stellen aus früheren Gesprächen, die passen könnten:\n" + "\n".join(
                     f"- [{time.strftime('%d.%m.%Y', time.localtime(p['ts']))}, „{p['title']}“, "
@@ -2145,6 +2196,14 @@ class Api:
         zeitansage = None if payload.get("look") else uhr.antwort(text, (cfg.get("charakter") or {}).get("name"))
         if zeitansage:
             return self._uhr_antwort(payload, text, zeitansage)
+        geld = None if payload.get("look") else finanzen.schnellantwort(text)
+        if geld:          # eigenes Geld: nur rechnen und zeigen – gespeichert wird ein Platzhalter, sonst ginge es mit der nächsten Frage ans Gehirn
+            r = self._uhr_antwort(payload, text, finanzen.PLATZHALTER, "laptop/finanzen", "🔒 Auf deinem Laptop ausgerechnet, ohne KI", "watson__finanzen")
+            return {**r, "text": geld}
+        # „Was ist am 7. Januar?“: direkt im Kalender nachsehen statt 55 s aufs Gehirn zu warten (31.12.2026)
+        kalender = termine.schnellantwort(text, HUB) if not payload.get("look") and vertrauen.stufe(cfg) >= 2 else None
+        if kalender:
+            return self._uhr_antwort(payload, text, kalender, "laptop/kalender", "📅 Direkt im Google Kalender nachgesehen", "watson__kalender")
         self._task_ok, self._task_text, self._stop = False, text, False   # Erlaubnis gilt nur für diesen Auftrag
         vertrauen.auftrag_start(text, vertrauen.stufe(cfg))               # zählt für den Vertrauensbalken
         chat_id = payload.get("chat_id") or MEM.new_chat()
@@ -2259,14 +2318,14 @@ class Api:
         return self._fertig(chat_id, text, kat, answer, used, seen + tools + waechter.bericht_text(), t_start,
                             gewaehlt, extra)
 
-    def _uhr_antwort(self, payload, text, antwort):
-        """Reine Uhr-/Datumsfrage: sofort antworten und wie jedes Gespräch speichern – ohne Gehirn und Internet."""
+    def _uhr_antwort(self, payload, text, antwort, quelle="laptop/uhr", zeile="🕐 Uhr deines Laptops", werkzeug="watson__uhr"):
+        """Reine Uhr-, Datums- oder Kalenderfrage: sofort antworten und wie jedes Gespräch speichern – ohne Gehirn und Internet."""
         chat_id = payload.get("chat_id") or MEM.new_chat()
         self._chat_aktuell = chat_id
         self._user_mid = MEM.add_message(chat_id, "user", text)
-        MEM.add_message(chat_id, "assistant", antwort, name="Watson", model="laptop/uhr")
-        protokoll("watson__uhr", {}, antwort)
-        return {"text": antwort, "model": "laptop/uhr", "chat_id": chat_id, "tools": ["🕐 Uhr deines Laptops"],
+        MEM.add_message(chat_id, "assistant", antwort, name="Watson", model=quelle)
+        protokoll(werkzeug, {}, antwort)
+        return {"text": antwort, "model": quelle, "chat_id": chat_id, "tools": [zeile],
                 "lern_id": None, "lehrer": None, "kategorie": "einfach", "user_id": self._user_mid}
 
     def _fertig(self, chat_id, text, kat, answer, used, tools, t_start, gewaehlt, extra=None):
@@ -2479,7 +2538,7 @@ class Api:
         return selbstverbesserung.ablehnen(nr)
 
     def bibel_fenster(self):
-        """Bibel am Laptop (23.12.2026, Wunsch Jim): dieselbe Bibel wie am Handy, in einem eigenen Fenster."""
+        """Bibel am Laptop (23.12.2026, Wunsch des Nutzers): dieselbe Bibel wie am Handy, in einem eigenen Fenster."""
         if not handy._server and not handy_starten():
             return {"error": "Die Bibel konnte nicht gestartet werden (Port belegt?)."}
         import lesefenster
@@ -3137,6 +3196,105 @@ class Api:
     def vertrauen_bericht(self):
         return {"auftraege": vertrauen.bericht()}
 
+    # ---------- Finanzen (finanzen.py) – nichts davon ins Protokoll oder an ein Gehirn ----------
+    def finanzen(self, was, daten=None):
+        d = daten if isinstance(daten, dict) else {}
+        try:
+            if was == "stand":
+                return finanzen.stand(str(d.get("monat") or "")[:7])
+            if was == "kategorie":
+                return finanzen.kategorie_setzen(d.get("wer"), d.get("kategorie"))
+            if was == "budget":
+                return finanzen.budget_setzen(d.get("kategorie"), str(d.get("betrag") or "")[:20])
+            if was == "vertrag":
+                return finanzen.vertrag_setzen(d.get("id"), d)
+            if was == "kuendigung":
+                return finanzen.kuendigung(d.get("id"))
+            if was == "erinnerung":
+                return finanzen.erinnerung(d.get("id"))
+            if was == "hinweis_ok":
+                return finanzen.hinweis_ok(d.get("id"))
+            if was == "ziel":
+                return finanzen.ziel_setzen(d)
+            if was == "ziel_dazu":
+                return finanzen.ziel_dazu(d.get("id"), str(d.get("betrag") or "")[:20])
+            if was == "ziel_weg":
+                return finanzen.ziel_weg(d.get("id"))
+            if was == "export":
+                return finanzen.export(d.get("art"), d.get("jahr"))
+            if was == "loeschen":
+                return finanzen.loeschen()
+            return {"error": "Das kenne ich nicht."}
+        except ValueError as e:
+            return {"error": str(e)}
+        except OSError:
+            return {"error": "Speichern hat nicht geklappt. Bitte noch einmal versuchen."}
+
+    def finanzen_export(self, art, jahr):
+        """Laptop: Tabelle in den Ordner „Downloads“ legen und dort zeigen."""
+        r = self.finanzen("export", {"art": art, "jahr": jahr})
+        if r.get("error"):
+            return r
+        ziel = Path.home() / "Downloads" / r["name"]
+        nr = 1
+        while ziel.exists():                                  # nie eine vorhandene Datei überschreiben
+            nr += 1
+            ziel = ziel.with_name(f"{Path(r['name']).stem} ({nr}).csv")
+        try:
+            ziel.parent.mkdir(exist_ok=True)
+            ziel.write_bytes(r["text"].encode("utf-8"))
+        except OSError:
+            return {"error": "Speichern hat nicht geklappt. Bitte noch einmal versuchen."}
+        return {"ok": True, "name": ziel.name}
+
+    def finanzen_datei(self, name, inhalt):
+        """inhalt: Bytes (Handy) oder base64-Text (Laptop)."""
+        try:
+            if isinstance(inhalt, str):
+                inhalt = base64.b64decode(inhalt[:7_000_000])
+            return finanzen.einlesen(str(name or ""), inhalt)
+        except ValueError as e:
+            return {"error": str(e)}
+        except OSError:
+            return {"error": "Speichern hat nicht geklappt. Bitte noch einmal versuchen."}
+
+    # ---------- Verbinden (verbinden.py) ----------
+    def verbinden_liste(self):
+        return {"dienste": verbinden.liste(HUB), "google_bereit": verbinden.google_bereit(),
+                "google_seite": verbinden.GOOGLE_EINRICHTEN, "google_id": verbinden.google_id()}
+
+    def verbinden_adresse(self, kid, adresse):
+        return verbinden.adresse_zurueck(str(kid or ""), adresse)       # nie ins Protokoll
+
+    def verbinden_anmelden(self, kid, handy=False):
+        r = verbinden.anmelden(HUB, str(kid or ""), handy is True)
+        protokoll("watson__verbinden", {"dienst": str(kid)[:40]}, r.get("error") or "Anmeldefenster geöffnet")
+        return r
+
+    def verbinden_trennen(self, kid):
+        r = verbinden.trennen(HUB, str(kid or ""))
+        protokoll("watson__verbindung_getrennt", {"dienst": str(kid)[:40]}, r.get("error") or "ok")
+        return r
+
+    def verbinden_eigener(self, name, url):
+        r = verbinden.eigener(HUB, name, url)
+        protokoll("watson__verbinden", {"dienst": str(name)[:40]}, r.get("error") or "Anmeldefenster geöffnet")
+        return r
+
+    def verbinden_google(self, kennung, schluessel=""):
+        return verbinden.google_zugang(kennung, schluessel)      # nie ins Protokoll
+
+    def verbinden_google_seite(self):
+        webbrowser.open(verbinden.GOOGLE_EINRICHTEN)
+        return {"ok": True}
+
+    def verbinden_fenster(self, kid):
+        """Anmeldeseite noch einmal öffnen (z. B. versehentlich geschlossen)."""
+        url = (verbinden.LAUF.get(str(kid)) or {}).get("url")
+        if url:
+            webbrowser.open(url)
+        return {"ok": bool(url)}
+
     # ---------- Werkzeuge (MCP) ----------
     def mcp_status(self):
         return {"servers": HUB.status(), "count": len(HUB.openai_tools())}
@@ -3433,11 +3591,12 @@ class Api:
             from winrt.windows.ui.notifications import (
                 ToastNotificationManager, ToastNotification)
             from winrt.windows.data.xml.dom import XmlDocument
+            from xml.sax.saxutils import escape as xml
             app_id = fenstertitel(load_config())
             xml_str = f"""<toast>
   <visual><binding template="ToastGeneric">
-    <text>{titel}</text>
-    <text>{text}</text>
+    <text>{xml(str(titel))}</text>
+    <text>{xml(str(text))}</text>
   </binding></visual>
 </toast>"""
             doc = XmlDocument()
@@ -3556,25 +3715,30 @@ class Api:
 
     # ---------- Kalender ----------
     def kalender_termine(self, tage=7, outlook=True):
-        """Liest bevorstehende Kalendertermine (Outlook oder Windows-Kalender)."""
+        """Liest bevorstehende Kalendertermine (Google, wenn verbunden, sonst Outlook oder Windows-Kalender)."""
         import datetime
+        google = termine.lesen(HUB, tage)
+        if google is not None:
+            return google
         jetzt = datetime.datetime.now()
         bis = jetzt + datetime.timedelta(days=int(tage))
         # Versuch 1: Outlook via COM
         try:
             if not outlook:
                 raise RuntimeError("Outlook nicht gefragt")
+            import pythoncom
             import win32com.client
+            pythoncom.CoInitialize()                     # läuft oft in einem eigenen Thread (Handy, „Jetzt prüfen“)
             outlook = win32com.client.Dispatch("Outlook.Application").GetNamespace("MAPI")
             kalender = outlook.GetDefaultFolder(9)
             items = kalender.Items
             items.IncludeRecurrences = True; items.Sort("[Start]")
             f = f"[Start] >= '{jetzt.strftime('%m/%d/%Y %H:%M')}' AND [Start] <= '{bis.strftime('%m/%d/%Y %H:%M')}'"
-            termine = []
+            gefunden = []
             for t in items.Restrict(f):
-                termine.append({"titel": t.Subject, "start": str(t.Start), "ort": getattr(t, "Location","")})
-                if len(termine) >= 20: break
-            return {"termine": termine, "quelle": "Outlook"}
+                gefunden.append({"titel": t.Subject, "start": str(t.Start), "ort": getattr(t, "Location","")})
+                if len(gefunden) >= 20: break
+            return {"termine": gefunden, "quelle": "Outlook"}
         except Exception:
             pass
         # Versuch 2: winrt Windows.ApplicationModel.Appointments
@@ -3585,11 +3749,11 @@ class Api:
                 store = await AppointmentStore.request_store_async(AppointmentStoreAccessType.ALL_CALENDARS_READ_ONLY)
                 reader = await store.find_appointments_async(jetzt, bis - jetzt)
                 return [{"titel": a.subject, "start": str(a.start_time), "ort": a.location or ""} for a in reader][:20]
-            termine = asyncio.run(_lesen())
-            return {"termine": termine, "quelle": "Windows-Kalender"}
+            gefunden = asyncio.run(_lesen())
+            return {"termine": gefunden, "quelle": "Windows-Kalender"}
         except Exception:
             pass
-        return {"termine": [], "info": "Kein Kalender verfügbar. Bitte Outlook installieren oder den Windows-Kalender mit einem Konto verbinden."}
+        return {"termine": [], "info": "Noch kein Kalender verbunden. Öffne „Verbinden“ und tippe auf Google Kalender."}
 
     # ---------- Dokument einlesen ----------
     # ---------- Datenschutz-Wächter ----------
@@ -3615,6 +3779,11 @@ class Api:
         return {"frei": cfg["waechter_frei"], "schuetzen": cfg["waechter_schuetzen"]}
 
     def dokument_lesen(self, pfad_str):
+        """Wie _dokument_lesen, aber Bankdateien kommen nie in den Chat und damit nie an ein Gehirn im Internet."""
+        r = self._dokument_lesen(pfad_str)
+        return {"error": BANK_HINWEIS, "bank": True} if finanzen.ist_bankdatei(r.get("text")) else r
+
+    def _dokument_lesen(self, pfad_str):
         """Liest PDF, Word, Excel, PowerPoint oder Textdatei (max. 20.000 Zeichen, siehe dokumente.py)."""
         p = Path(pfad_str)
         if not p.exists():

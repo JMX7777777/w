@@ -1,6 +1,6 @@
 """Programmierer und Ratgeber (20.12.2026): Walter verbessert sein Programm mit Claude Code – und holt sich Rat.
 
-bauen()            – Claude Code (Jims eigenes Abo) arbeitet in der WERKBANK (Kopie des Programms). Erlaubt sind nur
+bauen()            – Claude Code (Bens eigenes Abo) arbeitet in der WERKBANK (Kopie des Programms). Erlaubt sind nur
                      Lesen, Schreiben und `python -m pytest`; keine anderen Befehle, keine MCP-Server, keine
                      Einstellungen, kein API-Schlüssel (nie bezahlte API). Ehrlich: Tests sind Python-Code und laufen
                      mit den Rechten des Nutzers – darum laufen alle Tests mit eigenem Datenordner (WATSON_DATEN), und
@@ -48,11 +48,12 @@ def _prompt(auftrag, art):
         "- Ändere nichts am Schutz des Nutzers (PIN, Passwort, Fingerabdruck, Zwei-Schritt-Anmeldung, "
         "Datenschutz-Wächter, Tresor, Vertrauensstufen), außer der Auftrag verlangt es ausdrücklich.\n"
         "- Nichts, was Geld kostet, etwas veröffentlicht/hochlädt oder Daten des Nutzers löscht. Tests greifen nie "
-        "aufs Internet oder auf echte Nutzerdaten zu.\n"
+        "aufs Internet oder auf echte Nutzerdaten zu. Der Datenordner ist für Testläufe schon umgestellt – stell ihn in "
+        "deinen Tests nicht selbst um.\n"
         "- Kommentare und Texte für den Nutzer auf Deutsch, in einfachen Worten.\n"
         "- Richtschnur ist Watsons Maßstab (Jesus und die Bibel): ehrlich, dienend, zum Wohl des Nutzers.\n"
         "- Wenn der Auftrag nicht sinnvoll oder nicht sicher machbar ist: ändere NICHTS und erkläre warum.\n\n"
-        "Schreib als LETZTE Zeile genau: ERKLÄRUNG FÜR JIM: <ein bis zwei einfache Sätze, was du geändert hast "
+        "Schreib als LETZTE Zeile genau: ERKLÄRUNG FÜR DEN NUTZER: <ein bis zwei einfache Sätze, was du geändert hast "
         "und was er davon merkt>")
 
 
@@ -122,8 +123,8 @@ def bauen(werkbank, auftrag, art, starten=subprocess.run, timeout=1800):
 
 
 def erklaerung(text):
-    """Die Zeile „ERKLÄRUNG FÜR JIM: …“ aus Claudes Antwort (sonst der letzte Satz)."""
-    m = re.search(r"ERKL[ÄA]RUNG F[ÜU]R JIM\s*:\s*(.+)", text or "", re.I)
+    """Die Zeile „ERKLÄRUNG FÜR DEN NUTZER: …“ aus Claudes Antwort (sonst der letzte Satz)."""
+    m = re.search(r"ERKL[ÄA]RUNG F[ÜU]R DEN NUTZER\s*:\s*(.+)", text or "", re.I)
     if m:
         return m.group(1).strip()[:400]
     zeilen = [z.strip() for z in (text or "").splitlines() if z.strip()]

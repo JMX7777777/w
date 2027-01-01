@@ -1,6 +1,6 @@
-"""Omega-Bibel nachprüfen (22.12.2026, Wunsch Jim): Walter liest nachts Kapitel für Kapitel Omega neben Luther 1912
+"""Omega-Bibel nachprüfen (22.12.2026, Wunsch des Nutzers): Walter liest nachts Kapitel für Kapitel Omega neben Luther 1912
 und schlägt für holprige oder ungenaue Verse eine bessere Fassung vor (tools/nacht_uebersetzen.py omega).
-Nichts wird von selbst geändert: Jim nimmt jeden Vorschlag an oder lehnt ihn ab.
+Nichts wird von selbst geändert: Ben nimmt jeden Vorschlag an oder lehnt ihn ab.
 Vorschläge: %LOCALAPPDATA%\\Watson\\omega_vorschlaege.json  {"JOH 3:5": {"alt", "neu", "grund", "stand", "zeit"}}
 """
 import datetime as dt
@@ -64,7 +64,7 @@ def liste(stand="offen", anzahl=50):
 
 
 def entscheiden(schluessel, annehmen, text=None):
-    """Vorschlag annehmen (optional mit Jims eigener Fassung) oder ablehnen. Annehmen ändert die Omega-Datei."""
+    """Vorschlag annehmen (optional mit Bens eigener Fassung) oder ablehnen. Annehmen ändert die Omega-Datei."""
     with _SPERRE:
         d = _laden()
         v = d.get(schluessel)

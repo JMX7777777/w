@@ -1,6 +1,6 @@
-"""Schutz-Einstufung (20.12.2026): Wann fragt Walter Jim, bevor er sich selbst ändert?
+"""Schutz-Einstufung (20.12.2026): Wann fragt Walter Ben, bevor er sich selbst ändert?
 
-Jims Regel: Walter verbessert sich allein – gefragt wird nur bei
+Bens Regel: Walter verbessert sich allein – gefragt wird nur bei
   1. SCHUTZ: PIN, Passwort, Fingerabdruck, Zwei-Schritt-Anmeldung, Datenschutz-Wächter, Tresor, Vertrauensstufen –
      und bei Walters eigenen Sicherheits-Werkzeugen (Selbst-Verbesserung, diese Regeln, Werkbank, Programmierer).
   2. NACH AUSSEN / DATEN: Geld, Veröffentlichen/Hochladen, Löschen von Nutzerdaten oder Programm-Dateien.
@@ -10,7 +10,7 @@ import re
 
 GESCHUETZT = {"tresor.py", "vertrauen.py", "pfade.py", "selbstverbesserung.py", "schutz.py", "werkbank.py",
               "programmierer.py", "gesundheit.py", "einbau_retter.py", "claude_code.py", "tests/conftest.py", "code_kaefig.py", "codewerkstatt.py",
-              "hermes_werkstatt.py", "hermes_tor.py", "zusatz_einrichten.py", "kundengespraech.py"}
+              "hermes_werkstatt.py", "hermes_tor.py", "zusatz_einrichten.py", "kundengespraech.py", "verbinden.py", "mcp_hub.py"}
 # In JEDER Datei (+ und - Zeilen): Schutz des Nutzers und Walters eigene Prüf-Verdrahtung (darf sich nicht aufweichen)
 SCHUTZ_WORTE = re.compile(r"passkey|webauthn|\bpin\b|passwort|totp|zwei.?schritt|_angemeldet|_heikel|erhoeht|"
                           r"bestaetigen|waechter|tresor|vertrauen|selbstverbesserung|programmierer|gesundheit|"
@@ -35,7 +35,7 @@ def _abschnitte(patch):
 
 
 def einstufen(aenderungen, patch, urteile):
-    """-> {"frag_jim": bool, "gruende": [str]} – Gründe in Jims Worten."""
+    """-> {"frag_nutzer": bool, "gruende": [str]} – Gründe in Bens Worten."""
     gruende = []
     for a in aenderungen:
         name = a["datei"].split("/")[-1]
@@ -57,4 +57,4 @@ def einstufen(aenderungen, patch, urteile):
     if any(u.get("aussen") for u in urteile):
         gruende.append("ein Ratgeber sagt: geht nach außen (Geld, Veröffentlichen oder Löschen)")
     gruende = list(dict.fromkeys(gruende))
-    return {"frag_jim": bool(gruende), "gruende": gruende}
+    return {"frag_nutzer": bool(gruende), "gruende": gruende}

@@ -19,7 +19,7 @@
 - Tests laufen mit dem Python aus `%LOCALAPPDATA%\Programs\Watson\.venv`; ganze Suite muss grün sein.
 
 ## Review Focus
-1. Jim ändert eine Notiz in Obsidian von Hand (ohne Frontmatter, freie Zeilen) → wird trotzdem als Skill gelesen.
+1. Ben ändert eine Notiz in Obsidian von Hand (ohne Frontmatter, freie Zeilen) → wird trotzdem als Skill gelesen.
 2. Zwei Skills mit gleichem Titel → zweiter überschreibt nicht, bekommt eigenen Dateinamen (bzw. „verbessern“ bei gleichem Titel über das Werkzeug).
 3. Titel mit verbotenen Zeichen (`/ : ? "`) → gültiger Dateiname.
 4. Gehirn antwortet Unsinn/kein JSON beim Zusammenführen/Suchen → nichts wird verändert, kein Absturz.
@@ -46,6 +46,6 @@
 - [ ] Rot, umsetzen, grün, Suite, commit.
 
 ### Task 4: Abendrunde + Tagebuch + Einspielen
-**Files:** `studio/wachstum.py` (Schritte `skills_aufraeumen`, `skills_suchen`; Themen aus Nutzerfragen des Tages + `interessen()`), `studio/app.html` (Tagebuchzeile „🧠 Skill-Gehirn“), README (DE/EN Absatz), Jims Einstellung `fertigkeiten_ohne_frage=True`, installierte Dateien kopieren, W neu starten.
+**Files:** `studio/wachstum.py` (Schritte `skills_aufraeumen`, `skills_suchen`; Themen aus Nutzerfragen des Tages + `interessen()`), `studio/app.html` (Tagebuchzeile „🧠 Skill-Gehirn“), README (DE/EN Absatz), Bens Einstellung `fertigkeiten_ohne_frage=True`, installierte Dateien kopieren, W neu starten.
 - [ ] Test: `wachstum.skills_suchen_nachts` nimmt Nutzerfragen als Themen (Fake-mem); ganze Suite grün; Abendrunde einmal echt laufen lassen und Tagebuch prüfen.
 - [ ] commit.

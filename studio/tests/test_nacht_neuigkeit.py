@@ -31,7 +31,7 @@ def test_nichts_gelernt_nichts_erzaehlen(monkeypatch, tmp_path):
 def test_leere_nacht_loescht_alte_neuigkeit_nicht(monkeypatch, tmp_path):
     _datei(monkeypatch, tmp_path)
     nn.merken({"gesucht": {"neu": "X"}})
-    nn.merken({"gesucht": {"neu": None}})        # nächste Nacht ohne Neues, Jim hat noch nicht gefragt
+    nn.merken({"gesucht": {"neu": None}})        # nächste Nacht ohne Neues, Ben hat noch nicht gefragt
     assert "X" in nn.abholen()
 
 

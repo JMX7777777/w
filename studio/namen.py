@@ -1,4 +1,4 @@
-"""Der gewählte Name des Assistenten für Texte, die nicht über die Oberfläche laufen (26.12.2026, Wunsch Jim).
+"""Der gewählte Name des Assistenten für Texte, die nicht über die Oberfläche laufen (26.12.2026, Wunsch des Nutzers).
 In der Oberfläche steht überall „Watson“; i18n.js setzt dort den gewählten Namen ein."""
 holen = None                        # setzt watson_studio beim Start
 

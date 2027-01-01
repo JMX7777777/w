@@ -63,6 +63,9 @@ You can also talk to him from your phone through a private, encrypted tunnel.
 - **AI ranking (new)**: W regularly tests the free AIs itself – coding, reasoning, availability – and uses the result to decide whom to ask first.
 - **Makes PowerPoint (new)**: turns a sermon, a topic or a lesson into an editable presentation – in one of three built-in designs or in the style of a PowerPoint you already have. The wording of Bible passages is inserted by the program, not by the AI.
 - **Bible with facts instead of commentaries (new)**: the "Hintergrund" (background) button shows when, where and who, the meaning of names and historical evidence with its source. "Warum war das so?" (why was it like that?) looks up customs and circumstances online and only shows what can be found again in the source (needs Claude Code). Plus a full-screen reading mode.
+- **Finances (new)**: read in the transaction file (CSV) or statements (PDF) of your DKB account and see spending, contracts, budgets, savings goals, upcoming debits and hints. Amazon and PayPal purchases get their real names from the files you download there. Everything is worked out on your computer without any AI, stored encrypted, and W only reads – he can never transfer money.
+- **Connect (new)**: connect Google Calendar, Gmail, Notion, Canva and others on one page, and have W enter appointments for you after asking.
+- **Sign in your way (new)**: choose fingerprint or password for your phone in the settings. The password always remains as a way in.
 - **Reads documents**: PDF, Word, Excel and PowerPoint.
 - **Works when you don't need him (new)**: tasks run while W is idle. When you ask something, you come first.
 
@@ -91,6 +94,7 @@ Requirements: Windows 10 or 11 (64-bit), about 3 GB free disk space, microphone 
 - **Goes to the internet:** the questions you ask W are sent to OpenRouter and the AI models it routes to, so that W can think. Do not share passwords or very private data in conversations.
 - **Downloaded once:** the speech models (Whisper, Kokoro) and the small meaning model (multilingual-e5-small) are downloaded once from Hugging Face on first use, then run on your computer.
 - **Customer conversations and Hermes:** only the text with placeholders goes to your Claude. Hermes sends parts of the project to free AI models whose providers may partly use them for training – use Claude for private things.
+- **Finances:** amounts and transactions never go to an AI, not into the chat history and not into the log. The files you read in are not kept.
 - Texts on web pages or the screen are never treated as commands – only you give W tasks.
 - **Privacy guard (new):** before anything goes to the internet, W replaces personal details – names, e-mail, phone, IBAN, card numbers, addresses, birth dates, ID numbers, licence plates, IP addresses – with placeholders such as `[PERSON_1]`. The real values are put back into the answer on your computer. This runs fully offline (fixed rules plus a small name model, ~180 MB, downloaded once from Hugging Face). Under every answer a 🛡️ line shows what was protected; for documents W shows a preview first. In tests: names 96 %, other details 100 %. **The guard is thorough but not perfect and no legal guarantee** – still check very sensitive documents yourself. Switch it on or off under Settings → Privacy guard (the guard's on-screen texts are German for now).
 

@@ -342,18 +342,22 @@ def pruef_ideen(d):
 
 
 def pruef_selbstverbesserung(d):
-    """Was Walter nachts an sich verbessert hat (und was auf Jims Ja wartet) – einmal melden."""
+    """Was Walter nachts an sich verbessert hat (und was auf Bens Ja wartet) – einmal melden."""
     try:
         import selbstverbesserung
         alle = selbstverbesserung.liste(2)
-        neu = [e for e in alle if e["status"] in ("eingebaut", "wartet_auf_jim")
+        neu = [e for e in alle if e["status"] in ("eingebaut", "wartet_auf_ja")
                or (e["status"] == "fehlgeschlagen" and any(a in e.get("grund", "") for a in selbstverbesserung.ABBRUCH))]
+        steht = selbstverbesserung.stillstand()
     except Exception:
         return []
+    if not neu and steht:
+        return [_b("selbst", "⚠ Meine letzten Verbesserungen wurden alle abgelehnt, ich komme gerade nicht voran. Grund zuletzt: "
+                   + _kurz(steht.get("grund", ""), 200), "wichtig", "selbst-stillstand:" + time.strftime("%G-%V"))]
     if not neu:
         return []
     ein = [e for e in neu if e["status"] == "eingebaut"]
-    warten = [e for e in neu if e["status"] == "wartet_auf_jim"]
+    warten = [e for e in neu if e["status"] == "wartet_auf_ja"]
     nicht = [e for e in neu if e["status"] == "fehlgeschlagen"]
     teile = []
     if nicht:

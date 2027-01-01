@@ -1,4 +1,4 @@
-"""Mitdenken: Walter merkt sich Dinge aus Jims Leben und fragt am Tag selbst bzw. danach nach (18.12.2026)."""
+"""Mitdenken: Walter merkt sich Dinge aus Bens Leben und fragt am Tag selbst bzw. danach nach (18.12.2026)."""
 import json
 import pytest
 import mitdenken

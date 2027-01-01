@@ -1,4 +1,4 @@
-"""Code-Werkstatt: Kopie, Übernehmen, Prüfer, Rückgängig, n8n – mit nachgemachter KI (25.12.2026, Wunsch Jim)."""
+"""Code-Werkstatt: Kopie, Übernehmen, Prüfer, Rückgängig, n8n – mit nachgemachter KI (25.12.2026, Wunsch des Nutzers)."""
 import json
 import subprocess
 import time

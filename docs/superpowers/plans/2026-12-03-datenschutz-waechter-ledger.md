@@ -1,5 +1,5 @@
 ﻿# SDD ledger — plan: C:\Users\NAME\Code\watson\docs\superpowers\plans\2026-12-03-datenschutz-waechter.md
-Ruling: kein Git/Worktree, gebaut direkt in C:\Users\NAME\AppData\Local\Programs\Watson — Jims ausdrücklicher Wunsch; Sicherung statt Commits — kostet: keine Einzelschritt-Historie
+Ruling: kein Git/Worktree, gebaut direkt in C:\Users\NAME\AppData\Local\Programs\Watson — Bens ausdrücklicher Wunsch; Sicherung statt Commits — kostet: keine Einzelschritt-Historie
 Pre-flight: Task1->2 Fund/finde_regeln ok; Task2->3 Modell als 4. Quelle ok; Task2->4 Sitzung/schuetze_text ok; Task4->5/6/7 Bericht/bericht_text ok
 Task 0: Sicherung 64 (64 Dateien)
 Task 0: complete (Sicherung, pytest 9.2.0, python-docx 1.2.0 fehlte -> installiert + requirements.txt; Word-Lesen war vorher kaputt)
@@ -12,7 +12,7 @@ Task 3: complete (Messung PERSON 46/48, REGEL 25/25)
 Task 4: Ruling: Einbau-Tests (test_waechter_einbau.py) nach dem Einbau geschrieben — Wrapper-Umbau war mechanisch; Tests schlagen gegen alte Version fehl (kein _brain_message_roh) — kostet: schwächere TDD-Garantie
 Task 4: Ruling: sitzung_setzen(name, speichern=True) zusätzlicher Parameter — Tests brauchen Sitzung ohne Datei
 Task 4: Ruling: Gedächtnis-Namen nicht extra gesammelt, nur Nutzername; Modell+Sitzung decken Rest — kostet: vom Modell übersehene Namen in Notizen
-Task 4: Ruling: Team-Threads (parallel) melden keinen 🛡-Bericht in die Oberfläche, schützen aber — kostet: Jim sieht beim Team-Knopf keine Schild-Zeile
+Task 4: Ruling: Team-Threads (parallel) melden keinen 🛡-Bericht in die Oberfläche, schützen aber — kostet: Ben sieht beim Team-Knopf keine Schild-Zeile
 Task 4: complete (tests 47 passed)
 Task 5: Ruling: YouTube-Adresse nicht gefiltert (nur Video-Link), fetch nur gesperrt wenn URL Regel-Daten enthält — kostet: Namen in URLs gehen raus
 Task 5: Ruling: Bildschirmfoto als KI-Werkzeug bei aktivem Wächter immer gesperrt; Foto-Knopf fragt per confirm() — Spec: Bilder nur nach Bestätigung
@@ -28,7 +28,7 @@ Task 8: Ruling: Datenschutz-Hinweis der Einrichtung steht in installer/setup.ps1
 Task 8: Ruling: Gesamtprüfung ohne Watson-Neustart: echter Probelauf über brain_message in eigenem Prozess (kein Fenster); laufendes Watson (seit 02.12. 20:14) nutzt noch alten Code bis Neustart
 Task 8: complete (59 passed, Probelauf ok)
 Task 9: complete (AENDERUNGEN.md)
-Final review: self-review (Subagent nicht gestartet – Jim hat keinen Agenten verlangt)
+Final review: self-review (Subagent nicht gestartet – Ben hat keinen Agenten verlangt)
 Final: minor (deferred): englische Übersetzungen der neuen Texte fehlen
 Final: minor (deferred): Sitzung 'hintergrund' wächst ohne Aufräumen
 Final: minor (deferred): Team-Knopf zeigt keine Schild-Zeile

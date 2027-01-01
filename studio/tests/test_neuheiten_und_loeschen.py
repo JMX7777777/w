@@ -1,4 +1,4 @@
-"""GitHub-Suche statt kleiner Python-Programme, und Löschen auf der Wachstum-Seite (25.12.2026, Wunsch Jim)."""
+"""GitHub-Suche statt kleiner Python-Programme, und Löschen auf der Wachstum-Seite (25.12.2026, Wunsch des Nutzers)."""
 import json
 
 import aufraeumen, erfinder, fehlerbuch, handy, meinungsbuch, neuheiten, pfade, selbst, selbstverbesserung, wartung

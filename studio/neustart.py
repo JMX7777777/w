@@ -1,4 +1,4 @@
-"""Laptop vom Handy neu starten (25.12.2026, Wunsch Jim).
+"""Laptop vom Handy neu starten (25.12.2026, Wunsch des Nutzers).
 
 Windows startet neu, meldet den Nutzer danach selbst an und sperrt sofort den Bildschirm („Automatic Restart Sign-On“,
 Befehl shutdown /g). Das geht nur mit verschlüsselter Festplatte (BitLocker) und wenn in den Einstellungen

@@ -22,7 +22,7 @@ def test_mitdenken_nachts_gibt_die_nachrichten_des_tages(monkeypatch, tmp_path):
 def test_ziele_nachts_erzaehlt_den_fortschritt_morgens(monkeypatch, tmp_path):
     monkeypatch.setattr(ziele, "DATEI", tmp_path / "z.json")
     monkeypatch.setattr(nacht_neuigkeit, "DATEI", tmp_path / "n.json")
-    antworten = [{"neues_ziel": {"ziel": "Jim beim Nebenverdienst helfen", "warum": "w"}, "arbeit": "neu",
+    antworten = [{"neues_ziel": {"ziel": "Ben beim Nebenverdienst helfen", "warum": "w"}, "arbeit": "neu",
                   "suchbegriffe": ""}, {"notiz": "Etsy-Regeln gelesen.", "erreicht": False}]
     kontexte = []
 
@@ -32,7 +32,7 @@ def test_ziele_nachts_erzaehlt_den_fortschritt_morgens(monkeypatch, tmp_path):
     monkeypatch.setattr(wachstum, "H", {"frage": frage, "stark": ["g"], "mem": FakeMem([("Wie verdiene ich nebenbei?",)])})
     monkeypatch.setattr(wachstum, "interessen", lambda: [{"thema": "Bienen"}])
     b = wachstum.ziele_nachts(0)
-    assert b["neu"] == "Jim beim Nebenverdienst helfen"
+    assert b["neu"] == "Ben beim Nebenverdienst helfen"
     assert "Wie verdiene ich nebenbei?" in kontexte[0] and "Bienen" in kontexte[0]
     assert "Etsy-Regeln gelesen." in nacht_neuigkeit.abholen()
 

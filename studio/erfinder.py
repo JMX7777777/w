@@ -1,6 +1,6 @@
 """Ideenbuch und Erfinder-Zeit (Wunsch des Besitzers, 20.11.2026).
 
-SEIT 25.12.2026 (Wunsch Jim): Nachts denkt sich Watson KEINE eigenen Programme mehr aus (Schritte 2–5 unten, erfinden()
+SEIT 25.12.2026 (Wunsch des Nutzers): Nachts denkt sich Watson KEINE eigenen Programme mehr aus (Schritte 2–5 unten, erfinden()
 läuft nicht mehr von selbst). Stattdessen sucht er auf GitHub nach echten Verbesserungen für sich – siehe neuheiten.py.
 
 Jede Nacht in der Abendrunde (nach dem Selbststudium):

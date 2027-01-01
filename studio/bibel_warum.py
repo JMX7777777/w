@@ -1,4 +1,4 @@
-"""„Warum war das so?“ (26.12.2026, Wunsch Jim): Sitten und Umstände hinter einem Vers – nur mit Beleg.
+"""„Warum war das so?“ (26.12.2026, Wunsch des Nutzers): Sitten und Umstände hinter einem Vers – nur mit Beleg.
 
 Claude Code sucht im Internet nach Sachgründen (Sitten, Recht, Politik, Geografie). Jeder Satz braucht entweder eine
 Bibelstelle oder ein wörtliches Zitat von einer Internetseite. Das Programm schaut selbst nach, ob das Zitat dort

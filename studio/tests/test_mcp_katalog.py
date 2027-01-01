@@ -1,4 +1,4 @@
-"""Große Werkzeug-Server als Nachschlagewerk (19.12.2026, Wunsch Jim: „alles von REA in Walter“).
+"""Große Werkzeug-Server als Nachschlagewerk (19.12.2026, Wunsch des Nutzers: „alles von REA in Walter“).
 
 REA hat 288 Werkzeuge (~500.000 Zeichen Beschreibung). Alle mitzuschicken legt jedes Gehirn lahm (viele nehmen
 höchstens 128 Werkzeuge). Darum bekommt Walter bei großen Servern zwei Werkzeuge: suchen und benutzen –
@@ -16,7 +16,7 @@ class FalscheSitzung:
     def __init__(self):
         self.aufrufe = []
 
-    async def call_tool(self, name, args):
+    async def call_tool(self, name, args, **k):
         self.aufrufe.append((name, args))
         return types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text=f"ok {name}")], isError=False)
 

@@ -101,7 +101,7 @@ def main():
         datei = f"{len(index) + 1:03d}-{re.sub(r'[^a-z0-9]+', '-', k.encode('ascii', 'ignore').decode())[:40].strip('-')}.wav"
         (VORRAT / datei).write_bytes(data)
         index[k] = {"text": text, "datei": datei, "seed": seed, "gehoert": gehoert, "guete": round(guete, 2),
-                    "geprueft_von_jim": False}
+                    "geprueft_von_nutzer": False}
         INDEX.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
     schlecht = [v["text"] for v in index.values() if v["guete"] < 0.97]
     print("FERTIG.", len(index), "Sätze im Vorrat. Unsicher:", schlecht, flush=True)

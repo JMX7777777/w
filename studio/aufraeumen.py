@@ -1,4 +1,4 @@
-"""Löschen auf der Wachstum-Seite (25.12.2026, Wunsch Jim): einzelne Einträge, ein ganzes Buch oder alles.
+"""Löschen auf der Wachstum-Seite (25.12.2026, Wunsch des Nutzers): einzelne Einträge, ein ganzes Buch oder alles.
 
 Vor jedem Löschen kommt der alte Stand nach <Daten>/geloescht/<Datei> (nur der jeweils letzte), damit ein Versehen
 rückholbar ist. Nicht gelöscht wird, was noch gebraucht wird: eingebaute Verbesserungen (für „Rückgängig“) und solche,
@@ -55,7 +55,7 @@ def loeschen(buch, nr=None):
     else:
         import selbstverbesserung as sv
         for e in sv._laden()["eintraege"]:            # wartet auf ein Ja -> sauber ablehnen (räumt die Kopie weg)
-            if e["status"] == "wartet_auf_jim" and nr in (None, e["nr"]):
+            if e["status"] == "wartet_auf_ja" and nr in (None, e["nr"]):
                 sv.ablehnen(e["nr"])
         n = _weg(sv, sv._datei(), "eintraege", "nr", nr, lambda e: e["status"] in ("eingebaut", "laeuft"))
     return {"ok": True, "anzahl": n}

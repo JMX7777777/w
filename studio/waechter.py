@@ -217,7 +217,7 @@ class BildGesperrt(Exception):
 
 
 def datenschutz_an(cfg):
-    """Hauptschalter (25.12.2026, Wunsch Jim). Aus = nichts wird ersetzt, auch nicht bei fremden Gehirnen und Dokumenten.
+    """Hauptschalter (25.12.2026, Wunsch des Nutzers). Aus = nichts wird ersetzt, auch nicht bei fremden Gehirnen und Dokumenten.
     Fehlt der Eintrag, ist der Datenschutz an."""
     return (cfg or {}).get("datenschutz", True) is not False
 

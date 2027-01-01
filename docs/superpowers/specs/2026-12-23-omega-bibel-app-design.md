@@ -1,10 +1,10 @@
 # Omega-Bibel – eigenständige Bibel-App (Entwurf)
 
-Stand: 23.12.2026 · Wunsch von Jim · Status: von Jim freigegeben (23.12.2026)
+Stand: 23.12.2026 · Wunsch des Nutzers · Status: von Ben freigegeben (23.12.2026)
 
 ## Wozu
 
-Jim gibt Bibelschule und hat in Walter (W) eine umfangreiche Bibel-Abteilung gebaut: Omega/Menge/Luther, Grundtext,
+Ben gibt Bibelschule und hat in Walter (W) eine umfangreiche Bibel-Abteilung gebaut: Omega/Menge/Luther, Grundtext,
 Lexika, Kommentare, Karte, Zeitleiste, Bibelschule. Er will diese Bibel **als eigene App**, die man **ohne Walter**
 öffnen kann (und auch aus Walter heraus), die er **auf GitHub hochladen** kann und die später vielleicht anderen
 Bibellehrern hilft. Alles darin muss **frei von Urheberrechtsproblemen** sein.
@@ -24,7 +24,7 @@ Bibellehrern hilft. Alles darin muss **frei von Urheberrechtsproblemen** sein.
 - **Zusatz-Module selbst herunterladen:** KingComments (deutsch) und Griechisch-Deutsch-Strong-Lexikon. Die App liefert
   sie **nicht** mit; der Nutzer lädt sie mit einem Knopf selbst von CrossWire, sieht vorher die Lizenz und bestätigt
   „nur für mich persönlich“.
-- **Weitere deutsche Bibeln (Jims Wunsch 23.12.):** gemeinfreie Fassungen von CrossWire werden **mitgeliefert**:
+- **Weitere deutsche Bibeln (Bens Wunsch 23.12.):** gemeinfreie Fassungen von CrossWire werden **mitgeliefert**:
   Elberfelder 1871, Elberfelder 1905 (unrevidiert), Textbibel 1906, Tafelbibel 1911, Zürcher 1931, Albrecht NT und
   Psalmen, Luther 1545 (moderne Rechtschreibung), Reinhardt Evangelien, katholisch: Allioli 1839, Grünewald 1924;
   dazu Offene Bibel Studienfassung (CC BY-SA 4.0, noch nicht vollständig). **Nur zum Selbst-Download** (wie
@@ -47,7 +47,7 @@ Bibellehrern hilft. Alles darin muss **frei von Urheberrechtsproblemen** sein.
 ## Darf auf keinen Fall passieren
 
 - Nicht freie Inhalte im GitHub-Projekt oder im Installer (KingComments, Strong-Lexikon NC-ND, geschützte Bibeln).
-- Die App verbraucht Jims Claude-Kontingent oder braucht seinen Schlüssel.
+- Die App verbraucht Bens Claude-Kontingent oder braucht seinen Schlüssel.
 - Walter wird durch den Bau beschädigt oder verändert sich ungewollt.
 - Lizenzpflichten (Namensnennung, gleiche Lizenz bei CC BY-SA) werden vergessen.
 
@@ -57,7 +57,7 @@ Bibellehrern hilft. Alles darin muss **frei von Urheberrechtsproblemen** sein.
   Jamieson-Fausset-Brown, Keil & Delitzsch, Easton 1897, Natural Earth, KJV (Worte Jesu); laut CrossWire gemeinfrei –
   Matthias Ansorgs Kommentar (vom Autor freigegeben); CC BY 4.0 – STEPBible (Grundtext, Lexikon), OpenBible
   (Querverweise); CC BY-SA 4.0 – Tyndale Open Study Notes, Theographic (Personen/Orte/Ereignisse) und unsere
-  Übersetzungen davon. Eigene Werke (Omega-Bibel, Lexikon-Übersetzungen, Worte-Jesu-Zuordnung) – Lizenz wählt Jim.
+  Übersetzungen davon. Eigene Werke (Omega-Bibel, Lexikon-Übersetzungen, Worte-Jesu-Zuordnung) – Lizenz wählt Ben.
 - Nicht mitliefern: KingComments („Copyrighted; Free non-commercial distribution“), GerStrongsGreek (CC BY-NC-ND 4.0,
   Text darf nicht verändert werden → in der App nie übersetzen/umformen, nur anzeigen).
 - Technik wie Walter (Python + Fenster über pywebview, Windows auf Snapdragon/ARM), damit der Code fast 1:1 übernommen
@@ -70,16 +70,16 @@ Bibellehrern hilft. Alles darin muss **frei von Urheberrechtsproblemen** sein.
   Schnell, unabhängig, Walter bleibt unberührt. Nachteil: Verbesserungen später zweimal.
 - **C – Webseite auf GitHub Pages:** läuft auf jedem Gerät ohne Installation, aber fast alles müsste neu gebaut werden.
 
-Jim hat **B** gewählt (23.12.2026): eine einfache, unabhängige Kopie, die man getrennt öffnen kann.
+Ben hat **B** gewählt (23.12.2026): eine einfache, unabhängige Kopie, die man getrennt öffnen kann.
 
-## Von Jim entschieden
+## Von Ben entschieden
 
 - Weg B (Kopie), eigene App „Omega-Bibel“, später auf GitHub (Hochladen nur nach seinem Ja).
 - Copy-Paste für beliebige KI, in der App und in Walter (in Walter am 23.12. schon eingebaut, Commit 701b5cd).
 - KingComments und Strong-Lexikon nur als Selbst-Download durch den Nutzer.
 - Alles im Projekt muss frei verwendbar sein.
 - Beim ersten Start übernimmt die App **einmal alles** aus Walter: Markierungen, Notizen, Register, Lektionen,
-  Lesepläne, eingefügte/übersetzte Texte (Jim, 23.12.2026). Danach getrennte Daten.
+  Lesepläne, eingefügte/übersetzte Texte (Ben, 23.12.2026). Danach getrennte Daten.
 
 ## Dem Bauenden überlassen (Vorschläge von James)
 
@@ -105,7 +105,7 @@ Jim hat **B** gewählt (23.12.2026): eine einfache, unabhängige Kopie, die man 
 - **Installer:** wie bei Walter (setup.ps1 / bauen.ps1 / Starter), eigener Startmenü-Eintrag „Omega-Bibel“.
 - **Walter:** Menüpunkt „Bibel“ bleibt wie heute; zusätzlich öffnet Walter die Omega-App, wenn sie installiert ist
   (kleiner Knopf „In Omega-App öffnen“). Sonst keine Änderung an Walter.
-- **Lizenz des Codes:** GPL v3 wie W (Jim kann anders entscheiden); Daten behalten ihre Lizenzen, Quellenliste
+- **Lizenz des Codes:** GPL v3 wie W (Ben kann anders entscheiden); Daten behalten ihre Lizenzen, Quellenliste
   `QUELLEN.md` + Lizenzhinweise in der App („Über“-Seite). Omega-Bibel und eigene Übersetzungen: Vorschlag CC BY-SA 4.0.
 - **Prüfung vor GitHub:** Skript, das alle Dateien gegen eine Liste erlaubter Quellen prüft und abbricht, wenn etwas
   Unbekanntes (z. B. ein Zusatz-Modul) im Projekt liegt.

@@ -26,7 +26,7 @@ official sources. Their own licenses apply. This list was checked carefully, but
 | keyring, winrt packages | key vault, Windows Hello | MIT |
 | webauthn (Duo Labs) | fingerprint sign-in on the phone | BSD-3-Clause |
 | mcp, mcp-server-fetch, mcp-server-time | tool socket (Model Context Protocol) | MIT |
-| python-pptx, python-docx, markitdown | PowerPoint and documents | MIT |
+| python-pptx, python-docx, markitdown, pdfplumber | PowerPoint, documents and PDF | MIT |
 | Tabler Icons | icons | MIT (`studio/assets/TABLER-LICENSE.txt`) |
 | Lutherbibel 1912, Menge-Bibel 1939 (`studio/bibel/`) | Bible texts | public domain (Menge source file CC0, see `studio/bibel/QUELLE.txt`) |
 | STEPBible-Data TAHOT/TAGNT/TBESH/TBESG (`studio/bibel/grundtext.txt.gz`, `lexikon.json.gz`) | Hebrew/Greek original text, Strong numbers, lexicon | **CC-BY-4.0** (credit: Tyndale House, Cambridge – www.STEPBible.org) |
@@ -48,6 +48,31 @@ official sources. Their own licenses apply. This list was checked carefully, but
 ## Ideas learned from other projects (no code copied)
 
 - [Meetily](https://github.com/Zackriya-Solutions/meetily) (MIT) – structured meeting summaries and saving audio in chunks (`studio/kundengespraech.py`)
+- [Kontolupe](https://github.com/nicococo/kontolupe) (MIT, Copyright (c) 2026 nicococo) – layout of the DKB export and part of the recognition rules (`studio/finanzen.py`)
 - [n8n-skills](https://github.com/czlonkowski/n8n-skills) (MIT) – typical workflow mistakes (`studio/n8n_wissen.py`)
 
 - **Worte Jesu (Red-Letter)** – Vorlage: King James Version (eng-kjv2006) von eBible.org, gemeinfrei (Public Domain). Daraus nur die Kennzeichnung, welche Worte Jesus spricht (`studio/bibel/jesus_kjv.json.gz`).
+
+## Kontolupe – licence text
+
+MIT License
+
+Copyright (c) 2026 nicococo
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

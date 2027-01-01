@@ -26,7 +26,7 @@ def umgebung(tmp_path):
     (programm / "tests" / "test_a.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
     u = {"programm": programm, "daten": daten, "bau_aufrufe": [], "gemeldet": [],
          "aenderung": {"a.py": "x = 2\n", "tests/test_neu.py": "def test_neu():\n    pass\n"},
-         "bau_ergebnis": {"ok": True, "text": "ERKLÄRUNG FÜR JIM: Absturz behoben.", "grund": ""},
+         "bau_ergebnis": {"ok": True, "text": "ERKLÄRUNG FÜR DEN NUTZER: Absturz behoben.", "grund": ""},
          "gesund": [GESUND], "probe": (True, ""), "urteile": [JA, JA, JA],
          "gruppen": [{"datei": str(programm / "a.py"), "zeile": 1, "fehler": "ValueError: kaputt", "ablauf": "...",
                       "anzahl": 2}]}
@@ -86,11 +86,11 @@ def test_ein_nein_reicht_und_der_grund_steht_da(umgebung):
     assert (umgebung["programm"] / "a.py").read_text(encoding="utf-8") == "x = 1\n"
 
 
-def test_schutz_wartet_auf_jim_und_erlauben(umgebung):
+def test_schutz_wartet_auf_ja_und_erlauben(umgebung):
     umgebung["aenderung"] = {"waechter.py": "y = 1\n", "tests/test_w.py": "def test_w():\n    pass\n"}
     sv.nachtlauf()
     e = _letzter()
-    assert e["status"] == "wartet_auf_jim" and e["gruende"]
+    assert e["status"] == "wartet_auf_ja" and e["gruende"]
     assert not (umgebung["programm"] / "waechter.py").exists()
     assert any(m.get("art") == "frage" for m in umgebung["gemeldet"])
     assert sv.erlauben(e["nr"])["ok"] is True

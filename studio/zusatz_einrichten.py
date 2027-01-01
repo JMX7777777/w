@@ -1,4 +1,4 @@
-"""Zusatz einrichten (26.12.2026, Wunsch Jim): Hermes und n8n per Knopf – statt Befehle abzutippen.
+"""Zusatz einrichten (26.12.2026, Wunsch des Nutzers): Hermes und n8n per Knopf – statt Befehle abzutippen.
 
 Schritte: Computer prüfen -> WSL (Linux in Windows) -> Ubuntu 24.04 -> Docker -> n8n -> Hermes.
   - Startet NUR, wenn der Nutzer am Laptop auf den Knopf drückt. Kein Werkzeug für das Gehirn, nicht vom Handy.

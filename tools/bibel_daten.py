@@ -1,4 +1,4 @@
-"""Baut die Zusatzdaten für Walters Bibel (22.12.2026, Stufe 1 von Jims „eigenem Logos“).
+"""Baut die Zusatzdaten für Walters Bibel (22.12.2026, Stufe 1 von Bens „eigenem Logos“).
 
 1. menge_zuordnung.txt.gz – die Menge-Bibel zählt die Verse an ~140 Stellen anders als Luther 1912/Walter-Fassung
    (die folgen der englischen Zählung). Zuordnung automatisch: je Buch werden die Verse beider Bibeln über gemeinsame

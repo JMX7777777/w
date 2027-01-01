@@ -1,6 +1,6 @@
 """Stufe 2 (22.12.2026): die englischen Kurzbedeutungen des Grundtext-Lexikons (STEPBible, CC BY 4.0) ins Deutsche.
 
-Claude Code (Sonnet, Jims Abo) übersetzt still im Hintergrund, je 400 Einträge, 4 gleichzeitig. Ergebnis:
+Claude Code (Sonnet, Bens Abo) übersetzt still im Hintergrund, je 400 Einträge, 4 gleichzeitig. Ergebnis:
 studio/bibel/lexikon_de.json.gz = {Strong-Nummer: deutsche Kurzbedeutung}. Schon übersetzte bleiben erhalten,
 ein zweiter Lauf macht nur den Rest.
 

@@ -13,7 +13,7 @@ class FakeLauf:
         self.aufrufe.append((args, kw))
         out = self.stdout if self.stdout is not None else json.dumps(
             {"type": "result", "subtype": "success", "is_error": False,
-             "result": "Fertig.\nERKLÄRUNG FÜR JIM: Ich habe den Absturz beim Vorlesen behoben."})
+             "result": "Fertig.\nERKLÄRUNG FÜR DEN NUTZER: Ich habe den Absturz beim Vorlesen behoben."})
         return subprocess.CompletedProcess(args, self.rueckgabe, out, self.stderr)
 
 

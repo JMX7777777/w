@@ -1,4 +1,4 @@
-"""KI-Test: Aufgaben, abgeschirmter Code, Erreichbarkeit und Ranglisten (25.12.2026, Wunsch Jim)."""
+"""KI-Test: Aufgaben, abgeschirmter Code, Erreichbarkeit und Ranglisten (25.12.2026, Wunsch des Nutzers)."""
 import inspect
 import json
 import time

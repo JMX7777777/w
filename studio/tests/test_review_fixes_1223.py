@@ -168,7 +168,7 @@ def test_versfeld_scrollbar():
 
 
 def test_bibel_wischen_laedt_seite_nicht_neu():
-    # Jim 23.12.2026: schnelles Wischen in der Bibel landete im Chat (Ziehen-zum-Aktualisieren lud die Seite neu)
+    # Ben 23.12.2026: schnelles Wischen in der Bibel landete im Chat (Ziehen-zum-Aktualisieren lud die Seite neu)
     s = (Path(__file__).resolve().parents[1] / "handy.html").read_text(encoding="utf-8")
     regel = s.split("#bibelSeite{", 1)[1].split("}", 1)[0]
     assert "overscroll-behavior:contain" in regel
@@ -189,7 +189,7 @@ def test_bibel_bleibt_offen_nach_neuladen():
 
 
 def test_lesemodus_zeigt_nur_text_und_zwei_knoepfe():
-    """26.12.2026, Wunsch Jim: Vollbild, unten nur Vorheriges und Nächstes."""
+    """26.12.2026, Wunsch des Nutzers: Vollbild, unten nur Vorheriges und Nächstes."""
     s = (Path(__file__).resolve().parents[1] / "handy.html").read_text(encoding="utf-8")
     unten = s.split('<div id="bbUnten">')[1].split("</div>")[0]
     assert unten.count("<button") == 3 and "Vorheriges" in unten and "Nächstes" in unten and "bbLesenAus" in unten

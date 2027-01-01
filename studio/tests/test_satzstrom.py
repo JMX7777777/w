@@ -11,8 +11,8 @@ def _alle(stuecke):
 
 
 def test_ganze_saetze_kommen_einzeln():
-    out, s = _alle(["Hallo Jim, schön dich zu hören. Heute ", "ist ein guter Tag! Und", " morgen auch."])
-    assert out == ["Hallo Jim, schön dich zu hören.", "Heute ist ein guter Tag!"]
+    out, s = _alle(["Hallo Ben, schön dich zu hören. Heute ", "ist ein guter Tag! Und", " morgen auch."])
+    assert out == ["Hallo Ben, schön dich zu hören.", "Heute ist ein guter Tag!"]
     assert s.rest() == "Und morgen auch."
 
 
@@ -68,21 +68,21 @@ def test_gestoppt_kommen_keine_saetze_mehr():
 
 def test_rueckruf_prueft_jeden_satz():
     ss.beginnen("b")
-    cb = ss.rueckruf(pruefen=lambda s: "geöffnet" not in s, zurueck=lambda s: s.replace("[PERSON_1]", "Jim"))
+    cb = ss.rueckruf(pruefen=lambda s: "geöffnet" not in s, zurueck=lambda s: s.replace("[PERSON_1]", "Ben"))
     cb("Hallo [PERSON_1].")
     cb("Ich habe den Ordner geöffnet.")            # Behauptung ohne Beleg -> wird nicht gesprochen, Strom stoppt
     cb("Noch ein Satz.")
-    assert ss.holen("b", 0)["saetze"] == ["Hallo Jim."]
+    assert ss.holen("b", 0)["saetze"] == ["Hallo Ben."]
     ss.beenden()
 
 
 def test_rest_spricht_nur_was_noch_fehlt():
-    gesprochen = ["Hallo Jim.", "Heute ist ein guter Tag!"]
-    assert ss.rest("Hallo Jim. Heute ist ein guter Tag! Und morgen auch.", gesprochen) == "Und morgen auch."
-    assert ss.rest("Hallo Jim.  Heute  ist ein guter Tag!", gesprochen) == ""
+    gesprochen = ["Hallo Ben.", "Heute ist ein guter Tag!"]
+    assert ss.rest("Hallo Ben. Heute ist ein guter Tag! Und morgen auch.", gesprochen) == "Und morgen auch."
+    assert ss.rest("Hallo Ben.  Heute  ist ein guter Tag!", gesprochen) == ""
     assert ss.rest("Ganz andere Antwort.", gesprochen) == "Ganz andere Antwort."
-    assert ss.rest("Hallo Jim.", []) == "Hallo Jim."
+    assert ss.rest("Hallo Ben.", []) == "Hallo Ben."
 
 
 def test_rest_ohne_punkt_am_ende_geht_nicht_verloren():
-    assert ss.rest("Hallo Jim. Bis gleich", ["Hallo Jim."]) == "Bis gleich"
+    assert ss.rest("Hallo Ben. Bis gleich", ["Hallo Ben."]) == "Bis gleich"

@@ -54,7 +54,8 @@ def _tests(ordner, timeout):
     bestanden, fehl = zahl("passed"), zahl("failed") + zahl("error")
     if r.returncode != 0 and not fehl:          # Abbruch beim Sammeln o. Ä.
         fehl = 1
-    return {"bestanden": bestanden, "fehlgeschlagen": fehl, "ausgabe": ausgabe[-3000:]}
+    rot = re.findall(r"^(?:FAILED|ERROR) (\S+)", r.stdout or "", re.M)
+    return {"bestanden": bestanden, "fehlgeschlagen": fehl, "ausgabe": ausgabe[-3000:], "rot": rot}
 
 
 def _pyflakes(ordner):
@@ -102,6 +103,23 @@ def pruefen(ordner, timeout=600):
 def _ohne_zeile(fund):
     m = FUND.match(fund)
     return f"{m.group('datei')}: {m.group('text')}" if m else fund
+
+
+def neue_rote(vorher, nachher):
+    """Welche Tests sind erst durch die Änderung rot? Was schon vorher rot war, darf eine gute Änderung nicht aufhalten
+    (daran scheiterte bis 01.01.2027 jede nächtliche Verbesserung). -> Liste; leer = nichts Neues kaputt"""
+    alt, t = set(vorher["tests"].get("rot") or []), nachher["tests"]
+    if not t["fehlgeschlagen"]:
+        return []
+    rot = t.get("rot") or []
+    if len(rot) != t["fehlgeschlagen"]:                  # Abbruch, Zeitüberschreitung: nicht zuzuordnen -> nie in Ordnung
+        return ["Testlauf nicht vollständig"]
+    return [x for x in rot if x not in alt]
+
+
+def schlimme(stand):
+    """Schwere Funde der Prüfprogramme (z. B. undefinierter Name, kaputtes JavaScript)."""
+    return [f for f in stand.get("pyflakes") or [] if (m := FUND.match(f)) and SCHLIMM.search(m.group("text"))] + list(stand.get("js") or [])
 
 
 def neue_funde(vorher, nachher):

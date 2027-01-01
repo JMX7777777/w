@@ -16,8 +16,8 @@ from pathlib import Path
 CODE = {".py", ".html", ".js", ".css"}
 # Andere Dateien der obersten Ebene nur, wenn sie zum Programm gehören – NICHT Walters Daten (mcp.json mit Schlüsseln,
 # selbstverbessert.json, Status-Dateien …), die in der Entwickler-Fassung im selben Ordner liegen (Fund 23.12.2026)
-PROGRAMM_DATEIEN = {"ANLEITUNG-HANDY.md", "i18n_en.json", "mcp-vorlage.json", "requirements.txt", "requirements-pocket.txt"}
-DATEN_ORDNER = ("bibel", "assets")     # Nur-Lese-Daten, die die Tests brauchen: werden mitkopiert, nie eingebaut
+PROGRAMM_DATEIEN = {"ANLEITUNG-HANDY.md", "i18n_en.json", "mcp-vorlage.json", "n8n_bausteine.json", "requirements.txt", "requirements-pocket.txt"}
+DATEN_ORDNER = ("bibel", "assets", "folien-design")     # Nur-Lese-Daten, die die Tests brauchen: werden mitkopiert, nie eingebaut
 WEG = {"__pycache__", ".pytest_cache"}
 NIE = {"installiert.txt"}             # sonst zeigen Tests in der Werkbank auf die echten Daten
 NEU_LISTE = "_neu_hinzugekommen.json"

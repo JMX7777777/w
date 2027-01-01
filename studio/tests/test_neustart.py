@@ -56,7 +56,7 @@ def test_sid_nutzt_windows_whoami(monkeypatch):
     # Git-Bash bringt ein eigenes „whoami“ ohne /user mit (Fund 25.12.2026) -> immer das aus System32
     gesehen = []
     class R:
-        returncode, stdout = 0, '"pc\\\\jim","S-1-5-21-1-2-3-1001"\n'
+        returncode, stdout = 0, '"pc\\\\ben","S-1-5-21-1-2-3-1001"\n'
     monkeypatch.setattr(neustart.subprocess, "run", lambda befehl, **k: gesehen.append(befehl) or R())
     assert neustart._sid() == "S-1-5-21-1-2-3-1001"
     assert gesehen[0][0].lower().endswith(r"system32\whoami.exe")

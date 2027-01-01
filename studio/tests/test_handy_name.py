@@ -1,4 +1,4 @@
-"""Name des Assistenten vom Handy ändern (25.12.2026, Wunsch Jim)."""
+"""Name des Assistenten vom Handy ändern (25.12.2026, Wunsch des Nutzers)."""
 import handy
 import pytest
 
@@ -8,7 +8,7 @@ def h(monkeypatch):
     gesetzt = []
 
     class Api:
-        def get_config(self): return {"model": "m", "charakter": {"name": "Walter", "nutzer": "Jim"}}
+        def get_config(self): return {"model": "m", "charakter": {"name": "Walter", "nutzer": "Ben"}}
 
         def save_config(self, teil): gesetzt.append(teil)
     monkeypatch.setitem(handy.H, "api", Api())

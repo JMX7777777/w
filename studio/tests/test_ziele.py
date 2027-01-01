@@ -23,13 +23,13 @@ def _gehirn(*antworten):
 
 
 def test_neues_ziel_setzen_und_gleich_daran_arbeiten():
-    f, gesehen = _gehirn({"neues_ziel": {"ziel": "Jim beim Nebenverdienst helfen", "warum": "Er fragte oft danach"},
+    f, gesehen = _gehirn({"neues_ziel": {"ziel": "Ben beim Nebenverdienst helfen", "warum": "Er fragte oft danach"},
                           "arbeit": "neu", "suchbegriffe": "nebenverdienst ki ehrlich"},
                          {"notiz": "Drei seriöse Ideen gefunden.", "erreicht": False})
     gesucht = []
     b = ziele.nachts(f, ["m"], _json, lambda s, max_quellen=3: gesucht.append(s) or [("T", "Text " * 80, "https://a.de")],
                      "Fragen: Nebenverdienst")
-    assert b["neu"] == "Jim beim Nebenverdienst helfen"
+    assert b["neu"] == "Ben beim Nebenverdienst helfen"
     assert b["schritt"]["notiz"] == "Drei seriöse Ideen gefunden."
     assert gesucht == ["nebenverdienst ki ehrlich"]
     assert "https://a.de" in gesehen[1][-1]["content"]
@@ -65,11 +65,11 @@ def test_unbrauchbare_antwort_aendert_nichts():
 
 def test_systemhinweis_nennt_ziele_und_letzten_schritt():
     assert ziele.systemhinweis() == ""
-    f, _ = _gehirn({"neues_ziel": {"ziel": "Jim beim Nebenverdienst helfen", "warum": "w"}, "arbeit": "neu",
+    f, _ = _gehirn({"neues_ziel": {"ziel": "Ben beim Nebenverdienst helfen", "warum": "w"}, "arbeit": "neu",
                     "suchbegriffe": ""}, {"notiz": "Etsy-Regeln gelesen.", "erreicht": False})
     ziele.nachts(f, ["m"], _json, lambda s, max_quellen=3: [], "")
     h = ziele.systemhinweis()
-    assert "Jim beim Nebenverdienst helfen" in h and "Etsy-Regeln gelesen." in h
+    assert "Ben beim Nebenverdienst helfen" in h and "Etsy-Regeln gelesen." in h
 
 
 def test_neuigkeit_text():

@@ -35,6 +35,13 @@ GRUPPEN = {
 }
 IMMER = {"webseiten"}          # klein (~400 Tokens), oft gebraucht
 
+try:                          # Dienste der Seite „Verbinden“: Werkzeuge nur mitschicken, wenn sie zur Frage passen
+    import verbinden
+    for _d in verbinden.DIENSTE:
+        GRUPPEN.setdefault(_d["id"], (f"{_d['name']}: {_d['kurz']}", _d["worte"]))
+except ImportError:
+    pass
+
 NAME = "watson__werkzeuge_holen"
 
 

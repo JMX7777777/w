@@ -1,4 +1,4 @@
-"""Code-Werkstatt (25.12.2026, Wunsch Jim: „wie T3 Code, aber in Walter“): Projekte und n8n-Abläufe an einem Ort.
+"""Code-Werkstatt (25.12.2026, Wunsch des Nutzers: „wie T3 Code, aber in Walter“): Projekte und n8n-Abläufe an einem Ort.
 
 Eine Aufgabe = ein Gespräch mit einer Programmier-KI über ein Projekt.
   - Die KI arbeitet in einer KOPIE (nur Dateien, die Git kennt oder kennen würde; nie .env & Co.). Die Kopie hat ihr eigenes

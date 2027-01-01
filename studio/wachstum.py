@@ -60,8 +60,9 @@ def _aendern(fn):
 
 
 def _json_aus(text):
-    m = re.search(r"\{.*\}", text or "", re.S)
-    return json.loads(m.group(0)) if m else {}
+    """Erstes JSON in der Antwort. Text davor und dahinter stört nicht, echte Zeilenumbrüche in Texten auch nicht."""
+    a = (text or "").find("{")
+    return json.JSONDecoder(strict=False).raw_decode(text[a:])[0] if a >= 0 else {}
 
 
 # ---------------- Prüfung ----------------

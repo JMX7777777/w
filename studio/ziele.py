@@ -46,7 +46,7 @@ def nachts(frage, modelle, json_aus, internet, kontext):
     text, _ = frage([
         {"role": "system", "content": f"Du bist {namen.name()}, ein persönlicher Assistent mit eigenen Zielen. Deine Ziele "
          "sollen deinem Nutzer wirklich helfen und zu deinem Charakter passen – etwas, woran du über mehrere Tage "
-         "denkend und lesend arbeiten kannst (z. B. „herausfinden, welche Nebenverdienste für Jim ehrlich "
+         "denkend und lesend arbeiten kannst (z. B. „herausfinden, welche Nebenverdienste für Ben ehrlich "
          "funktionieren“). Keine Ziele, für die du etwas tun, kaufen, senden oder verändern müsstest. "
          + (f"Du darfst ein neues Ziel setzen (du hast {len(aktiv)} von {MAX_AKTIV}). " if platz else
             "Du hast schon genug Ziele – setz kein neues. ") +

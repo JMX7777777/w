@@ -9,7 +9,7 @@ Jede Nacht (nach der Selbst-Wartung, siehe wachstum.abendrunde) höchstens 2 Rep
   2. Werkbank (Kopie) anlegen; Claude Code baut dort (programmierer.bauen) – zuerst ein Test, dann die Änderung.
   3. Prüfen: höchstens 6 Dateien / 400 Zeilen; Reparatur bringt einen Test mit; alle Tests grün, keine neuen Funde.
   4. Alle drei Prüfer müssen JA sagen: Fehler-Sucher, Schutz-Prüfer, Aufräumer (programmierer.PRUEFER, mit Maßstab).
-  5. Schutz-Einstufung (schutz.py): Schutz oder „nach außen“ -> Jim wird gefragt (ein Tipp, mit Fingerabdruck).
+  5. Schutz-Einstufung (schutz.py): Schutz oder „nach außen“ -> Ben wird gefragt (ein Tipp, mit Fingerabdruck).
   6. Einbauen: Sicherung -> Dateien übertragen -> Probestart + Gesundheits-Check -> sonst automatisch zurück.
      Eine Marke (einbau-laeuft.json) sorgt dafür, dass ein Abbruch mittendrin beim nächsten Start repariert wird.
 Walter pusht nie und veröffentlicht nichts. Neue Stände wirken nach dem nächsten Neustart.
@@ -217,15 +217,18 @@ def _bearbeiten(aufgabe):
         if aufgabe["art"] == "reparatur" and not any(a["datei"].startswith("tests/") and a["art"] != "geloescht"
                                                     for a in aend):
             return _setzen(nr, status="abgelehnt", grund="Reparatur ohne Test, der den Fehler beweist")
+        patch = werkbank.patch(programm, w)                      # zuerst sichern: auch abgelehnte Arbeit bleibt nachlesbar
+        (_ordner() / f"{nr}.patch").write_text(patch, encoding="utf-8")
         nachher = H["gesundheit"](w)
-        if not nachher["ok"] or gesundheit.neue_funde(vorher, nachher):
-            return _setzen(nr, status="abgelehnt", grund="Tests oder Prüfprogramme in der Werkbank nicht grün")
+        rot = gesundheit.neue_rote(vorher, nachher) + gesundheit.neue_funde(vorher, nachher)
+        if rot or gesundheit.schlimme(nachher):
+            return _setzen(nr, status="abgelehnt", grund="Tests oder Prüfprogramme in der Werkbank nicht grün: "
+                                                         + "; ".join(rot or gesundheit.schlimme(nachher))[:300])
+        _setzen(nr, rot_vorher=vorher["tests"].get("rot") or [])
         if nachher["tests"]["bestanden"] < vorher["tests"]["bestanden"]:
             return _setzen(nr, status="abgelehnt", grund="Weniger Tests als vorher – Tests dürfen nicht verschwinden")
         if nachher.get("js_geprueft") is False and any(x.endswith((".html", ".js")) for x in dateien):
             return _setzen(nr, status="abgelehnt", grund="JavaScript konnte nicht geprüft werden (node fehlt)")
-        patch = werkbank.patch(programm, w)
-        (_ordner() / f"{nr}.patch").write_text(patch, encoding="utf-8")
         rat = programmierer.ratgeber_urteil(patch, f"{aufgabe['art']}: {aufgabe['titel']}", H["massstab"](),
                                             H["ratgeber"](w))
         _setzen(nr, urteile=[{k: u[k] for k in ("wer", "urteil", "grund")} for u in rat["urteile"]])
@@ -233,9 +236,9 @@ def _bearbeiten(aufgabe):
             return _setzen(nr, status="abgelehnt", grund=f"Prüfer nicht einig ({rat['ja']} von {PRUEFER_NOETIG} Ja). "
                                                          + programmierer.einwaende(rat["urteile"]))
         st = schutz.einstufen(aend, patch, rat["urteile"])
-        if st["frag_jim"]:
+        if st["frag_nutzer"]:
             behalten = True
-            e = _setzen(nr, status="wartet_auf_jim", gruende=st["gruende"])
+            e = _setzen(nr, status="wartet_auf_ja", gruende=st["gruende"])
             H["melden"]({"art": "frage", "nr": nr, "titel": aufgabe["titel"],
                          "text": "Ich möchte etwas verbessern, das " + "; ".join(st["gruende"]) + ". Einbauen?"})
             return e
@@ -277,8 +280,11 @@ def _einbauen(nr, _werkbank_behalten):
                 ok, fehler = H["probestart"](datei)
                 if not ok:
                     break
-            if ok and not H["gesundheit"](programm)["ok"]:
-                ok, fehler = False, "Tests im echten Programm nicht grün"
+            if ok:
+                jetzt = H["gesundheit"](programm)
+                rot = gesundheit.neue_rote({"tests": {"rot": e.get("rot_vorher")}}, jetzt) + gesundheit.schlimme(jetzt)
+                if rot:
+                    ok, fehler = False, "Tests im echten Programm nicht grün: " + "; ".join(rot)[:150]
         except Exception as ex:                        # z. B. Probestart dauert zu lange -> wie „nicht bestanden“
             ok, fehler = False, f"{type(ex).__name__}: {ex}"
         if not ok:
@@ -374,16 +380,16 @@ def liegende_patches():
 
 
 def erlauben(nr):
-    """Jims Ja (mit Fingerabdruck) für eine Verbesserung, die seinen Schutz berührt."""
+    """Bens Ja (mit Fingerabdruck) für eine Verbesserung, die seinen Schutz berührt."""
     d, e = _eintrag(nr)
-    if not e or e["status"] != "wartet_auf_jim":
+    if not e or e["status"] != "wartet_auf_ja":
         return {"error": "Hier wartet nichts auf dein Ja."}
     return einbauen(nr)
 
 
 def ablehnen(nr):
     d, e = _eintrag(nr)
-    if not e or e["status"] != "wartet_auf_jim":
+    if not e or e["status"] != "wartet_auf_ja":
         return {"error": "Hier wartet nichts auf dein Ja."}
     if e.get("werkbank"):
         werkbank.wegwerfen(e["werkbank"])
@@ -441,9 +447,22 @@ def aufraeumen_nach_start():
     return True
 
 
+def stillstand(anzahl=4):
+    """Wurden die letzten Verbesserungen alle abgelehnt? Dann stimmt etwas nicht, und der Nutzer soll es erfahren (Herzschlag).
+    Bis 01.01.2027 lief das tagelang so, ohne dass es jemand gemerkt hat. -> Eintrag oder None"""
+    letzte = [e for e in _laden()["eintraege"] if e["status"] != "laeuft"][-anzahl:]
+    if len(letzte) < anzahl or any(e["status"] != "abgelehnt" for e in letzte) or letzte[-1]["zeit"] < time.time() - 2 * 86400:
+        return None
+    return letzte[-1]
+
+
 def nachtlauf():
     """-> {"gemacht": [Einträge], "grund": str|None}"""
-    d = _laden()
+    with _lock:
+        d = _laden()
+        if time.time() - d.get("versuche_seit", 0) > 14 * 86400:      # sonst gäbe er ein Thema nach 3 Versuchen für immer auf
+            d["versuche"], d["versuche_seit"] = {}, time.time()
+            _speichern(d)
     gemacht, grund = [], None
     for aufgabe in _aufgaben(d):
         try:

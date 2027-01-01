@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="assets/tabler-icons.min.css">
 <script src="i18n.js"></script>
 <script src="markdown.js"></script>
+<script src="finanzen.js"></script>
 <style>
 :root{--accent:#185FA5;--accentSoft:#E6F1FB;--accentText:#0C447C;--bg:#f6f5f2;--side:#efeee9;--panel:#ffffff;--panel2:#f3f2ee;--line:#e3e1da;--text:#1d1d1b;--muted:#6b6a64;--ok:#3B6D11;--okSoft:#EAF3DE;--busy:#BA7517;--err:#c63b33;--errSoft:#fcebeb;--user:#185FA5;--userText:#ffffff;--gold:#FAC775}
 /* Schmale, unauffällige Bildlaufleiste wie bei Claude: keine Pfeile, keine helle Schiene, nur sichtbar beim Drüberfahren */
@@ -344,6 +345,8 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
       <button data-tab="bibel" title="Bibel lesen und studieren (eigenes Fenster)"><i class="ti ti-book"></i>Bibel</button>
       <button data-tab="omega" title="Die eigenständige Omega-Bibel-App öffnen" style="display:none"><i class="ti ti-book-2"></i>Omega-App</button>
       <button data-tab="powerpoint" title="Folien für Predigt und Schulung machen"><i class="ti ti-presentation"></i>PowerPoint</button>
+      <button data-tab="finanzen" title="Umsätze, Verträge und Budgets"><i class="ti ti-wallet"></i>Finanzen</button>
+      <button data-tab="verbinden" title="Google, Notion, Canva und andere Programme mit Watson verbinden"><i class="ti ti-plug-connected"></i>Verbinden</button>
       <button data-tab="ablaeufe" title="Automatische Abläufe"><i class="ti ti-bolt"></i>Abläufe</button>
       <button data-tab="gehirne" title="Welche KI denkt – gratis oder bezahlt"><i class="ti ti-brain"></i>Gehirne</button>
       <button data-tab="gedaechtnis" title="Was Watson über dich weiß"><i class="ti ti-notebook"></i>Gedächtnis</button>
@@ -724,6 +727,44 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
         <div class="row"><button id="openTools"><i class="ti ti-plug"></i> Werkzeuge (MCP)</button><button id="openTeam"><i class="ti ti-users"></i> Agenten-Team</button></div></div>
     </div>
 
+    <!-- ============ Verbinden ============ -->
+    <style>
+      .vbNetz{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;margin:8px 0 22px}
+      .vbKarte{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
+      .vbKarte.an{border-color:var(--ok)}
+      .vbZeichen{flex:0 0 44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:20px}
+      .vbText{flex:1;min-width:0}.vbText b{display:block}.vbText .fehler{color:var(--err)}
+      .vbKarte button{flex:0 0 auto}.vbSchritt{margin:0 0 14px;padding-left:22px}.vbSchritt li{margin:8px 0;line-height:1.5}
+    </style>
+    <div id="pageFinanzen" class="page">
+      <div class="pageHead"><h1><i class="ti ti-wallet"></i>Finanzen</h1><p>Deine Umsätze, Verträge und Budgets. Alles bleibt auf deinem Laptop.</p></div>
+      <div id="fzSeite"></div>
+    </div>
+
+    <div id="pageVerbinden" class="page">
+      <div class="pageHead"><h1><i class="ti ti-plug-connected"></i>Verbinden</h1><p>Tippe auf ein Programm und melde dich dort an. Danach kann Watson damit arbeiten, auch vom Handy aus.</p></div>
+      <div class="row" style="margin-bottom:14px"><input type="text" id="vbSuche" placeholder="Programm suchen, z. B. Kalender" aria-label="Programm suchen" style="flex:1;min-width:220px;font-size:1.05em" autocomplete="off"></div>
+      <div class="card" id="vbGoogle" style="display:none"><h3>Google einmal einrichten</h3>
+        <p class="muted">Google verlangt dafür einen eigenen Zugang. Das ist kostenlos, dauert ein paar Minuten und gilt dann für Kalender, Gmail und Drive.</p>
+        <ol class="vbSchritt">
+          <li><button class="primary" id="vbGSeite"><i class="ti ti-external-link"></i> Google-Seite öffnen</button> und mit deinem Google-Konto anmelden.</li>
+          <li>Projekt: „Create a new project“ (neues Projekt erstellen) wählen. Als Namen kannst du „Watson“ eintragen.</li>
+          <li>Anwendungstyp „Desktop app“ und das Häkchen „Use this client for an AI-powered agent“ so lassen. Sind sie nicht gesetzt, bitte auswählen.</li>
+          <li>Den Richtlinien zustimmen und auf „Continue“ (Weiter) klicken.</li>
+          <li>Google zeigt jetzt Client-ID und Clientschlüssel. Kopiere beide hier hinein:</li>
+        </ol>
+        <div class="row" style="gap:10px"><input type="text" id="vbGId" placeholder="Client-ID (… .apps.googleusercontent.com)" aria-label="Client-ID" style="flex:2;min-width:240px" autocomplete="off" spellcheck="false"><input type="password" id="vbGGeheim" placeholder="Clientschlüssel" aria-label="Clientschlüssel" style="flex:1;min-width:180px" autocomplete="off">
+        <button class="primary" id="vbGFertig">Speichern und verbinden</button></div>
+        <div id="vbGInfo" class="small" style="margin-top:8px;color:var(--err)"></div>
+        <div class="muted small" style="margin-top:8px">Beides wird verschlüsselt auf diesem Computer gespeichert. Dein Google-Passwort sieht Watson nie.</div></div>
+      <div id="vbListe"></div>
+      <div class="card"><h3>Dein Programm ist nicht dabei?</h3>
+        <div class="muted small" style="margin-bottom:10px">Bietet es eine „MCP“-Adresse an, kannst du es hier verbinden. Du findest sie in der Hilfe des Programms.</div>
+        <div class="row" style="gap:10px"><input type="text" id="vbEName" placeholder="Name" aria-label="Name" style="flex:1;min-width:140px"><input type="text" id="vbEUrl" placeholder="https://…/mcp" aria-label="Adresse" style="flex:2;min-width:220px" autocomplete="off" spellcheck="false"><button id="vbENeu">Verbinden</button></div>
+        <div id="vbEInfo" class="small" style="margin-top:8px;color:var(--err)"></div>
+        <div class="row" style="margin-top:12px"><button class="ghost" id="vbVerzeichnis"><i class="ti ti-world-search"></i> Im großen Verzeichnis suchen</button></div></div>
+    </div>
+
     <!-- ============ Werkzeuge (Fortgeschritten) ============ -->
     <div id="pageWerkzeuge" class="page">
       <button class="back ghost" data-go="einstellungen"><i class="ti ti-arrow-left"></i> Zurück zu Einstellungen</button>
@@ -940,7 +981,7 @@ function renderTopbar() {
 }
 
 const pages = {start: "pageChat", ablaeufe: "pageAblaeufe", gehirne: "pageGehirne", gedaechtnis: "pageGedaechtnis", charakter: "pageCharakter",
-  wachstum: "pageWachstum", video: "pageVideo", powerpoint: "pagePowerpoint", stimme: "pageStimme", skills: "pageSkills", einstellungen: "pageEinstellungen", werkzeuge: "pageWerkzeuge", agenten: "pageAgenten", hilfe: "pageHilfe"};
+  wachstum: "pageWachstum", video: "pageVideo", powerpoint: "pagePowerpoint", stimme: "pageStimme", skills: "pageSkills", finanzen: "pageFinanzen", verbinden: "pageVerbinden", einstellungen: "pageEinstellungen", werkzeuge: "pageWerkzeuge", agenten: "pageAgenten", hilfe: "pageHilfe"};
 let currentTab = "start";
 function showTab(t) {
   currentTab = t;
@@ -953,6 +994,10 @@ function showTab(t) {
   if (t === "gehirne") { renderBrains(); renderRank(); renderCredit(); }
   if (t === "gedaechtnis") { api("/api/memory").then(j => $("#memText").textContent = j.text || "(leer)"); renderFacts(); renderBackup(); }
   if (t === "werkzeuge") P().mcp_status().then(renderTools);
+  if (t === "finanzen") finanzenZeigen($("#fzSeite"), {ruf: (w, d) => P().finanzen(w, d), ja: text => frage("Daten löschen?", text, {ja: "Löschen", nein: "Abbrechen"}), oeffnen: u => P().open_link(u),
+    speichern: async (art, jahr) => { const r = await P().finanzen_export(art, jahr); return r.error || `✓ Gespeichert im Ordner „Downloads“: ${r.name}`; },
+    datei: f => new Promise((gut, schlecht) => { const l = new FileReader(); l.onerror = schlecht; l.onload = () => P().finanzen_datei(f.name, String(l.result).split(",")[1] || "").then(gut, schlecht); l.readAsDataURL(f); })});
+  if (t === "verbinden") vbZeigen();
   if (t === "ablaeufe") renderFlows();
   if (t === "charakter") renderCharakter();
   if (t === "wachstum") renderWachstum();
@@ -1849,7 +1894,7 @@ function loadVoices() {
 }
 let fromVoice = false;
 // Satz für Satz: fertige Sätze der EIGENEN Frage holen (Kennung) und der Reihe nach sprechen.
-// Der Laptop prüft selbst: ist Jim am Handy, bleibt er still.
+// Der Laptop prüft selbst: ist Ben am Handy, bleibt er still.
 function stromStarten(spoken) {
   const s = {id: "laptop-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8), ab: 0, gesagt: 0, spoken, laeuft: false};
   const ziehen = async () => {
@@ -2290,6 +2335,55 @@ function toolNote(tools) {
     d.style.color = "var(--err)"; d.style.background = "var(--errSoft)"; $("#chat").appendChild(d);
   }
   $("#chat").scrollTop = 1e9;
+}
+// ---------- Seite „Verbinden“ (verbinden.py) ----------
+const VB_FARBE = {"google-kalender": "#1a73e8", gmail: "#d93025", "google-drive": "#188038", notion: "#3d3d3a", todoist: "#c5392f", canva: "#7d2ae8", miro: "#8a6d00", wix: "#0b5cff", dropbox: "#0061fe", "cal-com": "#334155", airtable: "#b4235a", clickup: "#6d4de0", monday: "#c81e4e", atlassian: "#0b57c2", linear: "#5058c8", vercel: "#27272a", zapier: "#b93c00", make: "#8b2fc9"};
+let vbDaten = null, vbUhr = null, vbNachGoogle = "";
+async function vbZeigen() {
+  clearTimeout(vbUhr);
+  vbDaten = await P().verbinden_liste();
+  vbMalen();
+  if (currentTab === "verbinden" && vbDaten.dienste.some(d => d.zustand === "laeuft" || d.zustand === "startet")) vbUhr = setTimeout(vbZeigen, 1500);
+}
+function vbMalen() {
+  const w = $("#vbSuche").value.trim().toLowerCase(), an = vbDaten.dienste.filter(d => ["verbunden", "neu_anmelden", "fehler", "laeuft"].includes(d.zustand));
+  const passt = d => !w || (d.name + " " + d.kurz + " " + d.gruppe).toLowerCase().includes(w);
+  const gruppen = [["Deine Verbindungen", an], ...[...new Set(vbDaten.dienste.map(d => d.gruppe))].map(g => [g, vbDaten.dienste.filter(d => d.gruppe === g && !an.includes(d))])];
+  const text = {verbunden: d => `<span style="color:var(--ok)">✓ verbunden</span> <span class="muted">· ${d.werkzeuge} Werkzeuge</span>`,
+    laeuft: d => `<span class="muted">Bitte im Browser anmelden …</span>${d.url ? ` <a href="#" data-fenster="${esc(d.id)}">Fenster nochmal öffnen</a>` : ""}`,
+    startet: () => `<span class="muted">Verbinde …</span>`, neu_anmelden: () => `<span class="fehler">Bitte neu anmelden</span>`,
+    fehler: d => `<span class="fehler">${esc(d.fehler || "Gerade nicht erreichbar")}</span>`, aus: d => d.fehler ? `<span class="fehler">${esc(d.fehler)}</span>` : `<span class="muted">${esc(d.kurz)}</span>`};
+  const knopf = d => d.zustand === "verbunden" ? `<button class="ghost" data-trennen="${esc(d.id)}">Trennen</button>` : d.zustand === "laeuft" || d.zustand === "startet" ? "" :
+    `<button class="${d.zustand === "aus" ? "" : "primary"}" data-an="${esc(d.id)}">${d.zustand === "aus" ? "Verbinden" : "Neu anmelden"}</button>`;
+  $("#vbListe").innerHTML = gruppen.map(([g, l]) => [g, l.filter(passt)]).filter(([, l]) => l.length).map(([g, l]) => `<h3>${esc(g)}</h3><div class="vbNetz">` + l.map(d =>
+    `<div class="vbKarte ${d.zustand === "verbunden" ? "an" : ""}" data-dienst="${esc(d.id)}"><div class="vbZeichen" aria-hidden="true" style="background:${VB_FARBE[d.id] || "#475569"}">${esc(d.name.replace("Google ", "").slice(0, 1).toUpperCase())}</div>
+      <div class="vbText"><b>${esc(d.name)}</b><div class="small">${text[d.zustand](d)}</div></div>${knopf(d)}</div>`).join("") + "</div>").join("") || `<div class="card muted">Nichts gefunden. Unten kannst du ein eigenes Programm eintragen.</div>`;
+  const alle = (s, f) => $("#vbListe").querySelectorAll(`[data-${s}]`).forEach(b => b.onclick = e => { e.preventDefault(); f(b.dataset[s]); });
+  alle("an", vbAn); alle("fenster", id => P().verbinden_fenster(id));
+  alle("trennen", async id => {
+    const d = vbDaten.dienste.find(x => x.id === id);
+    if (await frage("Verbindung trennen?", `Watson kann dann nicht mehr mit ${d.name} arbeiten. Deine Daten dort bleiben unverändert.`, {ja: "Trennen", nein: "Abbrechen"})) { await P().verbinden_trennen(id); vbZeigen(); }
+  });
+}
+async function vbAn(id) {
+  const r = await P().verbinden_anmelden(id);
+  if (r.einrichten) { vbNachGoogle = id; $("#vbGInfo").textContent = ""; $("#vbGId").value = $("#vbGId").value || (vbDaten || {}).google_id || ""; $("#vbGoogle").style.display = ""; $("#vbGoogle").scrollIntoView({behavior: "smooth", block: "start"}); return; }
+  if (r.error) await frage("Verbinden", r.error, {ja: "OK", nein: "Schließen"});
+  vbZeigen();
+}
+function vbStart() {
+  $("#vbSuche").oninput = () => vbDaten && vbMalen();
+  $("#vbGSeite").onclick = () => P().verbinden_google_seite();
+  $("#vbVerzeichnis").onclick = () => showTab("werkzeuge");
+  $("#vbGFertig").onclick = async () => {
+    const r = await P().verbinden_google($("#vbGId").value, $("#vbGGeheim").value);
+    if (r.error) { $("#vbGInfo").textContent = r.error; return; }
+    $("#vbGId").value = $("#vbGGeheim").value = ""; $("#vbGoogle").style.display = "none"; vbAn(vbNachGoogle || "google-kalender");
+  };
+  $("#vbENeu").onclick = async () => {
+    const r = await P().verbinden_eigener($("#vbEName").value, $("#vbEUrl").value);
+    $("#vbEInfo").textContent = r.error || ""; if (!r.error) { $("#vbEName").value = $("#vbEUrl").value = ""; vbZeigen(); }
+  };
 }
 function renderTools(r) {
   if (r.error) { $("#toolServers").innerHTML = `<div class="card" style="border-color:var(--err)">${esc(r.error)}</div>`; return; }
@@ -2885,6 +2979,7 @@ async function init() {
   renderFlowSide();
   showTrust();
   $("#stopBtn").onclick = () => { P().stop(); P().voice_stop(); status(botName() + " hält an …"); };
+  vbStart();
   $("#mcpOpen").onclick = () => P().mcp_open_config();
   // ---------- MCP-Werkzeuge online suchen ----------
   let mcpWeiter = null, mcpBegriff = "";
@@ -2906,7 +3001,7 @@ async function init() {
       k.querySelector("button").onclick = async () => {
         const ok = await frage("🔌 Werkzeug einstecken?",
           `„${t.titel}“ kommt von einem fremden Anbieter (${t.id}), nicht von Watson.\n\nEhrlich gesagt: Das MCP-Verzeichnis prüft Werkzeuge nicht auf Qualität oder Sicherheit. ` +
-          (t.art === "online" ? `Das ist ein Online-Dienst: Was Watson diesem Werkzeug schickt, geht an den Anbieter im Internet. Manche Dienste verlangen außerdem eine Anmeldung, die Watson noch nicht kann – dann zeigt die Liste oben einen Fehler.` : `Das Werkzeug wird beim ersten Start aus dem Internet geladen und läuft auf diesem Computer.`) +
+          (t.art === "online" ? `Das ist ein Online-Dienst: Was Watson diesem Werkzeug schickt, geht an den Anbieter im Internet. Verlangt der Dienst eine Anmeldung, findest du ihn danach auf der Seite „Verbinden“.` : `Das Werkzeug wird beim ersten Start aus dem Internet geladen und läuft auf diesem Computer.`) +
           `\n\nWatson fragt vor JEDER Benutzung um Erlaubnis. Steck es nur ein, wenn du dem Anbieter vertraust – schau dir im Zweifel vorher den Quellcode oder die Webseite an.` + ((t.schluessel || []).length ? `\n\nDanach brauchst du noch einen Schlüssel vom Anbieter: ${t.schluessel.map(s => s.env).join(", ")}.` : ""),
           {ja: "Einstecken", nein: "Lieber nicht", art: "warnung"});
         if (!ok) return;

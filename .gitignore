@@ -23,6 +23,9 @@ wissensbuch.json
 wachstum.json
 reparaturen.json
 vertrauen.json
+finanzen.dat
+finanzen.tmp
+finanzen-bauplan.json
 dirigent_extra.json
 rezepte.json
 fehler.jsonl
@@ -42,3 +45,4 @@ ablage/
 *.m4a
 *.mp3
 CLAUDE.md
+tokens.jsonl

@@ -1,4 +1,4 @@
-"""Gehirn-Wacht (26.12.2026, Auftrag Jim): Walter hält Ausschau nach einem wirklich guten lokalen Gehirn für diesen Laptop.
+"""Gehirn-Wacht (26.12.2026, Auftrag Ben): Walter hält Ausschau nach einem wirklich guten lokalen Gehirn für diesen Laptop.
 
 Alle 14 Tage in der Abendrunde:
   1. Claude Code (eigenes Abo) sucht im Internet – NUR mit WebSearch und WebFetch, kein Zugriff auf Dateien oder Befehle.

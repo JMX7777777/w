@@ -1,4 +1,4 @@
-"""Kundengespräch (25.12.2026, Wunsch Jim): Handy auf den Tisch, der Laptop schreibt mit und macht daraus einen Auftrag.
+"""Kundengespräch (25.12.2026, Wunsch des Nutzers): Handy auf den Tisch, der Laptop schreibt mit und macht daraus einen Auftrag.
 
 Von Meetily gelernt (Abschnitte statt Fließtext, Ton in Stücken sichern) und bewusst anders gemacht:
   - Der Ton kommt in kleinen, nummerierten Stücken. Das Handy behält sie, bis der Laptop sie hat – ein Funkloch kostet nichts.

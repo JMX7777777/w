@@ -873,15 +873,20 @@ def erstellen(inhalt, vorlage="", wunsch="", lektion="", aufruf=None, quelle="",
     return {"datei": ziel.name, "titel": str(plan.get("titel") or ziel.stem), **r}
 
 
+_START = threading.Lock()
+
+
 def starten(inhalt, vorlage="", wunsch="", lektion="", aufruf=None, quelle="", lebendig=True):
     if not lektion and not quelle and len((inhalt or "").strip()) < 3:
         return {"error": "Bitte ein Thema oder deinen Predigttext eingeben."}
-    if any(j["stand"] == "laeuft" for j in JOBS.values()):
-        return {"error": "Watson macht gerade schon eine PowerPoint. Bitte kurz warten."}
     if not _vorlage_pfad(vorlage) or (quelle and not _vorlage_pfad(quelle)):
         return {"error": "Diese Vorlage finde ich nicht mehr."}
     job = f"p{time.time_ns()}"
-    JOBS[job] = {"stand": "laeuft", "start": time.time(), "eingabe": " ".join((inhalt or next((v["name"] for v in vorlagen() if v["id"] == quelle), "") or "deine Lektion").split())[:60]}
+    eintrag = {"stand": "laeuft", "start": time.time(), "eingabe": " ".join((inhalt or next((v["name"] for v in vorlagen() if v["id"] == quelle), "") or "deine Lektion").split())[:60]}
+    with _START:                                         # prüfen und eintragen in einem Schritt (Doppeltipp)
+        if any(j["stand"] == "laeuft" for j in JOBS.values()):
+            return {"error": "Watson macht gerade schon eine PowerPoint. Bitte kurz warten."}
+        JOBS[job] = eintrag
 
     def arbeit():
         try:

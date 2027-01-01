@@ -1,4 +1,4 @@
-"""YouTube komplett lesen (19.12.2026, Wunsch Jim): lange Videos kommen in Teilen, nichts wird mehr abgeschnitten."""
+"""YouTube komplett lesen (19.12.2026, Wunsch des Nutzers): lange Videos kommen in Teilen, nichts wird mehr abgeschnitten."""
 import youtube
 
 SATZ = "Das ist ein Satz aus dem Video. "

@@ -1,8 +1,8 @@
 """Mitdenken (Wunsch JMX, 18.12.2026: Walter soll wie eine zweite Person mitdenken).
 
-Nachts liest Walter, was Jim tagsüber erzählt hat, und merkt sich Dinge aus Jims Leben mit Datum (Termin, Besuch,
+Nachts liest Walter, was Ben tagsüber erzählt hat, und merkt sich Dinge aus Bens Leben mit Datum (Termin, Besuch,
 Prüfung …). Am Tag selbst wünscht er einmal Glück, danach fragt er einmal, wie es war – bei der nächsten Frage, auf dem
-Gerät, auf dem Jim gerade ist. Nur Denken und Nachfragen, keine Handlung."""
+Gerät, auf dem Ben gerade ist. Nur Denken und Nachfragen, keine Handlung."""
 import json
 import re
 import time
@@ -40,7 +40,7 @@ def _tag(s):
 
 
 def sammeln(frage, modelle, json_aus, nachrichten, heute):
-    """Nachts: aus Jims Nachrichten des Tages die Dinge mit Datum merken. Gibt die Anzahl neuer Dinge zurück."""
+    """Nachts: aus Bens Nachrichten des Tages die Dinge mit Datum merken. Gibt die Anzahl neuer Dinge zurück."""
     nachrichten = [str(n)[:300] for n in nachrichten if str(n).strip()]
     if not nachrichten:
         return 0

@@ -25,8 +25,8 @@ def test_chat_gibt_den_noch_nicht_gesprochenen_rest_mit(monkeypatch):
 
     class Fake:
         def _chat(self, payload):
-            satzstrom.satz("Hallo Jim.")             # schon gesprochen, während Claude schrieb
-            return {"text": "Hallo Jim. Bis bald.", "chat_id": "c1"}
+            satzstrom.satz("Hallo Ben.")             # schon gesprochen, während Claude schrieb
+            return {"text": "Hallo Ben. Bis bald.", "chat_id": "c1"}
     r = ws.Api.chat(Fake(), {"text": "Hi", "strom_id": "laptop-xyz"})
     assert r["strom"] == {"anzahl": 1, "rest": "Bis bald."}
     assert satzstrom.laeuft() is False               # Strom ist danach immer zu
@@ -37,8 +37,8 @@ def test_chat_ohne_strom_id_wie_bisher(monkeypatch):
 
     class Fake:
         def _chat(self, payload):
-            satzstrom.satz("Hallo Jim.")
-            return {"text": "Hallo Jim.", "chat_id": "c1"}
+            satzstrom.satz("Hallo Ben.")
+            return {"text": "Hallo Ben.", "chat_id": "c1"}
     r = ws.Api.chat(Fake(), {"text": "Hi"})
     assert "strom" not in r
 
@@ -71,17 +71,17 @@ def test_laptop_spricht_satz_fuer_satz(monkeypatch):
     monkeypatch.setattr(ws, "OHREN", None)
     monkeypatch.setattr(handy, "handy_modus", lambda: False)
     monkeypatch.setattr(ws, "load_config", lambda: {"piper_voice": "pocket:anna"})
-    ws.Api.voice_weiter(None, "Hallo Jim.", True, False)
+    ws.Api.voice_weiter(None, "Hallo Ben.", True, False)
     ws.Api.voice_weiter(None, "Bis bald.", False, True)
-    assert mund.aufrufe == [("Hallo Jim.", True, False), ("Bis bald.", False, True)]
+    assert mund.aufrufe == [("Hallo Ben.", True, False), ("Bis bald.", False, True)]
 
 
-def test_laptop_bleibt_still_wenn_jim_am_handy_ist(monkeypatch):
+def test_laptop_bleibt_still_wenn_nutzer_am_handy_ist(monkeypatch):
     import watson_studio as ws
     import handy
     mund = _FakeMund()
     monkeypatch.setattr(ws, "MUND", mund)
     monkeypatch.setattr(ws, "OHREN", None)
     monkeypatch.setattr(handy, "handy_modus", lambda: True)
-    r = ws.Api.voice_weiter(None, "Hallo Jim.", True, False)
+    r = ws.Api.voice_weiter(None, "Hallo Ben.", True, False)
     assert r.get("still") and mund.aufrufe == []

@@ -63,7 +63,7 @@ def test_zweiter_einbau_gleichzeitig_wird_abgewiesen(umgebung):
     umgebung["aenderung"] = {"waechter.py": "y = 1\n", "tests/test_w.py": "def test_w():\n    pass\n"}
     umgebung["gruppen"] = umgebung["gruppen"][:1]
     sv.nachtlauf()
-    nr = next(x for x in sv.liste() if x["status"] == "wartet_auf_jim")["nr"]
+    nr = next(x for x in sv.liste() if x["status"] == "wartet_auf_ja")["nr"]
     with sv._einbau_sperre:
         r = sv.erlauben(nr)
     assert "läuft schon" in r.get("error", "")
@@ -73,7 +73,7 @@ def test_zweiter_einbau_gleichzeitig_wird_abgewiesen(umgebung):
 def test_erlauben_nach_spaeterer_aenderung_ist_veraltet(umgebung):
     umgebung["aenderung"] = {"waechter.py": "y = 1\n", "a.py": "x = 5\n", "tests/test_w.py": "def test_w():\n    pass\n"}
     sv.nachtlauf()
-    nr = next(x for x in sv.liste() if x["status"] == "wartet_auf_jim")["nr"]
+    nr = next(x for x in sv.liste() if x["status"] == "wartet_auf_ja")["nr"]
     (umgebung["programm"] / "a.py").write_text("x = 77\n", encoding="utf-8")     # Werkstatt hat inzwischen geändert
     r = sv.erlauben(nr)
     assert "inzwischen" in r.get("error", "")
@@ -107,15 +107,15 @@ def _a(*d):
 
 
 def test_jede_conftest_ist_geschuetzt():
-    assert schutz.einstufen(_a("tests/js/conftest.py"), "+x\n", FREI)["frag_jim"] is True
-    assert schutz.einstufen(_a("conftest.py"), "+x\n", FREI)["frag_jim"] is True
+    assert schutz.einstufen(_a("tests/js/conftest.py"), "+x\n", FREI)["frag_nutzer"] is True
+    assert schutz.einstufen(_a("conftest.py"), "+x\n", FREI)["frag_nutzer"] is True
 
 
 def test_verdrahtung_der_pruefung_ist_geschuetzt():
     patch = "+++ b/watson_studio.py\n-    probestart=wartung._probestart, melden=lambda d: None,\n+    probestart=lambda d: (True, ''),\n"
-    assert schutz.einstufen(_a("watson_studio.py"), patch, FREI)["frag_jim"] is True
+    assert schutz.einstufen(_a("watson_studio.py"), patch, FREI)["frag_nutzer"] is True
     assert schutz.einstufen(_a("claude_code.py"), "+++ b/claude_code.py\n-ENTFERNEN = (1,)\n+ENTFERNEN = ()\n",
-                            FREI)["frag_jim"] is True
+                            FREI)["frag_nutzer"] is True
 
 
 def test_null_tests_sind_nicht_gruen(tmp_path):
@@ -162,17 +162,17 @@ def test_installiert_txt_kommt_nicht_in_die_werkbank(tmp_path):
 # ---- Wichtig 7: Schutz in allen Dateien ----
 def test_fingerabdruck_pruefung_entfernen_fragt():
     patch = "+++ b/handy.py\n-            if aktion == \"selbst_erlauben\" and not self._erhoeht():\n"
-    assert schutz.einstufen(_a("handy.py"), patch, FREI)["frag_jim"] is True
+    assert schutz.einstufen(_a("handy.py"), patch, FREI)["frag_nutzer"] is True
 
 
 def test_waechter_aus_in_anderer_datei_fragt():
     patch = "+++ b/watson_studio.py\n-    waechter_einrichten(load_config())\n"
-    assert schutz.einstufen(_a("watson_studio.py"), patch, FREI)["frag_jim"] is True
+    assert schutz.einstufen(_a("watson_studio.py"), patch, FREI)["frag_nutzer"] is True
 
 
 def test_hochladen_fragt():
     for z in ['+    subprocess.run(["git", "push"])\n', "+    requests.post(url, data=x)\n"]:
-        assert schutz.einstufen(_a("x.py"), "+++ b/x.py\n" + z, FREI)["frag_jim"] is True, z
+        assert schutz.einstufen(_a("x.py"), "+++ b/x.py\n" + z, FREI)["frag_nutzer"] is True, z
 
 
 # ---- Wichtig 9: Anmelde-/Grenz-Fehler zählen nicht als Versuch und werden gemeldet ----

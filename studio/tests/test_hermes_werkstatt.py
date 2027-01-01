@@ -1,4 +1,4 @@
-"""Hermes in der Code-Werkstatt: Tor, Käfig, Wechsel zwischen den KIs (25.12.2026, Wunsch Jim)."""
+"""Hermes in der Code-Werkstatt: Tor, Käfig, Wechsel zwischen den KIs (25.12.2026, Wunsch des Nutzers)."""
 import io
 import json
 import threading

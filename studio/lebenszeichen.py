@@ -1,6 +1,6 @@
 """Lebenszeichen: Was macht Walter gerade WIRKLICH? (gebaut 19.12.2026)
 
-Jim wollte sehen, ob Walter beschäftigt ist – und wie weit ein Hintergrund-Auftrag ist. Vorher zeigte das Handy
+Ben wollte sehen, ob Walter beschäftigt ist – und wie weit ein Hintergrund-Auftrag ist. Vorher zeigte das Handy
 nur zufällige Wörter („Grüble …“), und Hintergrund-Aufträge waren unsichtbar, bis sie fertig waren.
 
 Hier sammelt Watson echte Schritte:
@@ -43,7 +43,7 @@ def chat_schritt(text):
 
 
 def werkzeug_text(name, args):
-    """Werkzeug-Aufruf in Jims Worten."""
+    """Werkzeug-Aufruf in Bens Worten."""
     args = args if isinstance(args, dict) else {}
     n = (name or "").lower()
     if n.endswith("bibel_nachschlagen"):

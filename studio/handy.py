@@ -39,7 +39,7 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api")) return;
-  if (!["/", "/index.html", "/markdown.js", "/i18n.js", "/logo.png", "/manifest.json"].includes(u.pathname)) return;
+  if (!["/", "/index.html", "/markdown.js", "/i18n.js", "/finanzen.js", "/logo.png", "/manifest.json"].includes(u.pathname)) return;
   e.respondWith(fetch(e.request).then(r => { if (r.ok) { const k = r.clone(); caches.open(C).then(c => c.put(e.request, k)); } return r; })
     .catch(() => caches.match(e.request)));
 });
@@ -188,7 +188,7 @@ ERST_PIN_SPERRE = threading.Lock()
 
 def seitenstand():
     """Kennung der ausgelieferten Handy-Seite; ändert sich bei jeder neuen Fassung."""
-    return str(max((HIER / f).stat().st_mtime_ns for f in ("handy.html", "i18n.js", "markdown.js")))
+    return str(max((HIER / f).stat().st_mtime_ns for f in ("handy.html", "i18n.js", "markdown.js", "finanzen.js")))
 
 
 def _ueber_tunnel(host):
@@ -530,6 +530,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._antwort(200, SW_JS.encode("utf-8"), "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"})
         if pfad == "/markdown.js":
             return self._antwort(200, (HIER / "markdown.js").read_bytes(), "text/javascript; charset=utf-8")
+        if pfad == "/finanzen.js":
+            return self._antwort(200, (HIER / "finanzen.js").read_bytes(), "text/javascript; charset=utf-8")
         if pfad == "/i18n.js":
             return self._antwort(200, (HIER / "i18n.js").read_bytes(), "text/javascript; charset=utf-8")
         if pfad == "/logo.png":
@@ -595,7 +597,7 @@ class Handler(BaseHTTPRequestHandler):
             cfg = api.get_config()
             return {**{k: cfg.get(k) for k in self.HANDY_EINSTELLUNGEN},
                     "assistent": (cfg.get("charakter") or {}).get("name") or "Watson"}
-        if aktion == "name_setzen":                     # Name des Assistenten (25.12.2026, Wunsch Jim)
+        if aktion == "name_setzen":                     # Name des Assistenten (25.12.2026, Wunsch des Nutzers)
             roh = str(d.get("name") or "").strip(" ")
             neu = re.sub(r" +", " ", roh)
             if not re.fullmatch(r"[^\W\d_][\w .'’-]{0,29}", neu) or re.search(r"[\r\n\t]", neu):
@@ -606,7 +608,7 @@ class Handler(BaseHTTPRequestHandler):
             teil = {k: d[k] for k in self.HANDY_EINSTELLUNGEN if k in d}
             if "voice" in teil:
                 teil["voice"] = bool(teil["voice"])
-            if "rangliste" in teil:                     # Ersatz-Rangliste vom Handy (Wunsch Jim, 22.12.2026)
+            if "rangliste" in teil:                     # Ersatz-Rangliste vom Handy (Wunsch des Nutzers, 22.12.2026)
                 rl = teil["rangliste"] if isinstance(teil["rangliste"], list) else []
                 teil["rangliste"] = [{"rang": i + 1, "model": str(r.get("model") or "")[:120]}
                                      for i, r in enumerate(rl[:20]) if isinstance(r, dict) and r.get("model")]
@@ -803,6 +805,18 @@ class Handler(BaseHTTPRequestHandler):
             st = api.mcp_status()
             return {"anzahl": st.get("count", 0), "server": [{"name": x["name"], "ok": x["ok"], "fehler": x.get("error"),
                                                              "werkzeuge": len(x.get("tools") or [])} for x in st.get("servers", [])]}
+        if aktion == "finanzen":
+            return api.finanzen(str(d.get("was") or "")[:20], d)
+        if aktion == "verbinden_liste":
+            return api.verbinden_liste()
+        if aktion == "verbinden_anmelden":      # hier=True: Anmeldung am Handy, sonst geht das Fenster am Laptop auf
+            return api.verbinden_anmelden(str(d.get("id") or "")[:40], d.get("hier") is True)
+        if aktion == "verbinden_adresse":
+            return api.verbinden_adresse(str(d.get("id") or "")[:40], str(d.get("adresse") or "")[:8000])
+        if aktion == "verbinden_google":
+            return api.verbinden_google(str(d.get("kennung") or "")[:4000], str(d.get("schluessel") or "")[:300])
+        if aktion == "verbinden_trennen":
+            return api.verbinden_trennen(str(d.get("id") or "")[:40])
         if aktion == "werkzeug_suchen":
             begriff = str(d.get("begriff", "")).strip()[:100]
             if not begriff:
@@ -964,7 +978,7 @@ class Handler(BaseHTTPRequestHandler):
                 return {"error": "Der Schlüssel ist zu lang."}
             if not kennung:
                 kennung = ("eigen_" + re.sub(r"[^a-z0-9]", "", name.lower())[:20]) if name else f"eigen_{int(time.time())}"
-            if kennung.startswith("handy_"):
+            if kennung.startswith(("handy_", "verb_")):
                 return {"error": "Diesen Eintrag kann man hier nicht ändern."}
             neu = not tresor.vorhanden(kennung)
             tresor.speichern(kennung, wert)
@@ -991,7 +1005,7 @@ class Handler(BaseHTTPRequestHandler):
             api.save_config({"use_system": an})
             sicherheit_log(f"System-Werkzeuge (Auskunft + PowerShell) {'ERLAUBT' if an else 'ausgeschaltet'} (vom Handy)")
             return {"ok": True, "an": an}
-        if aktion == "schutz_setzen":               # Wächter / Datenschutz (25.12.2026, Wunsch Jim)
+        if aktion == "schutz_setzen":               # Wächter / Datenschutz (25.12.2026, Wunsch des Nutzers)
             namen = {"waechter": "Wächter (eigenes Claude/ChatGPT)", "datenschutz": "Datenschutz (alle Gehirne und Dokumente)"}
             was, an = d.get("was"), bool(d.get("an"))
             if was not in namen:
@@ -1242,6 +1256,18 @@ class Handler(BaseHTTPRequestHandler):
                     break
                 rest -= len(stueck)
 
+    def _finanzen_datei(self):
+        """Umsatz-Datei der Bank: nur in den Arbeitsspeicher, nie in die Ablage und nie an ein Gehirn."""
+        from urllib.parse import parse_qs, urlparse
+        n = int(self.headers.get("Content-Length") or 0)
+        if not self._angemeldet():
+            self.rfile.read(min(n, 5_000_000))
+            return self._antwort(401, {"error": "Bitte zuerst mit deiner PIN anmelden."})
+        if n <= 0 or n > 5_000_000:
+            return self._antwort(400, {"error": "Die Datei ist leer oder größer als 5 MB."})
+        name = parse_qs(urlparse(self.path).query).get("name", ["umsaetze.csv"])[0][:120]
+        return self._antwort(200, H["api"].finanzen_datei(name, self.rfile.read(n)))
+
     def _handy_datei(self):
         """Datei vom Handy annehmen, in der Ablage speichern und den Text herauslesen."""
         from urllib.parse import parse_qs, urlparse, unquote
@@ -1261,6 +1287,9 @@ class Handler(BaseHTTPRequestHandler):
             pfad = ziel / f"{pfad.stem}-{int(time.time())}{pfad.suffix}"
         pfad.write_bytes(daten)
         r = H["api"].dokument_lesen(str(pfad))
+        if r.get("bank"):                      # gar nicht erst in der Ablage liegen lassen, das Original bleibt auf dem Handy
+            pfad.unlink(missing_ok=True)
+            return self._antwort(200, r)
         r["gespeichert"] = str(pfad)
         try:                                   # 🛡️ Datenschutz-Wächter: Vorschau, was davon rausginge
             if r.get("text") and H["config_laden"]().get("datenschutz", True) is not False:   # nur Hauptschalter schaltet das ab
@@ -1393,6 +1422,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._hoeren()
         if pfad == "/api/kunde/ton":
             return self._kunde_ton()
+        if pfad == "/api/handy/finanzen_datei":
+            return self._finanzen_datei()
         if pfad == "/api/handy/datei":
             try:
                 return self._handy_datei()

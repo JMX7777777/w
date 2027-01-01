@@ -1,4 +1,4 @@
-"""Bibliothek für das Bibelstudium: Fakten statt Meinungen (umgebaut 26.12.2026, Wunsch Jim).
+"""Bibliothek für das Bibelstudium: Fakten statt Meinungen (umgebaut 26.12.2026, Wunsch des Nutzers).
 
 Hintergrund zu einem Vers: wo, wann, wer, was der Name bedeutet und was außerhalb der Bibel belegt ist.
 - bibel/personen_orte.json.gz (Theographic, CC BY-SA 4.0): Personen, Verwandtschaft, Orte, Koordinaten, Ereignisse.

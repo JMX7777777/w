@@ -92,7 +92,7 @@ def test_morgenbericht_im_herzschlag(monkeypatch, tmp_path):
     sv._speichern({"naechste": 3, "versuche": {}, "jagd": {}, "eintraege": [
         {"nr": 1, "zeit": time.time() - 600, "status": "eingebaut", "titel": "Fehler in stimme.py",
          "erklaerung": "Vorlesen stürzt nicht mehr ab."},
-        {"nr": 2, "zeit": time.time() - 500, "status": "wartet_auf_jim", "titel": "Wächter", "erklaerung": "",
+        {"nr": 2, "zeit": time.time() - 500, "status": "wartet_auf_ja", "titel": "Wächter", "erklaerung": "",
          "gruende": ["ändert deinen Schutz"]}]})
     b = herzschlag.pruef_selbstverbesserung({})
     text = " ".join(x["text"] for x in b)

@@ -23,7 +23,7 @@
 - Absturz des Wächters ⇒ nicht senden (Anti-Ziel „stilles Durchlassen“). Fehlendes Modell ⇒ Regeln laufen, Hinweis „🛡️ eingeschränkt – Erkennungs-Modell fehlt“.
 - Nie echte Werte in Logs, Fehlerbuch, `tokens_zaehlen`, Wartungs-Fehlerberichte.
 - Oberfläche: nie „100 % sicher“ behaupten.
-- Handy-Modus von Jim: nichts darf sichtbar auf dem Laptop erscheinen. Watson zum Testen nur mit `--minimiert` starten.
+- Handy-Modus von Ben: nichts darf sichtbar auf dem Laptop erscheinen. Watson zum Testen nur mit `--minimiert` starten.
 
 ## Review Focus
 
@@ -262,9 +262,9 @@ def test_vorschau():
 - [ ] **Step 1: `--minimiert`** – `minimized="--minimiert" in sys.argv`, `maximized=not …`; Kommentar zur bewussten Entscheidung bleibt.
 - [ ] **Step 2: Nachttest** – in `selbsttest.py` Prüfung „Datenschutz-Wächter“: `schuetze_text("Mail an test@example.de", Sitzung("selbsttest", speichern=False))` enthält `[EMAIL_1]`, Rundreise stimmt, `waechter_modell.bereit()`; Fehlschlag wird wie andere Prüfungen gemeldet.
 - [ ] **Step 3: Datenschutz-Hinweis** in `einrichtung.py` ergänzen (was der Wächter tut, nicht perfekt, keine Rechtsgarantie).
-- [ ] **Step 4: Gesamtprüfung** – alle Tests grün; Messung notiert. Watson (falls er läuft) beenden, mit `pythonw.exe watson_studio.py --minimiert` starten (Fenster darf nicht sichtbar werden; Jim im Handy-Modus vorher fragen), über die lokale API (`handy.py`-Server bzw. `Api.chat` über Python) eine Testnachricht „Schreib eine kurze Mail an Jan Müller, jan@x.de“ senden; prüfen: Antwort enthält „jan@x.de“, `tools` enthält `🛡`-Zeile, Anfrage-Log/`tokens` ohne echte Werte.
+- [ ] **Step 4: Gesamtprüfung** – alle Tests grün; Messung notiert. Watson (falls er läuft) beenden, mit `pythonw.exe watson_studio.py --minimiert` starten (Fenster darf nicht sichtbar werden; Ben im Handy-Modus vorher fragen), über die lokale API (`handy.py`-Server bzw. `Api.chat` über Python) eine Testnachricht „Schreib eine kurze Mail an Jan Müller, jan@x.de“ senden; prüfen: Antwort enthält „jan@x.de“, `tools` enthält `🛡`-Zeile, Anfrage-Log/`tokens` ohne echte Werte.
 
 ### Task 9: Abschluss
 
 - [ ] **Step 1:** Liste aller geänderten/neuen Dateien im Programmordner (Vergleich mit Sicherung) in `C:\Users\NAME\Code\watson\docs\superpowers\plans\2026-12-03-datenschutz-waechter-AENDERUNGEN.md` schreiben – Grundlage für das spätere Hochladen.
-- [ ] **Step 2:** Spec-Abdeckung prüfen (Abschnitte 5.1–5.8, 6, 7) und Ergebnis an Jim melden, inklusive Trefferquoten und was nicht erreicht wurde.
+- [ ] **Step 2:** Spec-Abdeckung prüfen (Abschnitte 5.1–5.8, 6, 7) und Ergebnis an Ben melden, inklusive Trefferquoten und was nicht erreicht wurde.

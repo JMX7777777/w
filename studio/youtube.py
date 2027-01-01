@@ -1,6 +1,6 @@
 """YouTube-Videos verstehen (22.11.2026): Watson liest den Untertitel-Text eines Videos.
 
-Seit 19.12.2026 (Wunsch Jim „komplett lesen“): Lange Videos werden nicht mehr abgeschnitten, sondern kommen in
+Seit 19.12.2026 (Wunsch des Nutzers „komplett lesen“): Lange Videos werden nicht mehr abgeschnitten, sondern kommen in
 Teilen (Teil 1 von 3 …). Walter holt die weiteren Teile mit teil=2, 3 … und antwortet erst, wenn er alle kennt.
 
 Vorher sagte Watson bei Video-Links: „Ich kann keine Videos ansehen.“ Fast jedes YouTube-Video hat aber Untertitel
@@ -32,7 +32,7 @@ HINWEIS = ("\n\nYOUTUBE: Schickt der Nutzer einen YouTube-Link, lies das Video m
            "(teil=2, 3 …), bevor du zusammenfasst oder antwortest – nie nur den Anfang. Sag dazu ehrlich, dass du nur "
            "den gesprochenen Text kennst, nicht die Bilder.")
 
-# 27.12.2026 (Wunsch Jim): aus dem rohen Untertitel-Text die Botschaft holen und in gutem Deutsch wiedergeben
+# 27.12.2026 (Wunsch des Nutzers): aus dem rohen Untertitel-Text die Botschaft holen und in gutem Deutsch wiedergeben
 BOTSCHAFT = ("SO GIBST DU EINEN GESPROCHENEN TEXT WIEDER: Untertitel sind roh – ohne Satzzeichen, mit Hörfehlern, Wiederholungen und "
              "Füllwörtern. Gib nie den Rohtext aus. Lies alle Teile und schreib die Botschaft in gutem, einfachem und lebendigem Deutsch "
              "(oder in der Sprache des Nutzers): zuerst der Kern in ein bis zwei Sätzen, dann die Gedanken in der Reihenfolge des "
@@ -154,6 +154,11 @@ def _laden(vid, sprache):
     return kopf, text, None
 
 
+def fehlt(text):
+    """Ist das nur eine Meldung statt des gesprochenen Textes?"""
+    return bool(re.search(r"^Fehler|keine Untertitel|Untertitel waren leer", (text or "")[:900], re.M))
+
+
 def lesen(adresse, sprache="", teil=1, max_zeichen=TEIL_ZEICHEN):
     vid = kennung(adresse)
     if not vid:
@@ -170,8 +175,8 @@ def lesen(adresse, sprache="", teil=1, max_zeichen=TEIL_ZEICHEN):
             return meldung
         if len(_ZWISCHENSPEICHER) > 20:
             _ZWISCHENSPEICHER.clear()
-        _ZWISCHENSPEICHER[schluessel] = (kopf, text)
-    kopf, text = _ZWISCHENSPEICHER[schluessel]
+        _ZWISCHENSPEICHER[schluessel] = (kopf, text, max_zeichen)
+    kopf, text, max_zeichen = _ZWISCHENSPEICHER[schluessel]      # alle Teile gleich groß, sonst fehlt in der Mitte ein Stück
     teile = _teilen(text, max_zeichen)
     if len(teile) == 1:
         return kopf + "\n\n" + text

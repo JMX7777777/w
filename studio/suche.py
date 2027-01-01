@@ -40,7 +40,7 @@ def _lesen(titel, url, max_zeichen):
         if "youtube.com/watch" in url:                    # Predigt: gesprochener Text, Teil 1
             import youtube
             text = youtube.lesen(url, max_zeichen=max(12000, max_zeichen))
-            return titel, url, "" if text.startswith("Fehler") or "keine Untertitel" in text[:600] else text, ""
+            return titel, url, "" if youtube.fehlt(text) else text, ""
         text = wachstum.seite_lesen(url, max_zeichen)
     except Exception as e:
         return titel, url, "", str(e)[:80]

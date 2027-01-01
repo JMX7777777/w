@@ -18,7 +18,7 @@ def test_chat_schritte_nur_aus_dem_gespraechs_thread():
     assert lz.zustand([])["chat"] is None
 
 
-def test_werkzeug_in_jims_worten():
+def test_werkzeug_in_einfachen_worten():
     assert lz.werkzeug_text("watson__internet_suchen", {"suchbegriffe": "Ghidra"}) == "Sucht im Internet: „Ghidra“"
     assert lz.werkzeug_text("watson__youtube_lesen", {"teil": 2}) == "Liest das YouTube-Video · Teil 2"
     assert lz.werkzeug_text("webseiten__fetch", {"url": "https://www.heise.de/x"}) == "Liest die Seite heise.de"
@@ -45,7 +45,7 @@ def test_auftrag_fortschritt_und_schaetzung():
 
 
 def test_angekuendigter_auftrag_ohne_werkzeug_wird_erkannt():
-    text = ("Ja, Jim, ich gehe tiefer. Ich starte jetzt einen neuen, deutlich ausführlicheren Hintergrund-Auftrag. "
+    text = ("Ja, Ben, ich gehe tiefer. Ich starte jetzt einen neuen, deutlich ausführlicheren Hintergrund-Auftrag. "
             "Das Team arbeitet im Hintergrund. Ich melde mich von selbst hier, sobald der Bericht fertig ist.")
     befund = tatpruefung.pruefen(text, [])
     assert befund["falsch"] and befund["falsch"][0]["art"] == "auftrag"

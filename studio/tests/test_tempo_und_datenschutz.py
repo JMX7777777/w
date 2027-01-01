@@ -1,4 +1,4 @@
-"""25.12.2026 (Wunsch Jim): „Wie spät ist es?“ dauerte 32 s. Uhr/Datum direkt vom Laptop, kein Gehirn-Rat bei kurzen
+"""25.12.2026 (Wunsch des Nutzers): „Wie spät ist es?“ dauerte 32 s. Uhr/Datum direkt vom Laptop, kein Gehirn-Rat bei kurzen
 Fragen, Wächter arbeitet nach dem Start vor. Dazu: Wächter und Datenschutz einzeln ein- und ausschaltbar."""
 import time
 

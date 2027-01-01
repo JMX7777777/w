@@ -1,0 +1,224 @@
+// Seite „Finanzen“ für Laptop (app.html) und Handy (handy.html). Gerechnet wird in finanzen.py, hier wird nur gezeigt.
+(() => {
+  const css = `
+.fz{display:flex;flex-direction:column;gap:12px;max-width:860px;font-variant-numeric:tabular-nums}
+.fz *{box-sizing:border-box}
+.fzK{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+.fzK h3{margin:0 0 10px;font-size:16px}
+.fzHeld{background:linear-gradient(135deg,#0f4c81,#0e7490 60%,#0f766e);color:#fff;border:0}
+.fzHeld .gross{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.fzHeld .klein{opacity:.92;font-size:14px}
+.fzZwei{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fzZwei b{display:block;font-size:20px}
+.fzReiter{display:grid;grid-template-columns:repeat(5,auto);gap:2px;background:var(--panel2);border-radius:14px;padding:4px}
+.fz .fzReiter button{border:0;background:transparent;border-radius:11px;padding:10px 2px;min-height:44px;font-size:14px;min-width:0;box-shadow:none}
+@media(max-width:420px){.fz .fzReiter button{font-size:12.5px;letter-spacing:-.01em}}
+.fz .fzReiter button.an{background:var(--accent);color:#fff}
+.fzZeile{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 0;border:0;border-bottom:1px solid var(--line);background:none;border-radius:0;color:var(--text);min-height:48px}
+.fz button.fzZeile:hover{background:none}
+.fzZeile:last-child{border-bottom:0}
+.fzZeile .n{flex:1;min-width:0;overflow-wrap:anywhere}.fzZeile .n small{display:block;color:var(--muted);font-size:13px}
+.fzZeile .b{white-space:nowrap;font-weight:600;text-align:right}
+.fzBalken{height:8px;border-radius:99px;background:var(--panel2);overflow:hidden;margin-top:5px}
+.fzBalken i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.fzBalken i.zuviel{background:var(--err)}
+.fzWas{flex-wrap:wrap}.fz .fzWas>button.n,.fz .fzWas>button.n:hover{background:none;border:0;padding:0;margin:0;text-align:left;color:var(--text);font:inherit;min-height:44px;height:auto;white-space:normal;box-shadow:none}
+.fz .fzWas .fzAuf{color:var(--accentText,var(--accent));font-weight:600}
+.fzDahinter{flex-basis:100%;display:flex;flex-direction:column;gap:14px;padding:6px 0 8px;overflow-wrap:anywhere;font-size:14.5px}.fzDahinter[hidden]{display:none}
+.fzDahinter>div{border-left:3px solid var(--line);padding-left:12px}.fzTag{display:flex;justify-content:space-between;gap:10px;margin-bottom:2px}
+.fzMehr{overflow-wrap:anywhere;padding:4px 0 14px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)}
+.fzKn{display:flex;flex-wrap:wrap;gap:8px}.fzKn button{min-height:44px}
+.fz input,.fz select,.fz textarea{min-height:44px;font-size:16px;max-width:100%}
+.fz textarea{width:100%;min-height:330px;font-family:inherit;line-height:1.45}
+.fzKopf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fzKopf select{flex:1 1 185px;min-width:0}.fzKopf button{flex:0 1 auto}
+.fz .fzGut{color:var(--ok)}.fz .fzWarn,.fzZeile .n small.fzWarn{color:var(--err)}.fzGrau{color:var(--muted);font-size:13.5px}
+.fz ol{margin:0 0 14px;padding-left:22px}.fz li{margin:6px 0}
+.fz svg.linie{width:100%;height:130px;display:block}
+.fz{--ein:#00b894;--aus:#257de0}
+@media(prefers-color-scheme:dark){.fz{--ein:#00a888;--aus:#338ced}}
+.fzTipp{display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--line)}.fzTipp:last-child{border-bottom:0}
+.fzTipp .n{flex:1;min-width:0;overflow-wrap:anywhere}.fzTipp button{min-height:44px;white-space:nowrap}
+.fzSaeulen{display:flex;align-items:flex-end;gap:2px;height:170px;border-bottom:1px solid var(--line)}
+.fz .fzSaeulen button{flex:1 1 0;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px;padding:0;border:0;border-radius:8px 8px 0 0;background:none;box-shadow:none}
+.fz .fzSaeulen button.an{background:var(--panel2)}
+.fzSaeulen i{display:block;width:36%;max-width:18px;min-height:2px;border-radius:4px 4px 0 0}
+.fzEin{background:var(--ein)}.fzAus{background:var(--aus)}
+.fzUnter{display:flex;gap:2px;font-size:12px;color:var(--muted)}.fzUnter span{flex:1 1 0;min-width:0;text-align:center}
+.fzLeg{display:flex;gap:16px;font-size:13.5px;margin-bottom:10px}.fzLeg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+.fz table{width:100%;border-collapse:collapse;font-size:14px}.fz th,.fz td{padding:8px 3px;text-align:right;border-bottom:1px solid var(--line)}.fz th:first-child,.fz td:first-child{text-align:left}.fz th{color:var(--muted);font-weight:500}
+.fzKal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin-bottom:10px}
+.fzKal span{font-size:12px;color:var(--muted)}
+.fzKal div{min-height:42px;border-radius:10px;padding:5px 0;font-size:14px;background:var(--panel2)}
+.fzKal div.vorbei{opacity:.45}.fzKal div.heute{outline:2px solid var(--accent)}
+.fzKal i{display:inline-block;width:7px;height:7px;border-radius:50%;margin:0 1px}`;
+  const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const euro = c => (c / 100).toLocaleString("de-DE", {style: "currency", currency: "EUR"});
+  const tag = t => t ? t.split("-").reverse().join(".") : "";
+  const monat = m => new Date(m + "-15T12:00").toLocaleDateString("de-DE", {month: "long", year: "numeric"});
+  const Z = {reiter: "start", monat: "", offen: "", suche: "", kat: "", brief: null, meldung: "", saeule: "", jahr: "", liste: null};
+  const kurz = m => new Date(m + "-15T12:00").toLocaleDateString("de-DE", {month: "short"}).replace(".", "").slice(0, 3);
+  const ZEICHEN = {doppelt: "👀", hoch: "📈", teurer: "📈", frist: "⏰", budget: "🎯", minus: "⚠️", bank: "⚠️"};
+
+  function kurve(v) {
+    if (!v || v.length < 2) return "";
+    const w = v.map(x => x.cent), hoch = Math.max(...w, 0), tief = Math.min(...w, 0), H = 110, B = 600;
+    const y = c => 10 + (hoch - c) / ((hoch - tief) || 1) * H, x = i => i / (v.length - 1) * B;
+    const pfad = v.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p.cent).toFixed(1)).join(" ");
+    const min = v.reduce((a, b) => b.cent < a.cent ? b : a), ende = v[v.length - 1];
+    return `<div class="fzK"><h3>Vorschau auf 30 Tage</h3>
+      <svg class="linie" viewBox="0 0 ${B} 130" preserveAspectRatio="none" role="img" aria-label="Voraussichtlicher Kontostand"><line x1="0" x2="${B}" y1="${y(0)}" y2="${y(0)}" stroke="var(--muted)" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/><path d="${pfad}" fill="none" stroke="var(--accent)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
+      <div class="fzZeile"><span class="n">Tiefster Stand am ${tag(min.tag)}</span><span class="b ${min.cent < 0 ? "fzWarn" : ""}">${euro(min.cent)}</span></div>
+      <div class="fzZeile"><span class="n">Am ${tag(ende.tag)}</span><span class="b">${euro(ende.cent)}</span></div>
+      <div class="fzGrau">Geschätzt aus deinen Verträgen, regelmäßigen Eingängen und deinen üblichen Ausgaben.</div></div>`;
+  }
+  // Was über eine Buchung bekannt ist: gekaufte Artikel, Verwendungszweck, Konto und Fundstelle im Kontoauszug
+  const details = b => `${b.kauf.length ? `<div><b>Gekauft:</b><ul style="margin:4px 0 0;padding-left:20px">${b.kauf.map(k => `<li>${esc(k)}</li>`).join("")}</ul></div>` : ""}<div>${b.zweck ? esc(b.zweck) : "Die Bank hat keinen Verwendungszweck mitgeschickt."}</div>
+    <div class="fzGrau">${[b.bank && "über " + b.bank, b.art, b.konto].filter(Boolean).map(esc).join(" · ")}${b.auszug.length ? `<br>Steht im Kontoauszug vom ${tag(b.auszug[0])} bis ${tag(b.auszug[1])}` : ""}</div>`;
+  const anleitung = `<div class="fzK"><h3>So kommen deine Umsätze herein</h3><ol>
+    <li>Öffne <b>banking.dkb.de</b> im Browser, nicht in der DKB-App. Am Handy hilft im Browser-Menü „Desktop-Website“.</li>
+    <li>Tippe auf dein Girokonto und wähle einen möglichst langen Zeitraum.</li>
+    <li>Tippe auf <b>Exportieren</b> und wähle <b>CSV</b>.</li>
+    <li>Wähle die Datei hier aus:</li></ol>
+    <button class="primary" data-f="datei" style="width:100%;min-height:50px">Dateien auswählen</button>
+    <h3 style="margin-top:18px">Auch 2023 und 2024</h3><ol>
+    <li>Öffne bei der DKB dein <b>Postfach</b> und lade die <b>Kontoauszüge als PDF</b> herunter.</li>
+    <li>Tippe oben auf „Dateien auswählen“ und markiere <b>alle PDFs auf einmal</b>.</li></ol>
+    <h3 style="margin-top:18px">Amazon und PayPal</h3>
+    <p><b>PayPal:</b> Du musst nichts tun. Den Händler liest Watson aus deinen Umsätzen.</p>
+    <p><b>Amazon:</b> Öffne auf amazon.de <b>Mein Konto</b> und dort die Datenschutz-Einstellungen. Fordere deine Daten an und wähle nur deine <b>Bestellungen</b>. Amazon schickt dir einen Link, das kann Tage bis zu einem Monat dauern. Wähle die ZIP-Datei dann hier aus.</p>
+    <p class="fzGrau" style="margin-bottom:0">🔒 Alles bleibt verschlüsselt auf deinem Laptop. Keine KI bekommt deine Umsätze. Watson braucht kein Bank-Passwort und kann nichts überweisen.</p></div>`;
+
+  function start(d) {
+    const max = Math.max(1, ...d.kategorien.map(k => k.cent));
+    return `<div class="fzK fzHeld">${d.frei === null ? `<div class="klein">Ausgaben im ${monat(d.monat)}</div><div class="gross">${euro(d.ausgaben)}</div>` :
+        `<div class="klein">Frei bis Monatsende</div><div class="gross">${euro(d.frei)}</div><div class="klein">Kontostand ${euro(d.kontostand)} am ${tag(d.kontostand_vom)}${d.offen ? `, davon gehen noch ${euro(d.offen)} für Verträge ab.` : ". Für Verträge ist bis Monatsende nichts mehr offen."}</div>${d.pro_tag ? `<div class="klein" style="margin-top:6px"><b>Das sind etwa ${euro(d.pro_tag)} pro Tag.</b></div>` : ""}`}</div>
+      ${d.hinweise.length ? `<div class="fzK"><h3>Das solltest du wissen</h3>${d.hinweise.map(h => `<div class="fzTipp"><span aria-hidden="true">${ZEICHEN[h.art] || "💡"}</span><span class="n">${esc(h.text)}</span><button data-ok="${esc(h.id)}" aria-label="Hinweis ausblenden: ${esc(h.text)}">Passt so</button></div>`).join("")}</div>` : ""}
+      <div class="fzZwei"><div class="fzK"><span class="fzGrau">Einnahmen</span><b class="fzGut">${euro(d.einnahmen)}</b></div><div class="fzK"><span class="fzGrau">Ausgaben</span><b>${euro(d.ausgaben)}</b></div></div>
+      <div class="fzK"><h3>Wofür dein Geld weggeht</h3>${d.kategorien.map(k => `<button class="fzZeile" data-kat="${esc(k.name)}"><span class="n">${esc(k.name)}${k.schnitt ? `<small>sonst im Monat etwa ${euro(k.schnitt)}</small>` : ""}<span class="fzBalken" style="display:block"><i style="width:${k.cent / max * 100}%"></i></span></span><span class="b">${euro(k.cent)}</span></button>`).join("") || '<div class="fzGrau">In diesem Monat gibt es keine Ausgaben.</div>'}</div>
+      ${d.unsortiert.length ? `<div class="fzK"><h3>Wohin gehört das?</h3><div class="fzGrau">Tippe auf einen Namen, um die Buchungen zu sehen. Wähle einmal aus, Watson merkt es sich für immer.</div>${d.unsortiert.map(u => `<div class="fzZeile fzWas"><button class="n" data-was aria-expanded="false">${esc(u.wer)}<small>${u.anzahl} ${u.anzahl === 1 ? "Buchung" : "Buchungen"}, ${euro(u.cent)}</small><small class="fzAuf">Ansehen</small></button><select data-neu="${esc(u.wer)}" aria-label="Kategorie für ${esc(u.wer)}" style="width:46%">${["Sonstiges", ...d.kategorien_liste.filter(k => k !== "Sonstiges")].map(k => `<option value="${esc(k)}">${k === "Sonstiges" ? "Auswählen" : esc(k)}</option>`).join("")}</select><div class="fzDahinter" hidden>${u.buchungen.map(b => `<div><div class="fzTag"><b>${tag(b.tag)}</b><b>${euro(b.cent)}</b></div>${details(b)}</div>`).join("")}${u.anzahl > u.buchungen.length ? `<div class="fzGrau">Das sind die neuesten ${u.buchungen.length} von ${u.anzahl}.</div>` : ""}</div></div>`).join("")}</div>` : ""}${kurve(d.vorschau)}`;
+  }
+  function kalender(d) {
+    if (!d.kommend.length) return "";
+    const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`, heute = iso(new Date());
+    const t = new Date(); t.setHours(12, 0, 0, 0); t.setDate(t.getDate() - (t.getDay() + 6) % 7);
+    let felder = "";
+    for (let i = 0; i < 35; i++, t.setDate(t.getDate() + 1)) {
+      const k = iso(t), da = d.kommend.filter(x => x.tag === k);
+      felder += `<div class="${k < heute ? "vorbei" : k === heute ? "heute" : ""}" title="${esc(da.map(x => x.name + " " + euro(x.cent)).join(", "))}">${t.getDate()}<br>${da.some(x => x.cent > 0) ? '<i class="fzEin"></i>' : ""}${da.some(x => x.cent < 0) ? '<i class="fzAus"></i>' : ""}</div>`;
+    }
+    return `<div class="fzK"><h3>Was als Nächstes kommt</h3><div class="fzLeg"><span><i class="fzEin"></i>Eingang</span><span><i class="fzAus"></i>Abbuchung</span></div>
+      <div class="fzKal">${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map(x => `<span>${x}</span>`).join("")}${felder}</div>
+      ${d.kommend.map(x => `<div class="fzZeile"><span class="n">${esc(x.name)}<small>etwa am ${tag(x.tag)}</small></span><span class="b ${x.cent > 0 ? "fzGut" : ""}">${euro(x.cent)}</span></div>`).join("")}</div>`;
+  }
+  function verlauf(d) {
+    const v = (Z.jahr && d.verlauf_alle.filter(m => m.monat.startsWith(Z.jahr))) || d.verlauf, max = Math.max(1, ...v.flatMap(m => [m.ein, m.aus])), an = v.find(m => m.monat === Z.saeule) || v[v.length - 1];
+    const jahre = [...new Set(d.monate.map(m => m.slice(0, 4)))].sort().reverse();
+    const voll = v.filter(m => !m.teil), ein = voll.reduce((s, m) => s + m.ein, 0), quote = Z.jahr ? (ein ? Math.round(100 * (ein - voll.reduce((s, m) => s + m.aus, 0)) / ein) : null) : d.sparquote;
+    return `${d.jahre.length > 1 ? `<select id="fzJahr" aria-label="Zeitraum"><option value="">Letzte 12 Monate</option>${d.jahre.map(j => `<option ${j.jahr === Z.jahr ? "selected" : ""}>${j.jahr}</option>`).join("")}</select>` : ""}<div class="fzK fzHeld">${quote === null ? '<div class="klein">Sobald ein ganzer Monat da ist, siehst du hier, wie viel übrig bleibt.</div>' : `<div class="klein">${quote < 0 ? "Mehr ausgegeben als eingenommen" : "Von deinen Einnahmen bleiben übrig"}</div><div class="gross">${Math.abs(quote)} %</div><div class="klein">Gerechnet über alle vollständigen Monate</div>`}</div>
+      <div class="fzK"><h3>Einnahmen und Ausgaben</h3><div class="fzLeg"><span><i class="fzEin"></i>Einnahmen</span><span><i class="fzAus"></i>Ausgaben</span></div>
+      <div class="fzSaeulen">${v.map(m => `<button data-s="${m.monat}" class="${m === an ? "an" : ""}" aria-label="${monat(m.monat)}: Einnahmen ${euro(m.ein)}, Ausgaben ${euro(m.aus)}"><i class="fzEin" style="height:${m.ein / max * 94}%"></i><i class="fzAus" style="height:${m.aus / max * 94}%"></i></button>`).join("")}</div><div class="fzUnter">${v.map(m => `<span>${kurz(m.monat)}</span>`).join("")}</div>
+      <div id="fzWert" role="status" style="margin-top:12px"><b>${monat(an.monat)}</b>${an.teil ? ' <span class="fzGrau">(nicht vollständig)</span>' : ""}<br>Einnahmen ${euro(an.ein)}, Ausgaben ${euro(an.aus)}<br>${an.ein - an.aus < 0 ? `<span class="fzWarn">${euro(an.aus - an.ein)} mehr ausgegeben</span>` : `<span class="fzGut">${euro(an.ein - an.aus)} übrig</span>`}</div>
+      <details style="margin-top:12px"><summary style="min-height:32px;cursor:pointer">Als Tabelle zeigen</summary><table><tr><th>Monat</th><th>Ein</th><th>Aus</th><th>Übrig</th></tr>${[...v].reverse().map(m => `<tr><td>${kurz(m.monat)} ${m.monat.slice(2, 4)}${m.teil ? "*" : ""}</td><td>${euro(m.ein)}</td><td>${euro(m.aus)}</td><td>${euro(m.ein - m.aus)}</td></tr>`).join("")}</table><div class="fzGrau">* nicht vollständig</div></details></div>
+      ${d.jahre.length > 1 ? `<div class="fzK"><h3>Jahre im Vergleich</h3><table><tr><th>Jahr</th><th>Ein</th><th>Aus</th><th>Übrig</th></tr>${d.jahre.map(j => `<tr><td>${j.jahr}${j.monate < 12 ? "*" : ""}</td><td>${euro(j.ein)}</td><td>${euro(j.aus)}</td><td>${euro(j.ein - j.aus)}</td></tr>`).join("")}</table>${d.jahre.some(j => j.monate < 12) ? '<div class="fzGrau">* nicht alle Monate vorhanden</div>' : ""}</div>` : ""}
+      ${d.luecken.length ? `<div class="fzK"><h3>Hier fehlen noch Umsätze</h3>${d.luecken.map(l => `<div class="fzZeile"><span class="n">${esc(l)}</span></div>`).join("")}<div class="fzGrau">Lies für diese Zeit noch Kontoauszüge ein, dann stimmt auch der Vergleich.</div></div>` : ""}
+      <div class="fzK"><h3>Spenden</h3>${d.spenden.map(s => `<div class="fzZeile"><span class="n"><b>${s.jahr}</b></span><span class="b">${euro(s.cent)}</span></div>${s.wer.map(w => `<div class="fzZeile"><span class="n">${esc(w.name)}<small>${w.anzahl} ${w.anzahl === 1 ? "Spende" : "Spenden"}</small></span><span class="b">${euro(w.cent)}</span></div>`).join("")}<div class="fzKn" style="margin:10px 0"><button data-x="spenden" data-j="${s.jahr}">Spenden ${s.jahr} als Liste</button></div>`).join("") || '<div class="fzGrau">Noch keine erkannt. Ordne Buchungen unter „Umsätze“ der Kategorie „Spenden &amp; Gemeinde“ zu.</div>'}
+      <div class="fzGrau">Praktisch für die Steuer. Die Liste ersetzt keine Spendenbescheinigung.</div></div>
+      <div class="fzK"><h3>Umsätze für Excel</h3><div class="fzKn">${jahre.map(j => `<button data-x="umsaetze" data-j="${j}">Alle Umsätze ${j}</button>`).join("")}</div><p class="fzGrau" style="margin-bottom:0">Die gespeicherte Datei ist nicht verschlüsselt. Bewahre sie gut auf.</p></div>`;
+  }
+  function vertraege(d) {
+    if (Z.brief) return `<div class="fzK"><h3>Kündigung für ${esc(Z.brief.name)}</h3><p class="fzGrau">Ergänze die Stellen in eckigen Klammern. Watson schickt nichts ab, das machst du selbst.</p>
+      <textarea id="fzBrief" aria-label="Kündigungsschreiben">${esc(Z.brief.text)}</textarea><div class="fzKn" style="margin-top:10px"><button class="primary" data-f="kopieren">Text kopieren</button><button data-f="briefzu">Zurück</button></div></div>`;
+    const zeile = v => `<button class="fzZeile" data-v="${esc(v.id)}" aria-expanded="${Z.offen === v.id}"><span class="n">${esc(v.name)}<small>${esc(v.kategorie)} · ${esc(v.rhythmus)}${v.aktiv ? ` · nächste Abbuchung etwa ${tag(v.naechste)}` : " · keine neue Abbuchung"}</small>${v.vorher ? `<small class="fzWarn">Teurer geworden: vorher ${euro(v.vorher)}</small>` : ""}${v.frist ? `<small>Kündigen bis ${tag(v.frist)}</small>` : ""}</span><span class="b">${euro(v.cent)}</span></button>` +
+      (Z.offen === v.id ? `<div class="fzMehr"><label>Kündigen bis spätestens<br><input type="date" id="fzFrist" value="${esc(v.frist)}"></label><div class="fzKn">
+        <button data-f="frist">Frist speichern</button>${v.frist ? '<button data-f="erinnern">Im Kalender erinnern</button>' : ""}<button class="primary" data-f="kuendigen">Kündigung schreiben</button><button data-f="weg">Das ist kein Vertrag</button></div></div>` : "");
+    const an = d.vertraege.filter(v => v.aktiv), aus = d.vertraege.filter(v => !v.aktiv);
+    return `<div class="fzK fzHeld"><div class="klein">Feste Kosten im Monat, etwa</div><div class="gross">${euro(d.fix_pro_monat)}</div><div class="klein">${an.length} ${an.length === 1 ? "laufender Vertrag" : "laufende Verträge"}, im Jahr etwa ${euro(d.fix_pro_monat * 12)}</div></div>
+      <div class="fzK"><h3>Laufende Verträge</h3>${an.map(zeile).join("") || '<div class="fzGrau">Noch keine erkannt. Für monatliche Verträge braucht Watson drei Abbuchungen, für jährliche zwei.</div>'}</div>
+      ${aus.length ? `<div class="fzK"><h3>Vermutlich beendet</h3>${aus.map(zeile).join("")}</div>` : ""}${kalender(d)}`;
+  }
+  function sparziele(d) {
+    return `<div class="fzK"><h3>Sparziele</h3>${d.ziele.map(z => `<button class="fzZeile" data-z="${esc(z.id)}" aria-expanded="${Z.offen === z.id}"><span class="n">${esc(z.name)}<small>${z.gespart >= z.ziel ? "🎉 Geschafft!" : z.pro_monat ? `${euro(z.pro_monat)} im Monat bis ${tag(z.bis)}` : `noch ${euro(z.ziel - z.gespart)}`}</small><span class="fzBalken" style="display:block"><i style="width:${Math.min(100, z.gespart / z.ziel * 100)}%"></i></span></span><span class="b">${euro(z.gespart)}<br><small class="fzGrau">von ${euro(z.ziel)}</small></span></button>` +
+      (Z.offen === z.id ? `<div class="fzMehr"><div class="fzKn"><input id="fzPlus" inputmode="decimal" placeholder="Betrag in Euro" aria-label="Betrag in Euro" style="flex:1 1 120px"><button class="primary" data-f="zplus">Dazulegen</button><button data-f="zminus">Herausnehmen</button></div><div class="fzKn"><button data-f="zweg" class="fzWarn">Ziel löschen</button></div></div>` : "")).join("") || '<div class="fzGrau">Noch kein Ziel. Wofür möchtest du sparen?</div>'}</div>
+      <div class="fzK"><h3>Neues Sparziel</h3><div class="fzKn"><input id="fzZn" type="text" maxlength="60" placeholder="Wofür? Zum Beispiel Urlaub" aria-label="Wofür" style="flex:1 1 100%"><input id="fzZb" inputmode="decimal" placeholder="Wie viel Euro" aria-label="Wie viel Euro" style="flex:1 1 120px"><label style="flex:1 1 150px">Bis wann (freiwillig)<br><input id="fzZd" type="date" style="width:100%"></label><button class="primary" data-f="ziel" style="flex:1 1 100%">Ziel anlegen</button></div>
+      <p class="fzGrau" style="margin-bottom:0">Watson führt nur Buch. Dein Geld bleibt, wo es ist.</p></div>`;
+  }
+  function budgets(d) {
+    return `<div class="fzK"><h3>Budgets im ${monat(d.monat)}</h3>${d.budgets.map(b => `<div class="fzZeile"><span class="n">${esc(b.kategorie)}<small class="${b.benutzt > b.grenze ? "fzWarn" : ""}">${b.benutzt > b.grenze ? euro(b.benutzt - b.grenze) + " zu viel" : euro(b.grenze - b.benutzt) + " übrig"}</small><span class="fzBalken" style="display:block"><i class="${b.benutzt > b.grenze ? "zuviel" : ""}" style="width:${Math.min(100, b.benutzt / b.grenze * 100)}%"></i></span></span><span class="b">${euro(b.benutzt)}<br><small class="fzGrau">von ${euro(b.grenze)}</small></span><button data-bweg="${esc(b.kategorie)}" aria-label="Budget für ${esc(b.kategorie)} löschen" style="min-width:44px;min-height:44px;padding:0">✕</button></div>`).join("") || '<div class="fzGrau">Noch kein Budget. Leg fest, wie viel du im Monat höchstens ausgeben willst.</div>'}</div>
+      <div class="fzK"><h3>Budget festlegen</h3><div class="fzKn"><select id="fzBk" aria-label="Kategorie" style="flex:1 1 180px">${d.kategorien_liste.slice(0, -2).map(k => `<option>${esc(k)}</option>`).join("")}</select><input id="fzBb" inputmode="decimal" placeholder="Euro im Monat" aria-label="Euro im Monat" style="flex:1 1 130px"><button class="primary" data-f="budget">Speichern</button></div></div>${sparziele(d)}`;
+  }
+  function buchungen(d) {
+    const s = Z.suche.toLowerCase(), l = d.buchungen.filter(b => (!Z.kat || b.kat === Z.kat) && (!s || (b.wer + " " + b.zweck + " " + b.kauf.join(" ")).toLowerCase().includes(s)));
+    return `<div class="fzK"><div class="fzKn"><input id="fzSuche" type="text" placeholder="Suchen" aria-label="Buchungen durchsuchen" value="${esc(Z.suche)}" style="flex:1 1 150px"><select id="fzKat" aria-label="Kategorie" style="flex:1 1 150px"><option value="">Alle Kategorien</option>${[...new Set(d.buchungen.map(b => b.kat))].sort().map(k => `<option ${k === Z.kat ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></div>
+      <div style="margin-top:8px">${l.map((b, i) => `<button class="fzZeile" data-b="${i}" aria-expanded="${Z.offen === "b" + i}"><span class="n">${esc(b.wer)}<small>${tag(b.tag)} · ${esc(b.kat)}${b.kauf.length ? " · " + esc(b.kauf[0].slice(0, 40)) + (b.kauf.length > 1 ? ` und ${b.kauf.length - 1} mehr` : "") : ""}</small></span><span class="b ${b.cent > 0 ? "fzGut" : ""}">${euro(b.cent)}</span></button>` +
+        (Z.offen === "b" + i ? `<div class="fzMehr">${details(b)}${b.cent < 0 ? `<label>Gehört zu<br><select data-neu="${esc(b.wer)}">${d.kategorien_liste.map(k => `<option ${k === b.kat ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></label><div class="fzGrau">Gilt für alle Buchungen von „${esc(b.wer)}“.</div>` : ""}</div>` : "")).join("") || '<div class="fzGrau">Nichts gefunden.</div>'}</div></div>`;
+  }
+
+  // o: {ruf(was, daten), datei(File), ja(text), oeffnen(url), speichern(art, jahr) -> Meldung}
+  window.finanzenZeigen = async (m, o) => {
+    if (!document.getElementById("fzCss")) document.head.insertAdjacentHTML("beforeend", `<style id="fzCss">${css}</style>`);
+    const neu = () => window.finanzenZeigen(m, o);
+    const d = await o.ruf("stand", {monat: Z.monat});
+    if (d.error) { m.innerHTML = `<div class="fz"><div class="fzK fzWarn">${esc(d.error)}</div></div>`; return; }
+    const info = Z.meldung || Z.liste ? `<div class="fzK" role="status">${esc(Z.meldung)}${(Z.liste || []).map(x => `<div class="fzZeile"><span class="n">${esc(x.name)}<small class="fzWarn">${esc(x.text)}</small></span></div>`).join("")}</div>` : ""; Z.meldung = ""; Z.liste = null;
+    const wahl = '<input type="file" id="fzDatei" multiple accept=".csv,.pdf,.zip,application/zip,application/x-zip-compressed,application/pdf,text/csv,text/comma-separated-values,application/vnd.ms-excel,text/plain" style="display:none">';
+    if (d.leer) m.innerHTML = `<div class="fz">${info}${anleitung}${wahl}</div>`;
+    else {
+      Z.monat = d.monat;
+      const alt = d.alt_tage > 14 ? `<div class="fzK">Deine letzte Buchung ist vom ${tag(d.bis)}. Lies eine neue Umsatz-Datei ein, damit alles stimmt.</div>` : "";
+      const R = {start, vertraege, budgets, verlauf, buchungen};
+      m.innerHTML = `<div class="fz">${info}${alt}<div class="fzKopf"><select id="fzMonat" aria-label="Monat">${d.monate.map(x => `<option value="${x}" ${x === d.monat ? "selected" : ""}>${monat(x)}</option>`).join("")}</select><button data-f="datei" class="primary" style="min-height:44px">Dateien einlesen</button></div>
+        <div class="fzReiter">${[["start", "Übersicht"], ["vertraege", "Verträge"], ["budgets", "Planen"], ["verlauf", "Verlauf"], ["buchungen", "Umsätze"]].map(([k, n]) => `<button data-r="${k}" class="${k === Z.reiter ? "an" : ""}">${n}</button>`).join("")}</div>
+        ${R[Z.reiter](d)}<details class="fzK"><summary style="min-height:32px;cursor:pointer">Hilfe und Daten löschen</summary><div style="margin-top:12px">${anleitung}</div><p class="fzGrau">Umsätze vom ${tag(d.von)} bis ${tag(d.bis)}. Sie sind nicht in Watsons Sicherung enthalten.</p><button data-f="loeschen" class="fzWarn" style="min-height:44px">Alle Finanz-Daten löschen</button></details>${wahl}</div>`;
+    }
+    const $ = s => m.querySelector(s), alle = (s, f) => m.querySelectorAll(s).forEach(f);
+    const tun = async (was, daten, gut) => { const r = await o.ruf(was, daten); Z.meldung = r.error || gut || ""; if (!r.error) return neu(), r; neu(); return null; };
+    alle('[data-f="datei"]', b => b.onclick = () => $("#fzDatei").click());
+    $("#fzDatei").onchange = async e => {
+      const dateien = [...e.target.files]; if (!dateien.length) return;
+      const viele = dateien.length > 1, schlecht = []; let amazon = 0, passt = 0, neue = 0, gut = 0, vorgemerkt = 0, unlesbar = 0, konto = "";
+      for (const [i, f] of dateien.entries()) {
+        alle('[data-f="datei"]', b => { b.disabled = true; b.textContent = viele ? `${i + 1} von ${dateien.length} …` : "Wird gelesen …"; });
+        let r; try { r = f.size > 5e6 ? {error: "Die Datei ist größer als 5 MB."} : await o.datei(f); } catch (x) { r = {error: "Die Datei konnte nicht übertragen werden. Bitte noch einmal versuchen."}; }
+        if (r.error) schlecht.push({name: f.name, text: r.error});
+        else { gut++; neue += r.neu; vorgemerkt += r.vorgemerkt; unlesbar += r.unlesbar; konto = r.konto; if (r.amazon != null) { amazon += r.amazon; passt = r.zugeordnet; } }
+      }
+      Z.meldung = !gut ? (viele ? "Keine Datei konnte gelesen werden:" : schlecht[0].text) :
+        (viele ? `✓ ${gut} von ${dateien.length} Dateien gelesen. ` : "✓ ") + (amazon ? `${amazon} Amazon-Bestellungen gelesen, ${passt} ${passt === 1 ? "Buchung" : "Buchungen"} zugeordnet. ` : "") + (amazon && !neue && gut === 1 ? "" : neue ? `${neue} neue Buchungen${viele ? "" : ` (${konto})`}.` : "Alles war schon da, keine neuen Buchungen.") + (vorgemerkt ? ` ${vorgemerkt} vorgemerkte kommen beim nächsten Mal dazu.` : "") + (unlesbar ? ` ${unlesbar} Zeilen konnte ich nicht lesen.` : "") + (schlecht.length ? " Nicht übernommen:" : "");
+      Z.liste = viele && schlecht.length ? schlecht : null;
+      if (neue) { Z.monat = ""; Z.reiter = "start"; }
+      neu();
+    };
+    if (d.leer) return;
+    $("#fzMonat").onchange = e => { Z.monat = e.target.value; Z.offen = ""; neu(); };
+    alle("[data-r]", b => b.onclick = () => { Z.reiter = b.dataset.r; Z.offen = ""; Z.brief = null; Z.kat = Z.suche = ""; neu(); });
+    alle("[data-kat]", b => b.onclick = () => { Z.reiter = "buchungen"; Z.kat = b.dataset.kat; Z.suche = ""; neu(); });
+    alle("[data-v]", b => b.onclick = () => { Z.offen = Z.offen === b.dataset.v ? "" : b.dataset.v; neu(); });
+    alle("[data-b]", b => b.onclick = () => { Z.offen = Z.offen === "b" + b.dataset.b ? "" : "b" + b.dataset.b; neu(); });
+    alle("[data-was]", b => b.onclick = () => {
+      const z = b.parentNode.querySelector(".fzDahinter"); z.hidden = !z.hidden;
+      b.setAttribute("aria-expanded", String(!z.hidden)); b.querySelector(".fzAuf").textContent = z.hidden ? "Ansehen" : "Schließen";
+    });
+    alle("[data-neu]", s => s.onchange = () => { Z.offen = ""; tun("kategorie", {wer: s.dataset.neu, kategorie: s.value}, "✓ Gemerkt."); });
+    alle("[data-bweg]", b => b.onclick = () => tun("budget", {kategorie: b.dataset.bweg, betrag: ""}));
+    if ($("#fzKat")) $("#fzKat").onchange = e => { Z.kat = e.target.value; Z.offen = ""; neu(); };
+    if ($("#fzSuche")) $("#fzSuche").onchange = e => { Z.suche = e.target.value; Z.offen = ""; neu(); };
+    alle("[data-ok]", b => b.onclick = () => tun("hinweis_ok", {id: b.dataset.ok}));
+    if ($("#fzJahr")) $("#fzJahr").onchange = e => { Z.jahr = e.target.value; Z.saeule = ""; neu(); };
+    alle("[data-s]", b => b.onclick = () => { Z.saeule = b.dataset.s; neu(); });
+    alle("[data-z]", b => b.onclick = () => { Z.offen = Z.offen === b.dataset.z ? "" : b.dataset.z; neu(); });
+    alle("[data-x]", b => b.onclick = async () => { b.disabled = true; try { Z.meldung = await o.speichern(b.dataset.x, b.dataset.j); } catch (x) { Z.meldung = "Speichern hat nicht geklappt. Bitte noch einmal versuchen."; } neu(); });
+    const knopf = (n, f) => { const b = $(`[data-f="${n}"]`); if (b) b.onclick = f; };
+    knopf("budget", () => tun("budget", {kategorie: $("#fzBk").value, betrag: $("#fzBb").value}));
+    knopf("ziel", async () => { const r = await o.ruf("ziel", {name: $("#fzZn").value, ziel: $("#fzZb").value, bis: $("#fzZd").value}); if (r.error) { let f = $("#fzZf"); if (!f) { $('[data-f="ziel"]').insertAdjacentHTML("afterend", '<div id="fzZf" class="fzWarn" role="alert"></div>'); f = $("#fzZf"); } f.textContent = r.error; } else { Z.meldung = "✓ Ziel angelegt."; neu(); } });
+    knopf("zplus", () => tun("ziel_dazu", {id: Z.offen, betrag: $("#fzPlus").value}));
+    knopf("zminus", () => tun("ziel_dazu", {id: Z.offen, betrag: "-" + $("#fzPlus").value.replace(/^\s*-/, "")}));
+    knopf("zweg", async () => { if (await o.ja("Dieses Sparziel löschen?")) { const id = Z.offen; Z.offen = ""; tun("ziel_weg", {id}); } });
+    knopf("frist", () => tun("vertrag", {id: Z.offen, frist: $("#fzFrist").value}, "✓ Frist gespeichert."));
+    knopf("weg", () => tun("vertrag", {id: Z.offen, weg: true}, "✓ Wird nicht mehr als Vertrag gezeigt."));
+    knopf("kuendigen", async () => { const r = await o.ruf("kuendigung", {id: Z.offen}); if (r.error) Z.meldung = r.error; else Z.brief = r; neu(); });
+    knopf("erinnern", async () => { const r = await o.ruf("erinnerung", {id: Z.offen}); if (r.error) { Z.meldung = r.error; neu(); } else o.oeffnen(r.link); });
+    knopf("briefzu", () => { Z.brief = null; neu(); });
+    knopf("kopieren", async e => { const t = $("#fzBrief"); let ok = true; try { await navigator.clipboard.writeText(t.value); } catch (x) { t.select(); ok = document.execCommand("copy"); } e.target.textContent = ok ? "✓ kopiert" : "Bitte markieren und kopieren"; });
+    knopf("loeschen", async () => { if (await o.ja("Alle eingelesenen Umsätze, Budgets, Sparziele und Fristen in Watson löschen? Dein Konto bei der DKB bleibt unverändert.")) { Z.monat = ""; Z.reiter = "start"; Z.jahr = ""; tun("loeschen", {}, "✓ Alle Finanz-Daten sind gelöscht."); } });
+  };
+})();

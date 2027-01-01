@@ -208,3 +208,16 @@ def test_walter_schlaegt_nach():
     assert ws._nachschlagen("Was ist 12 mal 12?") == "" or "Bibel" not in ws._nachschlagen("Was ist 12 mal 12?")
     assert "_nachschlagen" in inspect.getsource(ws.Api._lokal_zuerst)
     assert "bibel.TOOL" in inspect.getsource(ws.Api._ask_tools)
+
+
+def test_ohne_ollama_keine_wartezeit(monkeypatch):
+    """Lief Ollama nicht, wartete Windows 2 s auf die Absage – vor jeder einzelnen Antwort (31.12.2026)."""
+    import socket
+    import time
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        frei = s.getsockname()[1]
+    monkeypatch.setattr(lg, "ADRESSE", f"http://127.0.0.1:{frei}")
+    start = time.time()
+    assert lg.mit_notfall(["a"], {}) == ["a"]
+    assert time.time() - start < 1

@@ -75,7 +75,7 @@ def test_umwandeln_ohne_werkzeuge_erwaehnt_keine():
 
 
 def test_antwort_lesen_text_und_werkzeug():
-    assert claude_code.antwort_lesen("Hallo Jim.") == {"role": "assistant", "content": "Hallo Jim.", "tool_calls": []}
+    assert claude_code.antwort_lesen("Hallo Ben.") == {"role": "assistant", "content": "Hallo Ben.", "tool_calls": []}
     msg = claude_code.antwort_lesen('Moment.\n<werkzeug>{"name": "uhrzeit", "arguments": {"ort": "Rom"}}</werkzeug>')
     assert msg["content"] == "Moment."
     [aufruf] = msg["tool_calls"]
@@ -95,8 +95,8 @@ def test_nachricht_ruft_claude_sicher_auf(cfg, tmp_path, monkeypatch):
     m = {}
     msg, benutzt = claude_code.nachricht("claude-code/opus", [{"role": "system", "content": "Du bist Watson."},
                                                              {"role": "user", "content": "Hallo"}],
-                                         starten=lauf("Hallo Jim!", merken=m))
-    assert msg["content"] == "Hallo Jim!" and benutzt == "claude-code/opus"
+                                         starten=lauf("Hallo Ben!", merken=m))
+    assert msg["content"] == "Hallo Ben!" and benutzt == "claude-code/opus"
     a = m["args"]
     assert a[0] == "C:/fake/claude.exe" and "-p" in a
     assert a[a.index("--tools") + 1] == ""                       # Claude Code darf selbst NICHTS am PC tun
@@ -157,7 +157,7 @@ def lauf_strom(auslastung, zuruecksetzen_in=3600, merken=None):
             {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "unifiedWindows": {
                 "five_hour": {"utilization": auslastung, "resetsAt": time.time() + zuruecksetzen_in, "status": "allowed"},
                 "seven_day": {"utilization": 0.10, "resetsAt": time.time() + 86400, "status": "allowed"}}}},
-            {"type": "result", "subtype": "success", "is_error": False, "result": "Hallo Jim!"}]
+            {"type": "result", "subtype": "success", "is_error": False, "result": "Hallo Ben!"}]
         return subprocess.CompletedProcess(args, 0, "\n".join(json.dumps(z) for z in zeilen), "")
     return starten
 
@@ -166,7 +166,7 @@ def test_strom_ausgabe_und_kontingent_fast_leer(cfg):
     m = {}
     msg, _ = claude_code.nachricht("claude-code/sonnet", [{"role": "user", "content": "Hi"}],
                                    starten=lauf_strom(0.96, merken=m))
-    assert msg["content"] == "Hallo Jim!"
+    assert msg["content"] == "Hallo Ben!"
     a = m["args"]
     assert a[a.index("--output-format") + 1] == "stream-json" and "--verbose" in a
     assert claude_code.fast_leer() is True
@@ -207,12 +207,12 @@ class _FakeProzess:
 
 def test_satz_fuer_satz_waehrend_claude_schreibt(cfg):
     m, gehoert = {}, []
-    stuecke = ["Hallo Jim. Heute ", "ist ein schöner Tag! ", "Bis bald."]
+    stuecke = ["Hallo Ben. Heute ", "ist ein schöner Tag! ", "Bis bald."]
     msg, _ = claude_code.nachricht(
         "claude-code/sonnet", [{"role": "user", "content": "Hi"}], satz_cb=gehoert.append,
         oeffnen=lambda args, **kw: _FakeProzess(args, stuecke, "".join(stuecke), m))
-    assert gehoert == ["Hallo Jim.", "Heute ist ein schöner Tag!"]     # der letzte Satz kommt mit der fertigen Antwort
-    assert msg["content"] == "Hallo Jim. Heute ist ein schöner Tag! Bis bald."
+    assert gehoert == ["Hallo Ben.", "Heute ist ein schöner Tag!"]     # der letzte Satz kommt mit der fertigen Antwort
+    assert msg["content"] == "Hallo Ben. Heute ist ein schöner Tag! Bis bald."
     assert "--include-partial-messages" in m["args"] and "Hi" in m["eingabe"]
 
 
@@ -220,7 +220,7 @@ def test_ohne_satz_rueckruf_wie_bisher(cfg):
     m = {}
     msg, _ = claude_code.nachricht("claude-code/sonnet", [{"role": "user", "content": "Hi"}],
                                    starten=lauf_strom(0.1, merken=m))
-    assert "--include-partial-messages" not in m["args"] and msg["content"] == "Hallo Jim!"
+    assert "--include-partial-messages" not in m["args"] and msg["content"] == "Hallo Ben!"
 
 
 def test_werkzeug_im_strom_wird_nicht_gesprochen(cfg):

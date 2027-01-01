@@ -1,7 +1,7 @@
-"""Walter-Fassung (21.12.2026, Wunsch Jim): die Lutherbibel 1912 in heutigem Deutsch, im Stil einer wortgetreuen,
+"""Walter-Fassung (21.12.2026, Wunsch des Nutzers): die Lutherbibel 1912 in heutigem Deutsch, im Stil einer wortgetreuen,
 würdigen Bibel (wie die Schlachter 2000) – aber NUR aus der gemeinfreien Luther 1912 gemacht, nie aus der Schlachter.
 
-Kapitel für Kapitel schreibt Claude Code (Jims Abo) um; jeder Vers wird geprüft (alle Verse da? Länge plausibel?
+Kapitel für Kapitel schreibt Claude Code (Bens Abo) um; jeder Vers wird geprüft (alle Verse da? Länge plausibel?
 Zahlen erhalten?). Fehlerhafte Kapitel werden einmal neu gemacht, sonst bleiben sie offen und kommen später dran.
 Ergebnis: DATEN/bibel_modern/<BUCH>.txt im selben Zeilenformat wie die anderen Bibeln ("JOH 3:16 Text").
 """
@@ -250,7 +250,7 @@ Eine Lesehilfe – der Originaltext steht bei {h.escape(namen.name())} zum Vergl
     return ziel
 
 
-GRENZE = float(os.environ.get("BIBEL_GRENZE") or 0.70)   # ab hier kein neues Buch (eins braucht bis ~10 %); Jim darf höher stellen
+GRENZE = float(os.environ.get("BIBEL_GRENZE") or 0.70)   # ab hier kein neues Buch (eins braucht bis ~10 %); Ben darf höher stellen
 
 
 def warten_falls_noetig(daten=None, protokoll=print, schlafen=time.sleep):

@@ -1,4 +1,4 @@
-"""Drei Prüfer mit eigener Rolle vor jedem Selbst-Einbau (25.12.2026, Wunsch Jim)."""
+"""Drei Prüfer mit eigener Rolle vor jedem Selbst-Einbau (25.12.2026, Wunsch des Nutzers)."""
 import json
 import types
 

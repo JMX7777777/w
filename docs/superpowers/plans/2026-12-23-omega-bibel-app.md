@@ -18,7 +18,7 @@
 - Walter (`C:\Users\NAME\Code\watson`, installiert in `AppData\Local\Programs\Watson`) bleibt unverändert, außer Task 11.
 - Server hört nur auf 127.0.0.1; ohne gültigen Einmal-Schlüssel/Sitzungs-Cookie 401.
 - Lizenzen: Code GPL v3; Omega-Bibel und eigene Übersetzungen CC BY-SA 4.0; CC BY/CC BY-SA-Quellen namentlich nennen (QUELLEN.md + „Über“-Seite).
-- Kein GitHub-Upload ohne Jims ausdrückliches Ja.
+- Kein GitHub-Upload ohne Bens ausdrückliches Ja.
 - Alles UTF-8; Pfade mit Leerzeichen müssen funktionieren.
 - Python im Projekt: `C:\Users\NAME\Code\omega-bibel\.venv` (eigene venv, ARM64-Windows).
 
@@ -247,4 +247,4 @@ def test_unbekannte_aktion_404(): ...
 ### Task 11: Abschluss
 
 - [ ] **Step 1:** Ganze Testreihe beider Projekte grün; `tools/pruefen.py` → 0 Funde.
-- [ ] **Step 2:** Jim die App zeigen; GitHub-Upload (neues Repo `omega-bibel`) nur nach seinem Ja.
+- [ ] **Step 2:** Ben die App zeigen; GitHub-Upload (neues Repo `omega-bibel`) nur nach seinem Ja.
