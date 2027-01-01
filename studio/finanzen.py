@@ -39,6 +39,7 @@ EINKOMMEN = ["Gehalt", "Kindergeld", "Lohnersatz"]            # nur das sind Ein
 SPARBANKEN = {"30520000", "30520037"}                            # Renault Bank direkt: nur Tages- und Festgeld, kein Girokonto
 ANDERES = "Andere Eingänge"
 EINGANG_LISTE = [*EINKOMMEN, "Umbuchung", "Sparen", "Erstattung", ANDERES, *AUSGABEN[:-1]]      # eine Ausgaben-Kategorie heißt hier: Geld zurück
+EINGANG_KURZ = [*EINKOMMEN, "Umbuchung", "Sparen", "Gesundheit", "Erstattung", ANDERES]      # nur danach wird gefragt
 KEIN_VERTRAG = {"Lebensmittel", "Essen gehen", "Bargeld", *NICHT_GEZAEHLT}
 
 # (Kategorie, Richtung: "ein"/"aus"/"" = beide, Muster) – die erste passende Regel gilt
@@ -1206,7 +1207,7 @@ def stand(monat=None, heute=None):
             "pro_tag": frei // tage if frisch and frei and frei > 0 else None, "kommend": _kommend(vertraege, eingaenge, heute),
             "ziele": _ziele(d, heute), "spenden": _spenden(b), "unsortiert": _unsortiert(d, b, schon), "vorschlaege": _vorschlag_karten(d, vorschlaege), "kaeufe": _kaeufe(d, b), "haus": _haus(d, b), "gemerkt": _gemerkt(d),
             "konten": _konten(d), "zusammen": _kontostand(d, True)[0], "budget_liste": AUSGABEN, "monate": monate, "von": b[0]["tag"], "bis": b[-1]["tag"], "alt_tage": (heute - datetime.date.fromisoformat(b[-1]["tag"])).days,
-            "einnahmen": sum(map(_ein, im)), "haushalt": d["haushalt"], "arzt": _arzt(b), "eingang_liste": EINGANG_LISTE, "eingaenge_offen": _eingaenge_offen(d, b),
+            "einnahmen": sum(map(_ein, im)), "haushalt": d["haushalt"], "arzt": _arzt(b), "eingang_liste": EINGANG_KURZ, "eingaenge_offen": _eingaenge_offen(d, b),
             "einkommen": sorted(({"name": k, "cent": c} for k in EINKOMMEN if (c := sum(x["cent"] for x in im if x["kat"] == k))), key=lambda x: -x["cent"]),
             "andere_eingaenge": sum(x["cent"] for x in im if x["cent"] > 0 and x["kat"] not in EINKOMMEN + AUSGABEN),
             "eigene_bewegung": {"weg": -sum(c for c in eigen if c < 0), "zurueck": sum(c for c in eigen if c > 0)},

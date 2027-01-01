@@ -74,7 +74,7 @@ def test_arbeitgeber_wird_auch_ohne_das_wort_gehalt_erkannt(ordner):
 def test_unklare_eingaenge_werden_gefragt_und_gemerkt(ordner):
     s = lies(LOHN, zeile("04.12.26", "Erika Fremd", "500,00", "Dez"), zeile("05.12.26", "Erika Fremd", "-20,00", "Kuchen"))
     assert [(u["wer"], u["anzahl"], u["cent"]) for u in s["eingaenge_offen"]] == [("Erika Fremd", 1, 50000)]
-    assert s["eingang_liste"][:3] == ["Gehalt", "Kindergeld", "Lohnersatz"]
+    assert s["eingang_liste"] == ["Gehalt", "Kindergeld", "Lohnersatz", "Umbuchung", "Sparen", "Gesundheit", "Erstattung", "Andere Eingänge"]      # kurz genug für das Handy
     f.eingang_setzen("Erika Fremd", "Gehalt")
     s = f.stand("2026-12", HEUTE)
     assert s["einnahmen"] == 250000 and s["eingaenge_offen"] == [] and kats(s)[("Erika Fremd", False)] == "Sonstiges"
