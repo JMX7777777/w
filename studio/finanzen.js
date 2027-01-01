@@ -54,6 +54,18 @@
 .fzGruppe{display:flex;align-items:center;gap:10px;flex:1 1 100%;padding-left:14px;border-left:3px solid var(--line)}.fzGruppe .n{flex:1;min-width:0;overflow-wrap:anywhere}.fzGruppe small{display:block;color:var(--muted);font-size:13px}.fzGruppe select{width:44%;min-height:44px}
 @media(max-width:480px){.fz .fzKopf select{flex:1 1 100%}.fz .fzKopf button{flex:1 1 auto;padding-left:8px;padding-right:8px;font-size:14px;white-space:nowrap}}
 .fz .fzKopf button.an{outline:2px solid var(--accent)}
+.fz .fzVersteckt{position:absolute;width:1px;min-height:0;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
+.fz button.fzWahl{min-height:44px;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;font-size:15px;color:var(--text)}.fzWahl span{min-width:0;overflow-wrap:anywhere}.fzGruppe .fzWahl{width:44%}.fzZu .fzWahl{width:100%}
+.fzBlatt{position:fixed;inset:0;z-index:90;max-width:none;justify-content:flex-end;align-items:center;gap:0;background:rgba(3,5,10,.6)}
+.fzBlatt>div{width:100%;max-width:560px;max-height:90vh;max-height:90dvh;display:flex;flex-direction:column;background:var(--bg2,var(--panel));color:var(--text);border-radius:24px 24px 0 0;padding:16px 16px calc(10px + env(safe-area-inset-bottom))}
+.fzBlattKopf{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.fzBlattKopf h3{margin:0;font-size:19px}
+.fzListe{min-height:0;overflow:auto;overscroll-behavior:contain}
+.fzEintrag{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}.fzEintrag:last-child{border-bottom:0}
+.fz .fzEintrag button{background:none;border:0;box-shadow:none;color:var(--text);min-height:52px;min-width:46px;padding:0}.fz .fzEintrag button.n{flex:1;min-width:0;text-align:left;font-size:17px;overflow-wrap:anywhere}.fz .fzEintrag button.an{color:var(--accentText,var(--accent));font-weight:700}
+.fzEintrag small{display:block;color:var(--muted);font-size:13px;font-weight:400}.fzEintrag svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.fz .fzEintrag button[data-eimer]{color:var(--err)}
+.fzEintrag.offen{padding:10px 0;gap:8px;flex-wrap:wrap}.fzEintrag.offen input{flex:1 1 170px;min-width:0}.fz .fzEintrag.offen button{min-height:46px;padding:0 16px;border-radius:12px;background:var(--panel2)}.fz .fzEintrag.offen button.primary{background:var(--accent);color:#fff}
+.fzNeu,.fzInfo,.fzBlattKopf{flex-shrink:0}.fzNeu{display:flex;gap:8px;margin:4px 0 8px}.fzNeu input{flex:1;min-width:0}.fzNeu button{white-space:nowrap}
+.fzInfo{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:12px;padding:8px 8px 8px 12px;min-height:48px;line-height:1.3;margin-bottom:6px}.fzInfo span{flex:1;min-width:0;overflow-wrap:anywhere}
 .fzKal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin-bottom:10px}
 .fzKal span{font-size:12px;color:var(--muted)}
 .fzKal div{min-height:42px;border-radius:10px;padding:5px 0;font-size:14px;background:var(--panel2)}
@@ -66,6 +78,7 @@
   const monat = m => new Date(m + "-15T12:00").toLocaleDateString("de-DE", {month: "long", year: "numeric"});
   const Z = {reiter: "start", monat: "", offen: "", suche: "", kat: "", brief: null, meldung: "", saeule: "", jahr: "", liste: null};
   const kurz = m => new Date(m + "-15T12:00").toLocaleDateString("de-DE", {month: "short"}).replace(".", "").slice(0, 3);
+  try { Z.reiter = sessionStorage.getItem("fzReiter") || "start"; } catch (e) { /* ohne Speicher beginnt es bei der Übersicht */ }
   let N = {};                                   // selbst vergebene Gruppen-Namen
   const G = k => N[k] ?? k;
   const ZEICHEN = {doppelt: "👀", hoch: "📈", teurer: "📈", frist: "⏰", budget: "🎯", minus: "⚠️", bank: "⚠️"};
@@ -86,13 +99,12 @@
   const details = b => `${b.kauf.length ? `<div><b>Gekauft:</b><ul style="margin:4px 0 0;padding-left:20px">${b.kauf.map(k => `<li>${esc(k)}</li>`).join("")}</ul></div>` : ""}<div>${b.zweck ? esc(b.zweck) : "Die Bank hat keinen Verwendungszweck mitgeschickt."}</div>
     ${b.notiz ? `<div><b>${esc(b.notiz)}</b></div>` : ""}<div class="fzGrau">${[b.bank && "über " + b.bank, b.art, b.konto].filter(Boolean).map(esc).join(" · ")}${b.auszug.length ? `<br>Steht im Kontoauszug vom ${tag(b.auszug[0])} bis ${tag(b.auszug[1])}` : ""}</div>`;
   // Bestellung ansehen, dazuschreiben was es war, und zuordnen: nur diese, alle mit demselben Zweck oder alle mit dem Namen
-  const MEHR = '<option value="+">+ Gruppe anlegen, ändern, löschen</option>';
-  const auswahl = (d, jetzt, leer) => `${leer ? `<option value="">${leer}</option>` : ""}${d.kategorien_liste.map(k => `<option value="${esc(k)}" ${k === jetzt ? "selected" : ""}>${esc(G(k))}</option>`).join("")}${MEHR}`;
+  const auswahl = (d, jetzt, leer) => `${leer ? `<option value="">${leer}</option>` : ""}${d.kategorien_liste.map(k => `<option value="${esc(k)}" ${k === jetzt ? "selected" : ""}>${esc(G(k))}</option>`).join("")}`;
   const bestellt = b => b.bestellung.map(n => `<div class="fzNr"><span>Bestellnummer</span><b>${esc(n)}</b><div class="fzKn"><a class="fzLink" href="https://www.amazon.de/gp/your-account/order-details?orderID=${encodeURIComponent(n)}" data-url>Bei Amazon ansehen</a><button data-nr="${esc(n)}">Nummer kopieren</button></div></div>`).join("") + (b.paypal ? `<div class="fzNr"><span>PayPal-Nummer der Bank</span><b>${esc(b.paypal)}</b><div class="fzGrau">Suche bei PayPal nach ${euro(-b.cent)}, kurz vor dem ${tag(b.tag)}.</div><div class="fzKn"><a class="fzLink" href="https://www.paypal.com/myaccount/activities/" data-url>Bei PayPal ansehen</a><button data-nr="${esc(b.paypal)}">Nummer kopieren</button></div></div>` : "");
   const bearbeiten = (b, d) => `${bestellt(b)}<div class="fzZu" data-id="${esc(b.id)}" data-wer="${esc(b.wer)}">
     <label>Was war das? (freiwillig)<br><input type="text" maxlength="120" data-notiz value="${esc(b.notiz)}" placeholder="Zum Beispiel Geschenk"></label>
     ${b.cent < 0 ? `<label>Gehört zu<br><select data-zukat>${auswahl(d, b.kat, b.einzeln ? "Zuordnung zurücknehmen" : "")}</select></label>
-    <label>Das gilt für<br><select data-umfang><option value="nur">nur diese Buchung</option>${b.zweck_name ? `<option value="zweck">alle mit „${esc(b.zweck_name)}“</option>` : ""}<option value="alle" ${b.zweck_name || b.bestellung.length || b.einzeln ? "" : "selected"}>alle von „${esc(b.wer)}“</option></select></label>` : `<label>Was war das für Geld?<br><select data-zukat>${b.einzeln ? '<option value="">Zuordnung zurücknehmen</option>' : ""}${eingangswahl(d, b.kat)}</select></label><select data-umfang hidden><option value="nur">nur diese Buchung</option></select>`}
+    <label>Das gilt für<br><select data-umfang><option value="nur">nur diese Buchung</option>${b.zweck_name ? `<option value="zweck">alle mit „${esc(b.zweck_name)}“</option>` : ""}<option value="alle" ${b.zweck_name || b.bestellung.length || b.einzeln ? "" : "selected"}>alle von „${esc(b.wer)}“</option></select></label>` : `<label>Was war das für Geld?<br><select data-zukat data-ein>${b.einzeln ? '<option value="">Zuordnung zurücknehmen</option>' : ""}${eingangswahl(d, b.kat)}</select></label><select data-umfang hidden><option value="nur">nur diese Buchung</option></select>`}
     <button class="primary" data-merken>Speichern</button></div>`;
   const einzeln = (l, d) => `<div class="fzDahinter" hidden>${l.map(b => `<div><div class="fzTag"><b>${tag(b.tag)}</b><b>${euro(b.cent)}</b></div>${details(b)}${bearbeiten(b, d)}</div>`).join("")}</div>`;
   const anleitung = `<div class="fzK"><h3>So kommen deine Umsätze herein</h3><ol>
@@ -120,13 +132,13 @@
     const max = Math.max(1, ...d.kategorien.map(k => k.cent));
     return `<div class="fzK fzHeld">${d.frei === null ? `<div class="klein">Ausgaben im ${monat(d.monat)}</div><div class="gross">${euro(d.ausgaben)}</div>` :
         `<div class="klein">Frei bis Monatsende</div><div class="gross">${euro(d.frei)}</div><div class="klein">Kontostand ${euro(d.kontostand)} am ${tag(d.kontostand_vom)}${d.offen ? `, davon gehen noch ${euro(d.offen)} für Verträge ab.` : ". Für Verträge ist bis Monatsende nichts mehr offen."}</div>${d.pro_tag ? `<div class="klein" style="margin-top:6px"><b>Das sind etwa ${euro(d.pro_tag)} pro Tag.</b></div>` : ""}`}</div>
-      <div class="fzZwei"><div class="fzK"><span class="fzGrau">Einnahmen</span><b class="fzGut">${euro(d.einnahmen)}</b>${d.einkommen.map(e => `<small class="fzGrau" style="display:block">${esc(e.name)} ${euro(e.cent)}</small>`).join("")}</div><div class="fzK"><span class="fzGrau">Ausgaben</span><b>${euro(d.ausgaben)}</b></div></div>
+      <div class="fzZwei"><div class="fzK"><span class="fzGrau">Einnahmen</span><b class="fzGut">${euro(d.einnahmen)}</b>${d.einkommen.map(e => `<small class="fzGrau" style="display:block">${esc(G(e.name))} ${euro(e.cent)}</small>`).join("")}</div><div class="fzK"><span class="fzGrau">Ausgaben</span><b>${euro(d.ausgaben)}</b></div></div>
       ${d.hinweise.length ? `<div class="fzK"><h3>Das solltest du wissen</h3>${d.hinweise.map(h => `<div class="fzTipp"><span aria-hidden="true">${ZEICHEN[h.art] || "💡"}</span><span class="n">${esc(h.text).replace(/ €/g, "\u00a0€")}${h.buchungen.length ? '<button class="fzAuf" data-auf aria-expanded="false">Ansehen</button>' : ""}</span><button data-ok="${esc(h.id)}" aria-label="Hinweis ausblenden: ${esc(h.text)}">Passt so</button></div>${h.buchungen.length ? einzeln(h.buchungen, d) : ""}`).join("")}</div>` : ""}
       ${d.konten.length > 1 ? `<div class="fzK"><h3>Euer Geld zusammen</h3>${d.konten.map(k => `<div class="fzZeile"><span class="n">${esc(k.name)}<small>${k.tag ? "Stand vom " + tag(k.tag) : "kein Kontostand bekannt"}</small></span><span class="b">${k.cent === null ? "–" : euro(k.cent)}</span></div>`).join("")}<div class="fzZeile"><span class="n"><b>Zusammen</b><small>ohne Konten, deren Stand älter als zwei Monate ist</small></span><span class="b">${d.zusammen === null ? "–" : euro(d.zusammen)}</span></div></div>` : ""}
       ${d.haus.buchungen.length ? `<div class="fzK"><h3>🏡 Euer Haus</h3><div class="fzZeile"><span class="n"><b>Kaufkosten bisher</b><small>Zählt nicht zu den Monatsausgaben, damit euer Alltag vergleichbar bleibt.</small></span><span class="b">${euro(d.haus.cent)}</span></div><button class="fzAuf" data-auf aria-expanded="false">Ansehen</button>${einzeln(d.haus.buchungen, d)}</div>` : ""}
       ${abnicken(d)}${geldein(d)}
       <div class="fzK"><h3>Wofür dein Geld weggeht</h3>${d.kategorien.map(k => `<button class="fzZeile" data-kat="${esc(k.name)}"><span class="n">${esc(G(k.name))}${k.schnitt ? `<small>sonst im Monat etwa ${euro(k.schnitt)}</small>` : ""}<span class="fzBalken" style="display:block"><i style="width:${Math.max(0, k.cent) / max * 100}%"></i></span></span><span class="b">${euro(k.cent)}</span></button>`).join("") || '<div class="fzGrau">In diesem Monat gibt es keine Ausgaben.</div>'}<button data-r="gruppen" style="width:100%;min-height:48px;margin-top:12px">Gruppen bearbeiten</button></div>
-      ${d.unsortiert.length ? `<div class="fzK"><h3>Wohin gehört das?</h3><div class="fzGrau">Tippe auf einen Namen, um jede Buchung einzeln zu sehen. Watson merkt sich deine Antwort. <button class="fzAuf" data-r="gruppen" style="display:inline">Neue Gruppe anlegen</button></div>${d.unsortiert.map(u => `<div class="fzZeile fzWas"><button class="n" data-was aria-expanded="false">${esc(u.wer)}<small>${u.anzahl} ${u.anzahl === 1 ? "Buchung" : "Buchungen"}, ${euro(u.cent)}</small>${u.bisher ? `<small class="fzWarn">Bisher alles „${esc(u.bisher)}“. Stimmt das für jede?</small>` : ""}<small class="fzAuf">Ansehen</small></button><select data-neu="${esc(u.wer)}" aria-label="Kategorie für alle von ${esc(u.wer)}" style="width:46%"><option value="">${u.gruppen.length > 1 ? "Alle" : "Wählen"}</option>${auswahl(d, "")}</select>${u.gruppen.length > 1 ? u.gruppen.map(g => `<div class="fzGruppe"><span class="n">${g.name ? "„" + esc(g.name) + "“" : "ohne Zweck"}<small>${g.anzahl} ${g.anzahl === 1 ? "Buchung" : "Buchungen"}, ${euro(g.cent)}</small></span><select data-gr="${esc(g.id)}" data-um="${g.name ? "zweck" : "nur"}" aria-label="Kategorie für ${esc(g.name || "ohne Zweck")}">${g.name || g.anzahl === 1 ? `<option value="">Wählen</option>${auswahl(d, "")}` : '<option value="">einzeln öffnen</option>'}</select></div>`).join("") : ""}<div class="fzDahinter" hidden>${u.buchungen.map(b => `<div><div class="fzTag"><b>${tag(b.tag)}</b><b>${euro(b.cent)}</b></div>${details(b)}${bearbeiten(b, d)}</div>`).join("")}${u.anzahl > u.buchungen.length ? `<div class="fzGrau">Das sind die neuesten ${u.buchungen.length} von ${u.anzahl}.</div>` : ""}</div></div>`).join("")}</div>` : ""}${gekauft(d)}${kurve(d.vorschau)}`;
+      ${d.unsortiert.length ? `<div class="fzK"><h3>Wohin gehört das?</h3><div class="fzGrau">Tippe auf einen Namen, um jede Buchung einzeln zu sehen. Watson merkt sich deine Antwort.</div>${d.unsortiert.map(u => `<div class="fzZeile fzWas"><button class="n" data-was aria-expanded="false">${esc(u.wer)}<small>${u.anzahl} ${u.anzahl === 1 ? "Buchung" : "Buchungen"}, ${euro(u.cent)}</small>${u.bisher ? `<small class="fzWarn">Bisher alles „${esc(u.bisher)}“. Stimmt das für jede?</small>` : ""}<small class="fzAuf">Ansehen</small></button><select data-neu="${esc(u.wer)}" aria-label="Kategorie für alle von ${esc(u.wer)}" style="width:46%"><option value="">${u.gruppen.length > 1 ? "Alle" : "Wählen"}</option>${auswahl(d, "")}</select>${u.gruppen.length > 1 ? u.gruppen.map(g => `<div class="fzGruppe"><span class="n">${g.name ? "„" + esc(g.name) + "“" : "ohne Zweck"}<small>${g.anzahl} ${g.anzahl === 1 ? "Buchung" : "Buchungen"}, ${euro(g.cent)}</small></span><select data-gr="${esc(g.id)}" data-um="${g.name ? "zweck" : "nur"}" aria-label="Kategorie für ${esc(g.name || "ohne Zweck")}">${g.name || g.anzahl === 1 ? `<option value="">Wählen</option>${auswahl(d, "")}` : '<option value="">einzeln öffnen</option>'}</select></div>`).join("") : ""}<div class="fzDahinter" hidden>${u.buchungen.map(b => `<div><div class="fzTag"><b>${tag(b.tag)}</b><b>${euro(b.cent)}</b></div>${details(b)}${bearbeiten(b, d)}</div>`).join("")}${u.anzahl > u.buchungen.length ? `<div class="fzGrau">Das sind die neuesten ${u.buchungen.length} von ${u.anzahl}.</div>` : ""}</div></div>`).join("")}</div>` : ""}${gekauft(d)}${kurve(d.vorschau)}`;
   }
   // Watsons Vermutungen, nach Kategorie gesammelt: ein Tipp genügt
   const wieviele = n => `${n} ${n === 1 ? "Buchung" : "Buchungen"}`;
@@ -138,23 +150,73 @@
     const bewegt = zeile("Auf eigene Konten gelegt", "Sparen und Umbuchen ist keine Ausgabe", e.weg) + zeile("Von eigenen Konten geholt", "Das ist euer Geld, kein Einkommen", e.zurueck) + zeile("Andere Eingänge", "Zum Beispiel Erstattungen und Geschenke", d.andere_eingaenge);
     return (bewegt ? `<div class="fzK"><h3>Zählt nicht als Einnahme</h3>${bewegt}</div>` : "") + (!d.eingaenge_offen.length ? "" : `<div class="fzK"><h3>Was war dieses Geld?</h3><div class="fzGrau">Diese Eingänge zählen nicht als Einnahme. Wähle, wozu das Geld gehört. Dann sinkt diese Ausgabe wieder. Arztkosten, die zurückkommen, gehören zu „${esc(G("Gesundheit"))}“.</div>${d.eingaenge_offen.map(u => `<div class="fzZeile fzWas"><button class="n" data-was aria-expanded="false">${esc(u.wer)}<small>${wieviele(u.anzahl)}, ${euro(u.cent)}</small><small class="fzAuf">Ansehen</small></button><select data-ein="${esc(u.wer)}" aria-label="Was war das Geld von ${esc(u.wer)}" style="width:46%"><option value="">Wählen</option>${eingangswahl(d, "")}</select><div class="fzDahinter" hidden>${u.buchungen.map(b => `<div><div class="fzTag"><b>${tag(b.tag)}</b><b>${euro(b.cent)}</b></div>${details(b)}</div>`).join("")}</div></div>`).join("")}</div>`);
   };
-  const EIN_NAME = {Lohnersatz: "Arbeitslosen- oder Elterngeld", Umbuchung: "Von unserem eigenen Konto", Sparen: "Erspartes ausgezahlt", Erstattung: "Anderes Geld zurück", "Andere Eingänge": "Geschenk oder Sonstiges"};
   // dieselben Gruppen wie bei den Ausgaben; eine Gruppe heißt hier: Das Geld senkt diese Ausgabe wieder
-  const eingangswahl = (d, jetzt) => {
-    const eins = k => `<option value="${esc(k)}" ${k === jetzt ? "selected" : ""}>${esc(EIN_NAME[k] || G(k))}</option>`, gruppen = d.gruppen.filter(g => !g.fest).map(g => g.id);
-    const rest = [...new Set([...d.eingang_liste, ...(jetzt ? [jetzt] : [])])].filter(k => !gruppen.includes(k));
-    return `<optgroup label="Gruppen">${gruppen.map(eins).join("")}</optgroup><optgroup label="Einkommen und eigenes Geld">${rest.map(eins).join("")}</optgroup>${MEHR}`;
-  };
+  const eingangsliste = d => { const g = d.gruppen.filter(x => !x.fest).map(x => x.id); return [...g, ...d.eingang_liste.filter(k => !g.includes(k))]; };
+  const eingangswahl = (d, jetzt) => [...new Set([...eingangsliste(d), ...(jetzt ? [jetzt] : [])])].map(k => `<option value="${esc(k)}" ${k === jetzt ? "selected" : ""}>${esc(G(k))}</option>`).join("");
+
+  // ---------- Die Liste: antippen = wählen, Stift = umbenennen, Eimer = löschen ----------
+  const STIFT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19l-4 1z"/></svg>', EIMER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+  // box: wohin, w: {ruf, ids(d), wahl(id) oder nichts, jetzt, danach(d)}
+  function liste(box, d, w) {
+    const st = {offen: "", info: "", knopf: "", tat: null};
+    const male = () => {
+      const anzahl = Object.fromEntries(d.gruppen.map(g => [g.id, g.anzahl]));
+      box.innerHTML = `<div class="fzNeu"><input type="text" maxlength="30" placeholder="Neue Gruppe" aria-label="Name der neuen Gruppe" data-neuname><button class="primary" data-dazu>Dazufügen</button></div>
+        ${st.info ? `<div class="fzInfo" role="status"><span>${esc(st.info)}</span>${st.knopf ? `<button data-tat>${esc(st.knopf)}</button>` : ""}</div>` : ""}
+        <div class="fzListe">${w.ids(d).map(k => st.offen === k ? `<div class="fzEintrag offen"><input type="text" maxlength="30" value="${esc(G(k))}" aria-label="Neuer Name für ${esc(G(k))}" data-name><button class="primary" data-sichern="${esc(k)}">Speichern</button></div>` :
+          `<div class="fzEintrag"><button class="n ${k === w.jetzt ? "an" : ""}" data-id="${esc(k)}">${esc(G(k))}${!w.wahl && anzahl[k] ? `<small>${wieviele(anzahl[k])}</small>` : ""}</button><button data-stift="${esc(k)}" aria-label="${esc(G(k))} umbenennen">${STIFT}</button>${k === "Sonstiges" ? '<span style="width:46px"></span>' : `<button data-eimer="${esc(k)}" aria-label="${esc(G(k))} löschen">${EIMER}</button>`}</div>`).join("")}</div>`;
+      const $ = s => box.querySelector(s), alle = (s, f) => box.querySelectorAll(s).forEach(f);
+      const stift = k => { st.offen = k; st.info = ""; male(); const i = $("[data-name]"); i.focus({preventScroll: true}); i.select(); i.scrollIntoView({block: "center"}); };
+      const sichern = () => tun("gruppe_name", {id: st.offen, name: $("[data-name]").value}, () => { st.offen = ""; st.info = "✓ Umbenannt."; });
+      const dazu = () => { const n = $("[data-neuname]").value.trim(); if (!n) return $("[data-neuname]").focus(); tun("gruppe_neu", {name: n}, r => { st.info = `✓ „${n}“ ist jetzt in der Liste.`; if (w.wahl) { st.knopf = "Gleich wählen"; st.tat = () => w.wahl(r.id); } }); };
+      alle("[data-id]", b => b.onclick = () => w.wahl ? w.wahl(b.dataset.id) : stift(b.dataset.id));
+      alle("[data-stift]", b => b.onclick = () => stift(b.dataset.stift));
+      alle("[data-eimer]", b => b.onclick = () => {
+        const id = b.dataset.eimer, n = G(id), z = anzahl[id];
+        tun("gruppe_weg", {id}, () => { st.offen = ""; st.info = `„${n}“ ist gelöscht.` + (z ? ` ${z === 1 ? "Die Buchung ist" : `Die ${wieviele(z)} sind`} jetzt in „${G("Sonstiges")}“.` : ""); st.knopf = "Rückgängig";
+          st.tat = () => tun(d.gruppen_weg.some(x => x.id === id) ? "gruppe_zurueck" : "gruppe_neu", {id, name: n}, () => { st.info = `✓ „${n}“ ist wieder da.`; }); });
+      });
+      if ($("[data-sichern]")) { $("[data-sichern]").onclick = sichern; $("[data-name]").onkeydown = e => { if (e.key === "Enter") sichern(); }; }
+      $("[data-dazu]").onclick = dazu; $("[data-neuname]").onkeydown = e => { if (e.key === "Enter") dazu(); };
+      if ($("[data-tat]")) $("[data-tat]").onclick = () => st.tat();
+    };
+    const tun = async (was, daten, gut) => {
+      const oben = box.querySelector(".fzListe").scrollTop; box.querySelectorAll("button").forEach(b => b.disabled = true);
+      let r; try { r = await w.ruf(was, daten); } catch (x) { r = {error: "Das hat nicht geklappt. Bitte noch einmal versuchen."}; }
+      st.knopf = ""; st.tat = null;
+      if (r.error) st.info = r.error; else { d = await w.ruf("stand", {monat: Z.monat}); N = d.namen || {}; gut(r); w.danach(d); }
+      male(); box.querySelector(".fzListe").scrollTop = oben;
+    };
+    male();
+  }
+  window.finanzenListeZu = () => document.getElementById("fzBlatt")?.zu();
+  // ersetzt das Auswahlfeld des Handys, in dem man nichts ändern kann
+  function wahlfeld(s, d, ruf, neu) {
+    const text = () => s.selectedOptions[0]?.textContent || "Wählen", b = document.createElement("button");
+    b.type = "button"; b.className = "fzWahl"; b.style.width = s.style.width; b.innerHTML = `<span></span><i aria-hidden="true" style="font-style:normal">▾</i>`; b.firstChild.textContent = text();
+    b.setAttribute("aria-label", `${s.getAttribute("aria-label") || "Gehört zu"}: ${text()}`); s.classList.add("fzVersteckt"); s.tabIndex = -1; s.setAttribute("aria-hidden", "true"); s.style.width = ""; s.after(b);
+    s.addEventListener("change", () => { b.firstChild.textContent = text(); });
+    b.onclick = ev => {
+      ev.preventDefault(); let anders = false;
+      const ein = "ein" in s.dataset, blatt = document.createElement("div"), leer = "zukat" in s.dataset && s.querySelector('option[value=""]');
+      blatt.id = "fzBlatt"; blatt.className = "fz fzBlatt"; blatt.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Gruppe wählen"><div class="fzBlattKopf"><h3>Wohin gehört das?</h3><button data-zu aria-label="Schließen" style="min-width:46px;min-height:46px">✕</button></div>${leer ? '<button data-leer style="min-height:46px;margin-bottom:8px">Zuordnung zurücknehmen</button>' : ""}<div style="display:flex;flex-direction:column;min-height:0"></div></div>`;
+      const weg = () => { blatt.remove(); document.removeEventListener("keydown", taste); }, taste = e => { if (e.key === "Escape") blatt.zu(); };
+      blatt.zu = () => { weg(); if (anders && !s.closest(".fzZu")) neu(); };
+      const nimm = id => { weg(); if (![...s.options].some(x => x.value === id)) s.add(new Option(G(id), id)); s.value = id; s.dispatchEvent(new Event("change")); };
+      blatt.onclick = e => { if (e.target === blatt) blatt.zu(); };
+      blatt.querySelector("[data-zu]").onclick = blatt.zu; if (leer) blatt.querySelector("[data-leer]").onclick = () => nimm("");
+      document.addEventListener("keydown", taste); document.body.append(blatt);
+      liste(blatt.firstChild.lastChild, d, {ruf, jetzt: s.value, wahl: nimm, ids: x => ein ? eingangsliste(x) : x.kategorien_liste, danach: x => {
+        d = x; anders = true; [...s.options].forEach(o => { if (o.value) o.textContent = G(o.value); }); b.firstChild.textContent = text(); }});
+    };
+  }
   const arzt = d => !d.arzt.some(a => a.zurueck) ? "" : `<div class="fzK"><h3>Arztkosten</h3><table><tr><th>Jahr</th><th>Bezahlt</th><th>Zurück</th><th>Nicht zurück</th></tr>${d.arzt.map(a => `<tr><td>${a.jahr}</td><td>${euro(a.bezahlt)}</td><td>${euro(a.zurueck)}</td><td>${euro(a.bezahlt - a.zurueck)}</td></tr>`).join("")}</table><div class="fzGrau">Was Versicherung und Beihilfe zurückzahlen, senkt eure Ausgaben. Es kommt oft erst später an. Fehlt eine Erstattung, wähle in der Übersicht bei „Was war dieses Geld?“ „${esc(G("Gesundheit"))}“.</div></div>`;
   const gekauft = d => !d.kaeufe.length ? "" : `<div class="fzK"><h3>Was war das bei ${[d.kaeufe.some(b => b.bestellung.length) && "Amazon", d.kaeufe.some(b => b.paypal) && "PayPal"].filter(Boolean).join(" und ")}?</h3><div class="fzGrau">Öffne den Kauf und schreib kurz dazu, was es war.</div>${d.kaeufe.map(b => `<div class="fzZeile fzWas"><button class="n" data-was aria-expanded="false">${esc(b.kauf[0] || (b.paypal ? "PayPal" : "Amazon"))}<small>${tag(b.tag)}</small><small class="fzAuf">Ansehen</small></button><span class="b">${euro(b.cent)}</span><div class="fzDahinter" hidden><div>${details(b)}${bearbeiten(b, d)}</div></div></div>`).join("")}</div>`;
   // Gruppen verwalten: antippen, umbenennen oder löschen. Die Buchungen wandern dabei immer mit.
   function gruppen(d) {
-    return `<div class="fzK"><h3>Neue Gruppe</h3><div class="fzKn"><input id="fzGn" type="text" maxlength="30" placeholder="Zum Beispiel Haustier" aria-label="Name der neuen Gruppe" style="flex:1 1 180px"><button class="primary" data-f="gneu" style="flex:1 1 120px;min-height:48px">Anlegen</button></div></div>
-      <div class="fzK"><h3>Deine Gruppen</h3><div class="fzGrau">Tippe auf eine Gruppe, um sie umzubenennen oder zu löschen.</div>${d.gruppen.map(g => `<button class="fzZeile" data-g="${esc(g.id)}" aria-expanded="${Z.offen === g.id}"><span class="n">${esc(g.name)}<small>${g.anzahl ? wieviele(g.anzahl) : "noch leer"}</small></span><span class="b" aria-hidden="true">${Z.offen === g.id ? "▴" : "▾"}</span></button>` +
-        (Z.offen !== g.id ? "" : `<div class="fzMehr"><label>Name<br><input id="fzGname" type="text" maxlength="30" value="${esc(g.name)}" style="width:100%"></label><button class="primary" data-f="gname" style="width:100%;min-height:48px">Umbenennen</button>
-          ${g.fest ? '<div class="fzGrau">Diese Gruppe bleibt immer da. Hier landet alles, was noch keine Gruppe hat.</div>' : `<label style="margin-top:14px;display:block">${g.anzahl ? (g.anzahl === 1 ? "Beim Löschen kommt die Buchung in" : `Beim Löschen kommen die ${wieviele(g.anzahl)} in`) : "Beim Löschen kommen spätere Buchungen in"}<br><select id="fzGnach" style="width:100%">${d.gruppen.filter(x => x.id !== g.id).map(x => `<option value="${esc(x.id)}" ${x.fest ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label><button data-f="gweg" class="fzWarn" style="width:100%;min-height:48px">Gruppe löschen</button>`}</div>`)).join("")}</div>
-      ${d.gruppen_weg.length ? `<div class="fzK"><h3>Gelöschte Gruppen</h3><div class="fzGrau">Beim Zurückholen kommen auch die Buchungen zurück.</div>${d.gruppen_weg.map(g => `<div class="fzZeile"><span class="n">${esc(g.name)}<small>jetzt in „${esc(G(g.nach))}“</small></span><button data-gz="${esc(g.id)}" aria-label="${esc(g.name)} zurückholen" style="min-height:44px">Zurückholen</button></div>`).join("")}</div>` : ""}`;
+    return `<div class="fzK"><h3>Deine Gruppen</h3><div class="fzGrau" style="margin-bottom:8px">Mit dem Stift änderst du den Namen, mit dem Eimer löschst du.</div><div id="fzGruppen"></div></div><div id="fzGeloescht">${geloescht(d)}</div>`;
   }
+  const geloescht = d => `${d.gruppen_weg.length ? `<div class="fzK"><h3>Gelöscht</h3>${d.gruppen_weg.map(g => `<div class="fzZeile"><span class="n">${esc(g.name)}${g.nach ? `<small>Buchungen jetzt in „${esc(G(g.nach))}“</small>` : ""}</span><button data-gz="${esc(g.id)}" aria-label="${esc(g.name)} zurückholen" style="min-height:44px">Zurückholen</button></div>`).join("")}</div>` : ""}`;
   function daten(d) {
     return `<div class="fzK"><h3>Wem gehören die Konten?</h3><div class="fzGrau">Trag dich und deinen Partner ein. Überweisungen zwischen euren eigenen Konten zählen dann weder als Einnahme noch als Ausgabe.</div><div class="fzKn" style="margin-top:10px">${[0, 1].map(i => `<input type="text" maxlength="60" data-haushalt value="${esc(d.haushalt[i] || "")}" placeholder="Vorname Nachname" aria-label="Kontoinhaber ${i + 1}" style="flex:1 1 180px">`).join("")}<button class="primary" data-f="haushalt" style="flex:1 1 100%">Speichern</button></div></div>
       <div class="fzK"><h3>Eingelesene Konten</h3>${d.konten.map(k => `<div class="fzZeile"><span class="n">${esc(k.name)}<small>${k.anzahl} Buchungen vom ${tag(k.von)} bis ${tag(k.bis)}</small></span><button data-kweg="${esc(k.id)}" data-kname="${esc(k.name)}" class="fzWarn" aria-label="${esc(k.name)} löschen">Löschen</button></div>`).join("")}</div>
@@ -223,6 +285,9 @@
   window.finanzenZeigen = async (m, o) => {
     if (!document.getElementById("fzCss")) document.head.insertAdjacentHTML("beforeend", `<style id="fzCss">${css}</style>`);
     const neu = () => window.finanzenZeigen(m, o);
+    try { sessionStorage.setItem("fzReiter", Z.reiter); } catch (e) { /* siehe oben */ }
+    window.finanzenTief = () => Z.reiter !== "start";          // „Zurück“ führt erst zur Übersicht, dann ins Menü
+    window.finanzenHoch = () => { Z.reiter = "start"; Z.offen = Z.kat = Z.suche = ""; Z.brief = null; neu(); };
     const d = await o.ruf("stand", {monat: Z.monat});
     N = d.namen || {};
     if (d.error) { m.innerHTML = `<div class="fz"><div class="fzK fzWarn">${esc(d.error)}</div></div>`; return; }
@@ -268,13 +333,10 @@
       b.setAttribute("aria-expanded", String(!z.hidden)); b.querySelector(".fzAuf").textContent = z.hidden ? "Ansehen" : "Schließen";
     });
     alle("[data-neu]", s => s.onchange = () => { Z.offen = ""; if (s.value) tun("kategorie", {wer: s.dataset.neu, kategorie: s.value}, "✓ Gemerkt."); });
-    alle("[data-g]", b => b.onclick = () => { Z.offen = Z.offen === b.dataset.g ? "" : b.dataset.g; neu(); });
-    alle("[data-gz]", b => b.onclick = () => tun("gruppe_zurueck", {id: b.dataset.gz}, "✓ Die Gruppe ist wieder da."));
-    knopf("gneu", () => tun("gruppe_neu", {name: $("#fzGn").value}, "✓ Gruppe angelegt. Du kannst sie jetzt überall auswählen."));
-    knopf("gname", () => tun("gruppe_name", {id: Z.offen, name: $("#fzGname").value}, "✓ Umbenannt."));
-    knopf("gweg", () => { const id = Z.offen, nach = $("#fzGnach").value; Z.offen = ""; tun("gruppe_weg", {id, nach}, `✓ Gelöscht. Die Buchungen stehen jetzt in „${d.gruppen.find(g => g.id === nach).name}“.`); });
-    alle("[data-ein]", s => s.onchange = () => { if (s.value) tun("eingang", {wer: s.dataset.ein, kategorie: s.value}, "✓ Gemerkt."); });
-    m.firstElementChild.addEventListener("change", e => { if (e.target.value === "+" && e.target.tagName === "SELECT") { e.stopPropagation(); Z.reiter = "gruppen"; Z.offen = ""; hoch(); } }, true);
+    const holen = () => alle("[data-gz]", b => b.onclick = () => tun("gruppe_zurueck", {id: b.dataset.gz}, "✓ Wieder in der Liste.")); holen();
+    if ($("#fzGruppen")) liste($("#fzGruppen"), d, {ruf: o.ruf, ids: x => [...x.gruppen.map(g => g.id), ...x.eintraege.map(g => g.id)], danach: x => { $("#fzGeloescht").innerHTML = geloescht(x); holen(); }});
+    alle('[data-neu],[data-ein],[data-vg],[data-zukat],[data-gr]', s => { if (s.options.length > 1) wahlfeld(s, d, o.ruf, neu); });
+    alle("[data-ein]:not([data-zukat])", s => s.onchange = () => { if (s.value) tun("eingang", {wer: s.dataset.ein, kategorie: s.value}, "✓ Gemerkt."); });
     knopf("haushalt", () => tun("haushalt", {namen: [...m.querySelectorAll("[data-haushalt]")].map(x => x.value)}, "✓ Gemerkt."));
     alle("[data-ja]", b => b.onclick = () => { b.disabled = true; tun("bestaetigen", {ids: b.dataset.ja.split(" ")}, "✓ Gemerkt, auch für später."); });
     alle("[data-vg]", s => s.onchange = () => tun("bestaetigen", {ids: [s.dataset.vg], kategorie: s.value}, "✓ Gemerkt, auch für später."));

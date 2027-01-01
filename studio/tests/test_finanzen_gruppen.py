@@ -83,7 +83,7 @@ def test_im_kreis_loeschen_geht_nicht(da):
 
 
 def test_feste_gruppen_bleiben(da):
-    for gid in ("Sonstiges", "Gehalt", "Umbuchung", "gibtsnicht"):
+    for gid in ("Sonstiges", "Zinsen", "gibtsnicht"):
         with pytest.raises(ValueError):
             f.gruppe_weg(gid, "Haushalt")
 
@@ -102,3 +102,46 @@ def test_gruppen_ueberleben_das_loeschen_der_umsaetze(da):
     gid = f.gruppe_neu("Hund")["id"]
     f.loeschen("umsaetze")
     assert gid in {g["id"] for g in f.stand(None, HEUTE)["gruppen"]}
+
+
+# ---------- Jeder Eintrag der Auswahlliste gehört dem Nutzer, auch Gehalt, Elterngeld und eigenes Konto ----------
+def test_auch_feste_eintraege_lassen_sich_aus_der_liste_nehmen(da):
+    for gid in ("Lohnersatz", "Kindergeld", "Umbuchung", "Sparen", "Hauskauf", "Erstattung", "Andere Eingänge"):
+        f.gruppe_weg(gid)
+        s = stand()
+        assert gid not in s["eingang_liste"] + s["kategorien_liste"] + [e["id"] for e in s["eintraege"]]
+        assert {"id": gid, "name": s["namen"].get(gid, gid), "nach": ""} in s["gruppen_weg"]
+    assert (stand()["ausgaben"], stand()["einnahmen"]) == (da["ausgaben"], da["einnahmen"])               # nur die Liste ist kürzer, die Rechnung bleibt
+    f.gruppe_zurueck("Lohnersatz")
+    assert "Lohnersatz" in stand()["eingang_liste"] and "Lohnersatz" not in {g["id"] for g in stand()["gruppen_weg"]}
+
+
+def test_gehalt_zaehlt_weiter_auch_wenn_es_nicht_mehr_in_der_liste_steht(ordner):
+    f.einlesen("u.csv", (KOPF + zeile("01.12.26", "Muster GmbH", "2000,00", "Gehalt Dezember")).encode("utf-8-sig"))
+    f.gruppe_weg("Gehalt")
+    assert stand()["einnahmen"] == 200000
+
+
+def test_feste_eintraege_umbenennen(da):
+    f.gruppe_name("Umbuchung", "Unser Konto")
+    f.gruppe_name("Gehalt", "Lohn")
+    s = stand()
+    assert s["namen"]["Umbuchung"] == "Unser Konto" and {"id": "Gehalt", "name": "Lohn"} in s["eintraege"]
+    with pytest.raises(ValueError):
+        f.gruppe_neu("lohn")
+
+
+def test_loeschen_ohne_ziel_geht_nach_sonstiges(da):
+    f.gruppe_weg("Lebensmittel")
+    assert summen(stand())["Sonstiges"] >= 5000 and stand()["ausgaben"] == da["ausgaben"]
+
+
+def test_sonstiges_darf_anders_heissen_aber_bleibt(da):
+    f.gruppe_name("Sonstiges", "Rest")
+    with pytest.raises(ValueError, match="Rest"):
+        f.gruppe_weg("Sonstiges")
+
+
+def test_weggenommener_eintrag_kommt_beim_anlegen_zurueck(da):
+    f.gruppe_weg("Kindergeld")
+    assert f.gruppe_neu("kindergeld")["id"] == "Kindergeld" and "Kindergeld" in stand()["eingang_liste"]

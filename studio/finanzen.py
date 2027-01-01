@@ -40,6 +40,8 @@ KEIN_GELD_ZURUECK = ("Erstattung", "Zinsen", "Andere Eingänge")  # Eingänge, d
 SPARBANKEN = {"30520000", "30520037"}                            # Renault Bank direkt: nur Tages- und Festgeld, kein Girokonto
 ANDERES = "Andere Eingänge"
 EINGANG_KURZ = [*EINKOMMEN, "Umbuchung", "Sparen", "Gesundheit", "Erstattung", ANDERES]      # nur danach wird gefragt
+EINTRAEGE = [*EINKOMMEN, *NICHT_GEZAEHLT, "Erstattung", ANDERES]      # stehen auch in der Auswahl; löschen nimmt sie nur aus der Liste
+ANZEIGE = {"Lohnersatz": "Elterngeld, Arbeitslosengeld", "Umbuchung": "Eigenes Konto", "Erstattung": "Geld zurück", ANDERES: "Anderes Geld"}
 KEIN_VERTRAG = {"Lebensmittel", "Essen gehen", "Bargeld", *NICHT_GEZAEHLT}
 
 # (Kategorie, Richtung: "ein"/"aus"/"" = beide, Muster) – die erste passende Regel gilt
@@ -95,7 +97,7 @@ def _dpapi(daten, zu):
 
 
 def _laden():
-    leer = {"buchungen": [], "konten": {}, "eigene": {}, "budgets": {}, "vertraege": {}, "ziele": [], "ok": [], "amazon": {}, "eigene_zweck": {}, "alle_ok": [], "gemerkt": [], "paypal": [], "geprueft": {}, "eigene_ein": {}, "haushalt": [], "gruppen_neu": [], "gruppen_name": {}, "gruppen_weg": {}}
+    leer = {"buchungen": [], "konten": {}, "eigene": {}, "budgets": {}, "vertraege": {}, "ziele": [], "ok": [], "amazon": {}, "eigene_zweck": {}, "alle_ok": [], "gemerkt": [], "paypal": [], "geprueft": {}, "eigene_ein": {}, "haushalt": [], "liste_weg": [], "gruppen_neu": [], "gruppen_name": {}, "gruppen_weg": {}}
     if not DATEI.exists():
         return leer
     try:
@@ -627,14 +629,18 @@ def _gruppe(d, kat):
 
 
 def _gname(d, kat):
-    return d["gruppen_name"].get(kat, kat)
+    return d["gruppen_name"].get(kat) or ANZEIGE.get(kat, kat)
+
+
+def _liste(d, kats):
+    return [k for k in kats if k not in d["liste_weg"] and k not in d["gruppen_weg"]]
 
 
 def _gruppenname(d, name, fuer=""):
     name = re.sub(r"[\x00-\x1f\s]+", " ", str(name or "")).strip()
     if not name or len(name) > 30:
         raise ValueError("Der Name braucht 1 bis 30 Zeichen.")
-    belegt = {_gname(d, g).lower() for g in _gruppen(d) if g != fuer} | {k.lower() for k in (*EINKOMMEN, *NICHT_GEZAEHLT, "Erstattung", "Zinsen", ANDERES)}
+    belegt = {_gname(d, g).lower() for g in (*_gruppen(d), *_liste(d, EINTRAEGE)) if g != fuer} | {k.lower() for k in (*EINTRAEGE, "Zinsen") if k != fuer}
     if name.lower() in belegt:
         raise ValueError(f"„{name}“ gibt es schon.")
     return name
@@ -643,6 +649,11 @@ def _gruppenname(d, name, fuer=""):
 def gruppe_neu(name):
     with _lock:
         d = _laden()
+        fest = next((g for g in d["liste_weg"] if str(name or "").strip().lower() in (g.lower(), _gname(d, g).lower())), "")
+        if fest:
+            d["liste_weg"].remove(fest)
+            _speichern(d)
+            return {"ok": True, "id": fest}
         name = _gruppenname(d, name)
         gid = next((g for g in d["gruppen_weg"] if _gname(d, g).lower() == name.lower()), "")
         if gid:
@@ -661,7 +672,7 @@ def gruppe_neu(name):
 def gruppe_name(gid, name):
     with _lock:
         d = _laden()
-        if gid not in _gruppen(d):
+        if gid not in _gruppen(d) + EINTRAEGE:
             raise ValueError("Diese Gruppe gibt es nicht mehr.")
         name = _gruppenname(d, name, gid)
         d["gruppen_name"][gid] = name
@@ -669,14 +680,20 @@ def gruppe_name(gid, name):
     return {"ok": True}
 
 
-def gruppe_weg(gid, nach):
-    """Löscht eine Gruppe. Ihre Buchungen zählen ab jetzt zur Gruppe `nach`; Zurückholen macht das rückgängig."""
+def gruppe_weg(gid, nach="Sonstiges"):
+    """Löscht eine Gruppe. Ihre Buchungen zählen ab jetzt zur Gruppe `nach`; Zurückholen macht das rückgängig.
+    Gehalt, eigenes Konto und Ähnliches verschwinden nur aus der Auswahl, gerechnet wird wie vorher."""
+    nach = nach or "Sonstiges"
     with _lock:
         d = _laden()
+        if gid in _liste(d, EINTRAEGE):
+            d["liste_weg"].append(gid)
+            _speichern(d)
+            return {"ok": True}
         if gid not in _gruppen(d):
             raise ValueError("Diese Gruppe gibt es nicht mehr.")
         if gid == "Sonstiges":
-            raise ValueError("„Sonstiges“ bleibt, dort landet alles ohne Gruppe.")
+            raise ValueError(f"„{_gname(d, gid)}“ bleibt, dort landet alles ohne Gruppe.")
         if nach not in _gruppen(d) or nach == gid:
             raise ValueError("Bitte wählen, wohin die Buchungen sollen.")
         benutzt = {*d["eigene"].values(), *d["eigene_zweck"].values(), *d["eigene_ein"].values(), *d["geprueft"].values(), *d["gruppen_weg"].values(), *d["budgets"],
@@ -693,6 +710,10 @@ def gruppe_weg(gid, nach):
 def gruppe_zurueck(gid):
     with _lock:
         d = _laden()
+        if gid in d["liste_weg"]:
+            d["liste_weg"].remove(gid)
+            _speichern(d)
+            return {"ok": True}
         if gid not in d["gruppen_weg"]:
             raise ValueError("Diese Gruppe gibt es schon.")
         d["gruppen_name"][gid] = _gruppenname(d, _gname(d, gid), gid)          # heißt inzwischen eine andere so, sagt Watson es
@@ -706,8 +727,9 @@ def _gruppen_stand(d, b=()):
     for x in b:
         je[x["kat"]] = je.get(x["kat"], 0) + 1
     return {"gruppen": [{"id": g, "name": _gname(d, g), "fest": g == "Sonstiges", "anzahl": je.get(g, 0)} for g in _gruppen(d)],
-            "gruppen_weg": [{"id": g, "name": _gname(d, g), "nach": _gruppe(d, g)} for g in d["gruppen_weg"]],
-            "namen": d["gruppen_name"], "kategorien_liste": _gruppen(d) + NICHT_GEZAEHLT, "budget_liste": _gruppen(d)}
+            "gruppen_weg": [{"id": g, "name": _gname(d, g), "nach": _gruppe(d, g)} for g in d["gruppen_weg"]] + [{"id": g, "name": _gname(d, g), "nach": ""} for g in d["liste_weg"]],
+            "eintraege": [{"id": g, "name": _gname(d, g)} for g in _liste(d, EINTRAEGE)],
+            "namen": {**ANZEIGE, **d["gruppen_name"]}, "kategorien_liste": _gruppen(d) + _liste(d, NICHT_GEZAEHLT), "budget_liste": _gruppen(d)}
 
 
 def _eigene_person(d, b):
@@ -1308,7 +1330,7 @@ def stand(monat=None, heute=None):
             "pro_tag": frei // tage if frisch and frei and frei > 0 else None, "kommend": _kommend(vertraege, eingaenge, heute),
             "ziele": _ziele(d, heute), "spenden": _spenden(b), "unsortiert": _unsortiert(d, b, schon), "vorschlaege": _vorschlag_karten(d, vorschlaege), "kaeufe": _kaeufe(d, b), "haus": _haus(d, b), "gemerkt": _gemerkt(d),
             "konten": _konten(d), "zusammen": _kontostand(d, True)[0], "monate": monate, "von": b[0]["tag"], "bis": b[-1]["tag"], "alt_tage": (heute - datetime.date.fromisoformat(b[-1]["tag"])).days,
-            "einnahmen": sum(map(_ein, im)), "haushalt": d["haushalt"], "arzt": _arzt(b), "eingang_liste": [k for k in EINGANG_KURZ if k not in d["gruppen_weg"]], "eingaenge_offen": _eingaenge_offen(d, b),
+            "einnahmen": sum(map(_ein, im)), "haushalt": d["haushalt"], "arzt": _arzt(b), "eingang_liste": _liste(d, EINGANG_KURZ), "eingaenge_offen": _eingaenge_offen(d, b),
             "einkommen": sorted(({"name": k, "cent": c} for k in EINKOMMEN if (c := sum(x["cent"] for x in im if x["kat"] == k))), key=lambda x: -x["cent"]),
             "andere_eingaenge": sum(x["cent"] for x in im if x["cent"] > 0 and x["kat"] in KEIN_GELD_ZURUECK),
             "eigene_bewegung": {"weg": -sum(c for c in eigen if c < 0), "zurueck": sum(c for c in eigen if c > 0)},
