@@ -3240,6 +3240,10 @@ class Api:
                 return finanzen.stand(str(d.get("monat") or "")[:7])
             if was == "kategorie":
                 return finanzen.kategorie_setzen(d.get("wer"), d.get("kategorie"), str(d.get("umfang") or "alle"), d.get("id"))
+            if was == "eingang":
+                return finanzen.eingang_setzen(d.get("wer"), d.get("kategorie"))
+            if was == "haushalt":
+                return finanzen.haushalt_setzen(d.get("namen"))
             if was == "notiz":
                 return finanzen.notiz_setzen(d.get("id"), d.get("text"))
             if was == "bestaetigen":

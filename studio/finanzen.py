@@ -35,16 +35,24 @@ PLATZHALTER = "🔒 Finanz-Antwort: nur im Moment der Frage angezeigt. Beträge 
 AUSGABEN = ["Wohnen", "Lebensmittel", "Strom & Wasser", "Handy & Internet", "Versicherung", "Abos & Medien", "Auto & Reise", "Einkaufen",
             "Essen gehen", "Haushalt", "Geschenke", "Freizeit", "Gesundheit", "Kinder & Schule", "Spenden & Gemeinde", "Kredite", "Bargeld", "Steuern & Gebühren", "Sonstiges"]
 NICHT_GEZAEHLT = ["Umbuchung", "Sparen", "Hauskauf"]          # Hauskauf steht in einer eigenen Karte, sonst wäre kein Monat mehr vergleichbar
+EINKOMMEN = ["Gehalt", "Kindergeld", "Lohnersatz"]            # nur das sind Einnahmen; jeder andere Eingang zählt nie von allein
+SPARBANKEN = {"30520000", "30520037"}                            # Renault Bank direkt: nur Tages- und Festgeld, kein Girokonto
+ANDERES = "Andere Eingänge"
+EINGANG_LISTE = [*EINKOMMEN, "Umbuchung", "Sparen", "Erstattung", ANDERES, *AUSGABEN[:-1]]      # eine Ausgaben-Kategorie heißt hier: Geld zurück
 KEIN_VERTRAG = {"Lebensmittel", "Essen gehen", "Bargeld", *NICHT_GEZAEHLT}
 
 # (Kategorie, Richtung: "ein"/"aus"/"" = beide, Muster) – die erste passende Regel gilt
 REGELN = [(k, r, re.compile(m, re.I)) for k, r, m in (
     ("Hauskauf", "aus", r"grunderwerb|\bnotar|grundbuch|\bmakler|immobilienkauf|hauskauf|kaufpreis"),
+    ("Lohnersatz", "ein", r"arbeitslosengeld|elterngeld|krankengeld|mutterschaftsgeld|kurzarbeitergeld"),
+    ("Kindergeld", "ein", r"familienkasse|kindergeld|bundesagentur.{0,20}famil"),
+    ("Lohnersatz", "ein", r"bundesagentur f(?:ü|ue)r arbeit"),
+    ("Gesundheit", "ein", r"\bbeihilfe|kranken-? ?versicherung|krankenkasse"),       # Arztkosten, die zurückkommen
+    ("Sparen", "ein", r"bauspar"),                                # eigenes Erspartes, kein Einkommen
     ("Zinsen", "ein", r"\bzinsen\b|habenzins"),
     ("Sparen", "", r"trade republic|scalable capital|union investment|deka(?:bank| invest)|\bdws\b|baader bank|flatex|smartbroker|wertpapier|\bdepot\b|etf[- ]?spar|fondsspar|sparplan"),
     ("Umbuchung", "", r"umbuchung|übertrag\b|uebertrag\b|eigenes konto|tagesgeld|ausgleich kreditkarte"),
-    ("Erstattung", "ein", r"erstattung|rückzahlung|rueckzahlung|gutschrift retoure|finanzamt|finanzkasse"),
-    ("Kindergeld", "ein", r"familienkasse|kindergeld"),
+    ("Erstattung", "ein", r"erstattung|rückzahlung|rueckzahlung|gutschrift retoure|finanzamt|finanzkasse|\bfa [a-zäöü]{3,}"),
     ("Gehalt", "ein", r"\bgehalt|\blohn|\bbezüge|\bbezuege|\brente\b|salary"),
     ("Spenden & Gemeinde", "aus", r"\bspende|\bzehnt|kirche\b|church|missions|freie evangelische|christliche"),
     ("Wohnen", "aus", r"\bmiete\b|hausgeld|nebenkosten|hausverwaltung|wohnungsbau|wohnbau"),
@@ -60,7 +68,7 @@ REGELN = [(k, r, re.compile(m, re.I)) for k, r, m in (
     ("Freizeit", "aus", r"schwimmbad|\bkino|museum|theater|fitness|\bsport|eventim|\bzoo\b|aquarium"),
     ("Einkaufen", "aus", r"amazon|amzn|kleinanzeigen|\bebay|zalando|\botto\b|decathlon|media ?markt|saturn|thalia|\bkik\b|\bh&m\b"),
     ("Essen gehen", "aus", r"restaurant|pizz|\bcaf[eé]\b|bäcker|baecker|mcdonald|burger|\bkfc\b|subway|lieferando|\bwolt\b|imbiss|döner|doener"),
-    ("Gesundheit", "aus", r"apotheke|\barzt|praxis|klinik|optik|\bzahn|fielmann|krankenkasse"),
+    ("Gesundheit", "aus", r"apotheke|\barzt|(?:haus|kinder|frauen|fach|augen|haut|tier)(?<!tier)arzt|ärztliche|praxis|\blabor\b|\bmvz\b|\bpvs\b|psychotherap|klinik|optik|\bzahn|fielmann|krankenkasse"),
     ("Bargeld", "aus", r"bargeld|geldautomat|\batm\b|auszahlung"),
     ("Steuern & Gebühren", "aus", r"finanzamt|finanzkasse|kapitalertragsteuer|solid\.-zuschlag|bundeskasse|rathaus|gebühr|kfz-steuer|bürgeramt|abrechnung entgelt"),
 )]
@@ -86,7 +94,7 @@ def _dpapi(daten, zu):
 
 
 def _laden():
-    leer = {"buchungen": [], "konten": {}, "eigene": {}, "budgets": {}, "vertraege": {}, "ziele": [], "ok": [], "amazon": {}, "eigene_zweck": {}, "alle_ok": [], "gemerkt": [], "paypal": [], "geprueft": {}}
+    leer = {"buchungen": [], "konten": {}, "eigene": {}, "budgets": {}, "vertraege": {}, "ziele": [], "ok": [], "amazon": {}, "eigene_zweck": {}, "alle_ok": [], "gemerkt": [], "paypal": [], "geprueft": {}, "eigene_ein": {}, "haushalt": []}
     if not DATEI.exists():
         return leer
     try:
@@ -155,6 +163,12 @@ def _uebernehmen(b, alt):
 _BESTELLUNG = re.compile(r"(?<![\w-])[D\d]\d{2}-\d{7}-\d{7}(?!\d)")
 FALSCH = ("Das sieht nicht nach einer Umsatz-Datei oder einem Kontoauszug der DKB aus. Bitte im DKB-Banking im Browser die Umsatzliste öffnen, "
           "auf „Exportieren“ tippen und „CSV“ wählen.")
+
+
+def _blz(iban):
+    """Nur die Bank, nicht die Kontonummer."""
+    m = re.fullmatch(r"DE\d{2}(\d{8})\d{10}", re.sub(r"\s", "", iban).upper())
+    return m.group(1) if m else ""
 
 
 def cent(text):
@@ -410,7 +424,7 @@ def einlesen(name, roh):
     if s_tag is None or s_betrag is None or (s_wer is None and (s_von is None or s_an is None)):
         raise ValueError(FALSCH)
     s_zweck, s_art, s_status = spalte("Verwendungszweck"), spalte("Umsatztyp", "Buchungstext"), spalte("Status")
-    s_gl, s_ma = spalte("Gläubiger-ID"), spalte("Mandatsreferenz")
+    s_gl, s_ma, s_iban = spalte("Gläubiger-ID"), spalte("Mandatsreferenz"), spalte("IBAN")
     karte = "Belegdatum" in kopf
     konto, nummer, saldo = "Kreditkarte" if karte else "Girokonto", "", None
     for i, z in enumerate(zeilen[:kopf_nr]):
@@ -444,7 +458,7 @@ def einlesen(name, roh):
             continue
         wer = hol(s_wer) if s_wer is not None else hol(s_von if betrag > 0 else s_an)
         neu.append({"tag": tag.isoformat(), "cent": betrag, "wer": (wer or hol(s_art) or "Unbekannt")[:120],
-                    "zweck": hol(s_zweck)[:200], "art": hol(s_art)[:60], "gl": hol(s_gl)[:60], "ma": hol(s_ma)[:60]})
+                    "zweck": hol(s_zweck)[:200], "art": hol(s_art)[:60], "gl": hol(s_gl)[:60], "ma": hol(s_ma)[:60], "blz": _blz(hol(s_iban))})
     if not neu and unlesbar:
         raise ValueError(FALSCH)
     fingerabdruck = lambda b: (b["konto"], b["tag"], b["cent"], b["wer"], b["zweck"])
@@ -454,9 +468,11 @@ def einlesen(name, roh):
         if kid not in d["konten"]:
             kid = _konto_id(d, nummer, konto, karte, neu, False)
         neu = [{"konto": kid, **b} for b in neu]
-        da = {}
+        da, blz = {}, {fingerabdruck(b): b["blz"] for b in neu if b["blz"]}
         for b in d["buchungen"]:
             da[fingerabdruck(b)] = da.get(fingerabdruck(b), 0) + 1
+            if not b.get("blz") and fingerabdruck(b) in blz:
+                b["blz"] = blz[fingerabdruck(b)]
         dazu = []
         for b in neu:                                    # zwei gleiche Käufe am selben Tag bleiben zwei
             if da.get(fingerabdruck(b), 0) > 0:
@@ -597,11 +613,50 @@ def _gekauft(b):
 _BANK = re.compile(r"sparkasse|volksbank|raiffeisenbank|\bvr[- .]?bank|commerzbank|deutsche bank|postbank|sparda|targobank|santander|hypovereinsbank|landesbank|\bolb\b|rabobank|abn amro|geldmaat|geldautomat|euronet|cardpoint", re.I)
 
 
+def _eigene_person(d, b):
+    """Überweisung zwischen eigenen Konten: Es ist ein Sparkonto, oder der Nachname und der Vorname (oder sein Anfangsbuchstabe) stehen vorne im Namen."""
+    if b["gl"] or re.search("lastschrift", b["art"], re.I):
+        return False
+    if b.get("blz") in SPARBANKEN:
+        return True
+    w = _name(b["wer"]).split()
+    for person in d["haushalt"]:
+        vor, nach = _name(person).split()[0], _name(person).split()[-1]
+        if nach in w and {vor, vor[0]} & set(w[:w.index(nach)]):
+            return True
+    return False
+
+
+def _eingang(d, b):
+    """Wohin ein Eingang gehört. Was nicht sicher Einkommen ist, heißt „Andere Eingänge“ und zählt nicht."""
+    name = _name(b["wer"])
+    if name in d["eigene_ein"]:
+        return d["eigene_ein"][name]
+    regel = _regel(f"{b['wer']} | {b['zweck']} | {b['art']}", "ein")
+    if regel:
+        return regel
+    laden = _gekauft(b) or d["eigene"].get(name) or _regel(b["wer"], "aus") or finanzen_worte.haendler(b["wer"])
+    return laden if laden in AUSGABEN[:-1] else ANDERES          # Rücksendung: das Geld senkt die Ausgabe wieder
+
+
+def _arbeitgeber(d, b):
+    """Wer einmal Gehalt gezahlt hat, zahlt auch ohne das Wort „Gehalt“ im Verwendungszweck Gehalt."""
+    anfang = lambda x: tuple(_name(x["wer"]).split()[:3])
+    chefs = {anfang(x) for x in b if x["cent"] > 0 and x["kat"] == "Gehalt" and _name(x["wer"]) not in d["eigene_ein"]}
+    for x in b:
+        if x["cent"] > 0 and x["kat"] in (ANDERES, *AUSGABEN) and not x.get("eigen") and not {_name(x["wer"])} & {*d["eigene_ein"], *d["eigene"]} and anfang(x) in chefs:
+            x["kat"] = "Gehalt"
+
+
 def _kategorie(d, b, mit_karte):
     if b.get("eigen") or _zweck_schluessel(b) in d["eigene_zweck"]:
         return b.get("eigen") or d["eigene_zweck"][_zweck_schluessel(b)]
     if not b.get("notiz") and _name(b["wer"]) not in d["eigene"] and d["geprueft"].get(_fragename(b)):
         return d["geprueft"][_fragename(b)]
+    if _eigene_person(d, b):
+        return "Umbuchung"
+    if b["cent"] > 0:
+        return _eingang(d, b)
     gekauft = _gekauft(b)
     if gekauft:
         return gekauft
@@ -611,7 +666,7 @@ def _kategorie(d, b, mit_karte):
     text = f"{b['wer']} | {b['zweck']} | {b['art']}"
     if mit_karte and re.search(r"kreditkarten?-?abrechnung", text, re.I):
         return "Umbuchung"                               # die einzelnen Käufe stehen schon in der Karten-Datei
-    richtung = "ein" if b["cent"] > 0 else "aus"
+    richtung = "aus"
     karte = re.search(r"visa|debit|girocard|kartenzahlung", f"{b['zweck']} {b['art']}", re.I)
     if richtung == "aus" and karte and _BANK.search(b["wer"]):
         return "Bargeld"                                # mit der Karte bei einer Bank: das ist der Geldautomat
@@ -627,7 +682,7 @@ def _kategorie(d, b, mit_karte):
             return kat
     if b.get("bank") and _name(b["bank"]) in d["eigene"]:
         return d["eigene"][_name(b["bank"])]
-    return "Sonstige Einnahmen" if b["cent"] > 0 else "Sonstiges"
+    return "Sonstiges"
 
 
 def _plus_monate(tag, n):
@@ -723,7 +778,7 @@ def _eigene_konten(d, b):
     woerter = lambda x: {w for w in _name(f"{x['wer']} {x['zweck']}").split() if len(w) >= 4}
     spar, ein = {kid for kid, k in d["konten"].items() if _sparkonto(k)}, {}
     for x in b:                                          # ein Sparkonto zahlt nur ans eigene Konto aus
-        if x["konto"] in spar and x["kat"] in ("Sonstiges", "Sonstige Einnahmen", "Bargeld") and not x.get("eigen") and _zweck_schluessel(x) not in d["eigene_zweck"]:
+        if x["konto"] in spar and x["kat"] in ("Sonstiges", ANDERES, "Bargeld") and not x.get("eigen") and _zweck_schluessel(x) not in d["eigene_zweck"]:
             x["kat"] = "Umbuchung"
     for x in b:
         if x["cent"] > 0 and (x["kat"] not in NICHT_GEZAEHLT or x["konto"] in spar):
@@ -749,6 +804,7 @@ def _alles(heute):
     davor = lambda t: _plus_monate(datetime.date.fromisoformat(t[:7] + "-01"), -1).isoformat()[:7]
     b = [dict(x, kat=_kategorie(d, x, bool(monate) and (x["tag"][:7] in monate or davor(x["tag"]) in monate))) for x in (_einkauf(d, y, paare.get(i)) for i, y in enumerate(d["buchungen"]))]
     _eigene_konten(d, b)
+    _arbeitgeber(d, b)
     je = {}
     for x in b:                                          # gleicht sich alles, entscheidet die Reihenfolge
         kern = (x["konto"], x["tag"], x["cent"], x["wer"], x["zweck"])
@@ -845,13 +901,67 @@ def _hinweise(d, b, vertraege, vorschau, budgets, monat, heute):
     return out[:8]
 
 
+def _ein(x):
+    return x["cent"] if x["kat"] in EINKOMMEN else 0
+
+
+def _aus(x):
+    """Was eine Buchung kostet. Geld, das zurückkommt (Rücksendung, Arztkosten), senkt die Ausgaben wieder."""
+    return -x["cent"] if x["kat"] in AUSGABEN or (x["cent"] < 0 and x["kat"] not in (*NICHT_GEZAEHLT, *EINKOMMEN)) else 0
+
+
+def _arzt(b):
+    je = {}
+    for x in b:
+        if x["kat"] == "Gesundheit":
+            j = je.setdefault(x["tag"][:4], {"jahr": x["tag"][:4], "bezahlt": 0, "zurueck": 0})
+            j["zurueck" if x["cent"] > 0 else "bezahlt"] += abs(x["cent"])
+    return [je[j] for j in sorted(je, reverse=True)]
+
+
+def _eingaenge_offen(d, b):
+    """Eingänge, bei denen nur der Nutzer weiß, was es war. Bis dahin zählen sie nicht als Einnahme."""
+    je = {}
+    for x in reversed(b):
+        if x["cent"] > 0 and x["kat"] == ANDERES and not x.get("eigen") and _zweck_schluessel(x) not in d["eigene_zweck"] and _name(x["wer"]) not in d["eigene_ein"]:
+            w = je.setdefault(_name(x["wer"]), {"wer": x["wer"], "anzahl": 0, "cent": 0, "buchungen": []})
+            w["anzahl"] += 1
+            w["cent"] += x["cent"]
+            if len(w["buchungen"]) < 12:
+                w["buchungen"].append(_ansehen(d, x))
+    return sorted(je.values(), key=lambda w: -w["cent"])[:10]
+
+
+def eingang_setzen(wer, kategorie):
+    """Was Geld von diesem Absender ist. Gilt für alle seine Eingänge, nicht für Zahlungen an ihn."""
+    if kategorie not in EINGANG_LISTE:
+        raise ValueError("Diese Kategorie gibt es nicht.")
+    with _lock:
+        d = _laden()
+        d["eigene_ein"][_name(str(wer)[:120])] = kategorie
+        _speichern(d)
+    return {"ok": True}
+
+
+def haushalt_setzen(namen):
+    """Wem die eigenen Konten gehören. Überweisungen zwischen ihnen sind weder Einnahme noch Ausgabe."""
+    sauber = list(dict.fromkeys(re.sub(r"\s+", " ", str(n)).strip()[:60] for n in (namen if isinstance(namen, list) else []) if str(n).strip()))[:8]
+    if any(len(_name(n).split()) < 2 for n in sauber):
+        raise ValueError("Bitte Vorname und Nachname eintragen.")
+    with _lock:
+        d = _laden()
+        d["haushalt"] = sauber
+        _speichern(d)
+    return {"ok": True, "haushalt": sauber}
+
+
 def _verlauf(b, heute, giro=""):
     """Einnahmen und Ausgaben je Monat. teil = der Monat ist nicht vollständig."""
     je = {}
     for x in b:
         m = je.setdefault(x["tag"][:7], {"monat": x["tag"][:7], "ein": 0, "aus": 0})
-        if x["kat"] not in NICHT_GEZAEHLT:
-            m["ein" if x["cent"] > 0 else "aus"] += abs(x["cent"])
+        m["ein"] += _ein(x)
+        m["aus"] += _aus(x)
     erster, letzter = b[0]["tag"], b[-1]["tag"]
     for k, m in je.items():
         m["teil"] = k < giro[:7] or (k == erster[:7] and int(erster[8:]) > 5) or k == heute.isoformat()[:7] or (k == letzter[:7] and int(letzter[8:]) < 25)
@@ -1017,6 +1127,7 @@ def _haus(d, b):
 def _gemerkt(d):
     out = [{"id": "n" + _schluessel("name", n), "wer": n, "zweck": "", "kategorie": k} for n, k in d["eigene"].items()]
     out += [{"id": "z" + _schluessel("zweck", s), "wer": s.split("|")[0], "zweck": s.split("|")[1], "kategorie": k} for s, k in d["eigene_zweck"].items()]
+    out += [{"id": "e" + _schluessel("eingang", n), "wer": "Geld von " + n, "zweck": "", "kategorie": k} for n, k in d["eigene_ein"].items()]
     return sorted(out, key=lambda x: (x["wer"], x["zweck"]))
 
 
@@ -1051,8 +1162,9 @@ def stand(monat=None, heute=None):
     im = [x for x in b if x["tag"].startswith(monat) and x["kat"] not in NICHT_GEZAEHLT]
     je = {}
     for x in im:
-        if x["cent"] < 0:
-            je[x["kat"]] = je.get(x["kat"], 0) - x["cent"]
+        if _aus(x):
+            je[x["kat"]] = je.get(x["kat"], 0) + _aus(x)
+    eigen = [x["cent"] for x in b if x["tag"].startswith(monat) and x["kat"] in ("Umbuchung", "Sparen")]
     geld, vom = _kontostand(d)
     offen = _offen(d, vertraege, heute)
     vorschau = []
@@ -1082,8 +1194,8 @@ def stand(monat=None, heute=None):
     davor = set(sorted(davor)[-6:])
     ueblich = {}
     for x in b:
-        if x["cent"] < 0 and x["tag"][:7] in davor:
-            ueblich[x["kat"]] = ueblich.get(x["kat"], 0) - x["cent"]
+        if _aus(x) and x["tag"][:7] in davor:
+            ueblich[x["kat"]] = ueblich.get(x["kat"], 0) + _aus(x)
     frei = None if geld is None else geld - offen
     tage = calendar.monthrange(heute.year, heute.month)[1] - heute.day + 1
     frisch = bool(vom) and (heute - datetime.date.fromisoformat(vom)).days <= 7
@@ -1094,7 +1206,11 @@ def stand(monat=None, heute=None):
             "pro_tag": frei // tage if frisch and frei and frei > 0 else None, "kommend": _kommend(vertraege, eingaenge, heute),
             "ziele": _ziele(d, heute), "spenden": _spenden(b), "unsortiert": _unsortiert(d, b, schon), "vorschlaege": _vorschlag_karten(d, vorschlaege), "kaeufe": _kaeufe(d, b), "haus": _haus(d, b), "gemerkt": _gemerkt(d),
             "konten": _konten(d), "zusammen": _kontostand(d, True)[0], "budget_liste": AUSGABEN, "monate": monate, "von": b[0]["tag"], "bis": b[-1]["tag"], "alt_tage": (heute - datetime.date.fromisoformat(b[-1]["tag"])).days,
-            "einnahmen": sum(x["cent"] for x in im if x["cent"] > 0), "ausgaben": sum(je.values()),
+            "einnahmen": sum(map(_ein, im)), "haushalt": d["haushalt"], "arzt": _arzt(b), "eingang_liste": EINGANG_LISTE, "eingaenge_offen": _eingaenge_offen(d, b),
+            "einkommen": sorted(({"name": k, "cent": c} for k in EINKOMMEN if (c := sum(x["cent"] for x in im if x["kat"] == k))), key=lambda x: -x["cent"]),
+            "andere_eingaenge": sum(x["cent"] for x in im if x["cent"] > 0 and x["kat"] not in EINKOMMEN + AUSGABEN),
+            "eigene_bewegung": {"weg": -sum(c for c in eigen if c < 0), "zurueck": sum(c for c in eigen if c > 0)},
+            "ausgaben": sum(je.values()),
             "kategorien": [{"name": k, "cent": c, "schnitt": round(ueblich.get(k, 0) / len(davor)) if davor else None} for k, c in sorted(je.items(), key=lambda x: -x[1])],
             "kontostand": geld, "kontostand_vom": vom, "offen": offen, "frei": frei,
             "vertraege": [{k: v[k] for k in ("id", "name", "kategorie", "cent", "rhythmus", "pro_monat", "naechste", "aktiv", "frist", "vorher")} for v in vertraege],
@@ -1117,7 +1233,7 @@ def _gespeicherte(bid):
 
 def kategorie_setzen(wer, kategorie, umfang="alle", bid=""):
     """umfang: „nur“ diese Buchung, alle mit demselben „zweck“ oder „alle“ mit diesem Namen. Das Genauere gilt immer zuerst. Leere Kategorie = zurücknehmen."""
-    if kategorie and kategorie not in AUSGABEN + NICHT_GEZAEHLT:
+    if kategorie and kategorie not in {*AUSGABEN, *NICHT_GEZAEHLT, *EINGANG_LISTE}:
         raise ValueError("Diese Kategorie gibt es nicht.")
     if umfang not in ("nur", "zweck", "alle"):
         raise ValueError("Bitte wählen, wofür das gelten soll.")
@@ -1146,6 +1262,7 @@ def zuordnung_weg(zid):
         d = _laden()
         d["eigene"] = {n: k for n, k in d["eigene"].items() if "n" + _schluessel("name", n) != zid}
         d["eigene_zweck"] = {s: k for s, k in d["eigene_zweck"].items() if "z" + _schluessel("zweck", s) != zid}
+        d["eigene_ein"] = {n: k for n, k in d["eigene_ein"].items() if "e" + _schluessel("eingang", n) != zid}
         _speichern(d)
     return {"ok": True}
 
@@ -1394,9 +1511,9 @@ def schnellantwort(frage, heute=None):
         weg = [x for x in im if x["kat"] == "Spenden & Gemeinde" and x["cent"] < 0]
         return f"Spenden im {wann}: **{euro(-sum(x['cent'] for x in weg))}** ({len(weg)} Buchung{'' if len(weg) == 1 else 'en'})." + hinweis
     if ein:
-        return f"Eingänge im {wann}: **{euro(sum(x['cent'] for x in im if x['cent'] > 0))}**." + hinweis
+        return f"Einnahmen im {wann}: **{euro(sum(map(_ein, im)))}**. Gezählt sind Gehalt, Kindergeld und Lohnersatz." + hinweis
     wofuer = re.search(r"\b(?:für|bei|an)\s+(?!diese|letzte)(.+?)\s+(?:ausgegeben|bezahlt|gezahlt)", t)
-    weg = [x for x in im if x["cent"] < 0]
+    weg = [x for x in im if _aus(x)]
     worin = ""
     if wofuer:
         s = re.sub(r"\b(im|in|diesen|diesem|letzten|letztes|dieses|monat|jahr|20\d\d|insgesamt|" + "|".join(m.lower() for m in MONATE) + r")\b", " ", wofuer.group(1))

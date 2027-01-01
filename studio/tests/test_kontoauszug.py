@@ -229,7 +229,7 @@ def test_zwischen_eigenen_konten_ist_umbuchung(ordner):
     f.einlesen("b.pdf", neu(2, "04.01.2024", "02.02.2024", "0,00", "530,00", [
         ("11.01.2024", "Zahlungseingang", ["Erika Muster Haushalt"], "500,00"), ("12.01.2024", "Zahlungseingang", ["Oma Geschenk"], "30,00")], iban=zwei))
     s = f.stand("2024-01", datetime.date(2024, 2, 3))
-    assert s["einnahmen"] == 3000 and s["ausgaben"] == 3000          # nur die 500 sind hin und her gebucht
+    assert s["andere_eingaenge"] == 3000 and s["einnahmen"] == 0 and s["ausgaben"] == 3000          # die 500 sind hin und her gebucht, Omas Geschenk ist kein Einkommen
 
 
 def test_monate_ohne_girokonto_gelten_als_unvollstaendig(ordner):
