@@ -25,7 +25,7 @@ BEISPIELE = {
             "Ich möchte nächstes Jahr ein Haus kaufen.", "Mein Bruder heißt Thomas und lebt in Spanien.",
             "Erklär mir Dinge bitte immer ganz kurz.", "Ich gehe jeden Sonntag in die Gemeinde.",
             "Ich habe mir ein neues Auto gekauft, einen Toyota.", "Ab Montag fange ich einen neuen Job an.",
-            "Ich mag keine langen Antworten.", "Meine Frau ist Lehrerin.",
+            "Ich mag keine langen Antworten.", "Mein Nachbar ist Gärtner.",
             "Ich lerne gerade Englisch für die Arbeit.", "Wir haben einen Hund, er heißt Max.",
             "Ich bin allergisch gegen Nüsse.", "Ich will mit dem Rauchen aufhören.",
         ],

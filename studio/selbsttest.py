@@ -114,6 +114,8 @@ def t_waechter():
     """Datenschutz-Wächter: schützt er E-Mail und Namen, und kommt alles richtig zurück? (offline, ohne Gehirn)"""
     import waechter
     import waechter_modell
+    if not waechter_modell.laden():
+        return (False, "Erkennungs-Modell für Namen fehlt: " + str(waechter_modell.fehler())[:100])
     s = waechter.Sitzung("selbsttest", speichern=False)
     probe = "Bitte schreib Annegret Zwiebelhuber an test@example.de."
     text, _ = waechter.schuetze_text(probe, s)
@@ -121,17 +123,39 @@ def t_waechter():
         return (False, "E-Mail wurde nicht geschützt")
     if waechter.zuruecksetzen(text, s) != probe:
         return (False, "Zurücksetzen stimmt nicht")
-    if not waechter_modell.laden():
-        return (False, "Erkennungs-Modell für Namen fehlt: " + str(waechter_modell.fehler())[:100])
     if "Zwiebelhuber" in text:
         return (False, "unbekannter Name wurde nicht erkannt")
     return (True, "E-Mail und Namen geschützt, Rundreise stimmt")
 
 
+def t_handy_menue():
+    """Die Handy-Seite so laden, wie das Handy es tut: vollständig und mit allen Menüpunkten."""
+    with urllib.request.urlopen(f"http://127.0.0.1:{H['handy'].PORT}/", timeout=10) as r:
+        seite = r.read().decode("utf-8")
+    fehlt = [x for x in ("finanzen", "verbesserungen", "</html>") if x not in seite]
+    return (not fehlt, "vollständig" if not fehlt else "es fehlt: " + ", ".join(fehlt))
+
+
+def t_finanzen():
+    """Lassen sich die Finanz-Daten öffnen? Ins Ergebnis kommt nur ja oder nein, nie ein Inhalt."""
+    import finanzen
+    if not finanzen.DATEI.exists():
+        return (None, "noch keine Umsätze – übersprungen")
+    return (bool(finanzen.stand()), "lesbar")
+
+
+def t_kalender():
+    import termine
+    hub = H.get("hub")
+    if not hub or not termine.verbunden(hub):
+        return (None, "Google nicht verbunden – übersprungen")
+    return (termine.lesen(hub, 1) is not None, "lesbar")
+
+
 TESTS = [("Gehirn", t_gehirn), ("Internet-Suche", t_internet), ("YouTube", t_youtube),
          ("Gedächtnis", t_gedaechtnis), ("Datenbank", t_datenbank), ("Handy-Seite", t_handy_seite),
          ("Handy-Tunnel", t_handy_tunnel), ("Abläufe (n8n)", t_n8n), ("Stimme", t_stimme), ("Sicherung", t_sicherung),
-         ("Datenschutz-Wächter", t_waechter)]
+         ("Datenschutz-Wächter", t_waechter), ("Handy-Menü", t_handy_menue), ("Finanzen", t_finanzen), ("Kalender", t_kalender)]
 
 
 def lauf():

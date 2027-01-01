@@ -12,7 +12,7 @@ import logging
 import re
 
 KEIN_TEXT = "In dem PDF steht kein lesbarer Text. Vermutlich ist es ein Foto oder Scan."
-KEIN_AUSZUG = "Das ist kein Kontoauszug der DKB, den Watson lesen kann."
+KEIN_AUSZUG = "Das ist kein Kontoauszug der DKB oder der Renault Bank, den Watson lesen kann."
 GEHT_NICHT_AUF = "Die gelesenen Buchungen passen nicht genau zum Kontostand auf dem Auszug. Zur Sicherheit wurde nichts übernommen."
 ANDERES = (("Steuerbescheinigung", r"steuerbescheinigung"), ("Entgeltaufstellung", r"entgeltaufstellung"), ("Depot- oder Wertpapier-Abrechnung", r"depotauszug|wertpapierabrechnung|ertragsabrechnung|depotnummer"),
            ("Kreditkarten-Abrechnung", r"kreditkarte|visa[- ]card"), ("Mitteilung der Bank", r"geschäftsbedingungen|preis- und leistungsverzeichnis|information"))
@@ -121,6 +121,8 @@ def _auswerten(seiten, streng=False, gedruckt=False):
     text = "\n".join(_text(l) for s in seiten for _, l in s)
     if re.search(r"Ihre Abrechnung vom [\d.]+ bis", text) and "Saldo letzte Abrechnung" in text:
         r = _karte(text)
+    elif re.search(r"Renault\s*Bank|305 ?200 ?37", text) and re.search(r"(?m)^\s*alter Kontostand|alt \(\d\d\.", text):
+        r = _renault(text)
     elif re.search(r"Wir haben für Sie gebucht|Betrag Soll EUR", text):
         r = _konto(seiten, text, streng, gedruckt)
     else:
@@ -250,6 +252,50 @@ def _konto(seiten, text, streng=False, gedruckt=False):
             b["tag"] = _tag(b["tag"])
         b["art"] = re.sub(r"\s*/? ?Wert: ?[\d.]+\s*$", "", b["art"]).strip()
         b["text"] = "\n".join(b["text"])
+    return r
+
+
+_R_BETRAG = r"(\d[\d.]*,\d\d) ?([HS+-])$"
+_R_KLEIN = re.compile(r"Habenzins|^Abschluss vom|^für Konto|^Rechnung Nr|^USt|^>|^EUR .* per |^-{5}|^[_─ ]+$")
+
+
+def _renault(text):
+    """Tagesgeld und Festgeld der Renault Bank direkt: seit 2021 mit H und S hinter dem Betrag, davor mit + und -."""
+    geld = lambda m: _cent(m.group(1)) * (1 if m.group(2) in "H+" else -1)
+    zeilen = [re.sub(r"\s+", " ", z).strip() for z in text.split("\n")]
+    iban = re.search(r"IBAN: ?((?:[A-Z]{2}\d{2})(?: ?\d{2,4}){4,6})", text)
+    art = "Festgeld" if re.search(r"(?m)^\s*Festgeld\b", text) else "Tagesgeld"
+    r = {"nummer": iban.group(1).replace(" ", "") if iban else "", "karte": False, "name": f"Renault {art}", "anfang": None, "ende": None, "buchungen": [], "von": None, "bis": None}
+    offen = None
+    for i, z in enumerate(zeilen):
+        stand = re.match(r"(alter|neuer) Kontostand(?: vom (\d\d\.\d\d\.\d{4}))?", z) or re.search(r"\b(alt|neu) \((\d\d\.\d\d\.\d{4})\)", z)
+        if stand:
+            was = "anfang" if stand.group(1).startswith("alt") else "ende"
+            m = re.search(_R_BETRAG, z) or next((x for x in (re.fullmatch(_R_BETRAG, y) for y in zeilen[i + 1:i + 5]) if x), None)
+            if m and r[was] is None:
+                r[was] = geld(m)
+                r["von" if was == "anfang" else "bis"] = _tag(stand.group(2)) if stand.group(2) else None
+            offen = None
+            if was == "ende" and stand.group(1) == "neuer":
+                break
+            continue
+        b = re.match(r"(\d\d\.\d\d\.)(?!\d|-) ?(?:(?:Wertstellung: ?)?\d\d\.\d\d\. )?(.+?) ?" + _R_BETRAG, z)
+        if b:
+            name = re.sub(r"^(Storno )?(Abschluss|Zinsen/Kontoführung)$", r"\1Zinsen", b.group(2))
+            offen = {"tag": b.group(1), "cent": _cent(b.group(3)) * (1 if b.group(4) in "H+" else -1), "art": name, "text": []}
+            r["buchungen"].append(offen)
+        elif re.search(r"GESAMTUMSATZ|^MITTEILUNG|[A_ ]b[_ ]*r[_ ]*e[_ ]*c[_ ]*h[_ ]*n", z):
+            offen = None
+        elif offen and z and not _R_KLEIN.search(z):
+            offen["text"].append(z)
+    if r["bis"] is None:
+        raise ValueError(KEIN_AUSZUG)
+    for b in r["buchungen"]:
+        tag, monat = int(b["tag"][:2]), int(b["tag"][3:5])
+        b["tag"] = _tag(f"{tag:02}.{monat:02}.{r['bis'].year - ((monat, tag) > (r['bis'].month, r['bis'].day))}")
+        b["text"] = "\n".join(b["text"])
+    r["von"] = r["von"] or min((b["tag"] for b in r["buchungen"]), default=r["bis"])
+    r["stimmt"] = None not in (r["anfang"], r["ende"]) and r["anfang"] + sum(b["cent"] for b in r["buchungen"]) == r["ende"]
     return r
 
 

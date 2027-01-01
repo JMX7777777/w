@@ -23,6 +23,7 @@ from pathlib import Path
 
 import gesundheit
 import programmierer
+import qwen_lokal
 import schutz
 import werkbank
 
@@ -32,7 +33,7 @@ _einbau_sperre = threading.Lock()      # nie zwei Einbauten/Rückgängig gleichz
 MAX_DATEIEN, MAX_ZEILEN, MAX_VERSUCHE = 6, 400, 3
 PRUEFER_NOETIG = len(programmierer.PRUEFER)
 ABBRUCH = ("Grenze", "nicht angemeldet", "Claude Code fehlt", "konnte nicht starten")
-BEOBACHTUNG_ORTE = ("Gesundheits-Check", "Hängender Auftrag", "Leere Antwort")
+BEOBACHTUNG_ORTE = ("Selbst-Kontrolle", "Alltagsprüfung", "Gesundheits-Check", "Hängender Auftrag", "Leere Antwort")
 
 
 def init(**helfer):
@@ -125,6 +126,8 @@ def _jagd_datei(d):
     grenze = time.time() - 14 * 86400
     kandidaten = sorted((p for p in Path(H["programm"]).glob("*.py") if p.name not in schutz.GESCHUETZT
                          and not p.name.startswith(("waechter", "test"))), key=lambda p: -p.stat().st_mtime)
+    verdaechtig = qwen_lokal.verdacht()
+    kandidaten.sort(key=lambda p: not verdaechtig.get(p.name))         # wo das kleine Gehirn etwas gefunden hat, zuerst
     return next((p.name for p in kandidaten if d["jagd"].get(p.name, 0) < grenze), None)
 
 
@@ -154,8 +157,24 @@ def _aufgaben(d):
                              "titel": f"Fehlersuche in {datei}",
                              "auftrag": f"Lies {datei} ganz und die Stellen, die es benutzen. Suche ECHTE Fehler "
                                         "(Absturz, falsches Ergebnis, Datenverlust, Wettlauf zwischen Threads). Wenn du "
-                                        "keinen echten Fehler mit konkretem Ablauf findest: ändere NICHTS. Stil zählt nicht."})
+                                        "keinen echten Fehler mit konkretem Ablauf findest: ändere NICHTS. Stil zählt nicht."
+                                        + qwen_lokal.verdacht_text(datei)})
     return aufgaben
+
+
+def _lehren(d, anzahl=8):
+    """Was bei den letzten Versuchen gut ging und woran sie gescheitert sind – das liest Claude Code vor der nächsten Arbeit."""
+    zeilen = []
+    for e in [x for x in d["eintraege"] if x["status"] in ("eingebaut", "abgelehnt", "zurueckgenommen", "rueckgaengig")][-anzahl:]:
+        wie = {"eingebaut": "angenommen", "abgelehnt": "abgelehnt", "zurueckgenommen": "zurückgenommen", "rueckgaengig": "zurückgenommen"}[e["status"]]
+        zeilen.append(f"- {e['titel'][:90]} ({', '.join(e['dateien'][:4]) or 'keine Datei'}): {wie}" +
+                      (f", weil: {e['grund'][:220]}" if e["status"] != "eingebaut" and e["grund"] else ""))
+    return "\n\nAUS DEINEN LETZTEN VERSUCHEN (mach dieselben Fehler nicht noch einmal):\n" + "\n".join(zeilen) if zeilen else ""
+
+
+def neu_seit():
+    """Wann zuletzt etwas eingebaut oder zurückgenommen wurde (wirkt erst nach einem Neustart)."""
+    return max((e.get("fertig", 0) for e in _laden()["eintraege"]), default=0) or None
 
 
 def _hashes(ordner, dateien):
@@ -190,11 +209,12 @@ def _bearbeiten(aufgabe):
     nr = _neu(aufgabe)
     programm = Path(H["programm"])
     vorher = H["gesundheit"](programm)
+    lehren = _lehren(_laden())
     w = werkbank.anlegen(programm, _ordner() / "werkbaenke")
     _setzen(nr, werkbank=str(w))
     behalten = False
     try:
-        auftrag = aufgabe["auftrag"] + "\n\nMASSSTAB (Richtschnur):\n" + H["massstab"]()
+        auftrag = aufgabe["auftrag"] + lehren + "\n\nMASSSTAB (Richtschnur):\n" + H["massstab"]()
         r = H["bauen"](w, auftrag, aufgabe["art"])
         if not r["ok"]:
             if any(a in r["grund"] for a in ABBRUCH):           # nicht der Fehler der Aufgabe -> kein Versuch verbraucht
@@ -227,6 +247,11 @@ def _bearbeiten(aufgabe):
         _setzen(nr, rot_vorher=vorher["tests"].get("rot") or [])
         if nachher["tests"]["bestanden"] < vorher["tests"]["bestanden"]:
             return _setzen(nr, status="abgelehnt", grund="Weniger Tests als vorher – Tests dürfen nicht verschwinden")
+        if "alltag" in H:                                         # was der Nutzer jeden Tag braucht, darf nie verloren gehen
+            ging = {x["name"] for x in H["alltag"](programm) if x["ok"]}
+            weg = sorted(ging - {x["name"] for x in H["alltag"](w) if x["ok"]})
+            if weg:
+                return _setzen(nr, status="abgelehnt", grund="Alltagsaufgaben gehen danach nicht mehr: " + ", ".join(weg)[:250])
         if nachher.get("js_geprueft") is False and any(x.endswith((".html", ".js")) for x in dateien):
             return _setzen(nr, status="abgelehnt", grund="JavaScript konnte nicht geprüft werden (node fehlt)")
         rat = programmierer.ratgeber_urteil(patch, f"{aufgabe['art']}: {aufgabe['titel']}", H["massstab"](),
@@ -293,7 +318,7 @@ def _einbauen(nr, _werkbank_behalten):
             _setzen(nr, status="zurueckgenommen", grund="Probestart nicht bestanden – alter Stand zurück: " + fehler[-200:])
             return {"error": "Probestart nicht bestanden – ich habe den alten Stand zurückgeholt."}
         marke.unlink(missing_ok=True)                  # erst wenn alles fertig ist
-        _setzen(nr, status="eingebaut", sicherung=str(sicherung), eingebaut=time.strftime("%d.%m.%Y %H:%M"),
+        _setzen(nr, status="eingebaut", sicherung=str(sicherung), eingebaut=time.strftime("%d.%m.%Y %H:%M"), fertig=time.time(),
                 eingebaut_hash=_hashes(programm, dateien))
         if e.get("wunsch_zeile"):
             _wunsch_abhaken(e["wunsch_zeile"], nr)
@@ -408,7 +433,7 @@ def rueckgaengig(nr):
             return {"error": "Diese Dateien wurden inzwischen weiter geändert – Rückgängig würde das überschreiben. "
                              "Bitte James (Claude) fragen."}
         werkbank.zurueck(e["sicherung"], H["programm"], e["dateien"])
-        felder = {"status": "rueckgaengig"}
+        felder = {"status": "rueckgaengig", "fertig": time.time()}
         if e.get("werkstatt") == "uebernommen" and e.get("werkstatt_commit"):
             felder["werkstatt"] = _werkstatt_zuruecknehmen(e)
         _setzen(nr, **felder)
@@ -456,15 +481,15 @@ def stillstand(anzahl=4):
     return letzte[-1]
 
 
-def nachtlauf():
-    """-> {"gemacht": [Einträge], "grund": str|None}"""
+def nachtlauf(hoechstens=None):
+    """hoechstens = so viele Aufgaben (Dauerarbeit: eine je Schritt). -> {"gemacht": [Einträge], "grund": str|None}"""
     with _lock:
         d = _laden()
         if time.time() - d.get("versuche_seit", 0) > 14 * 86400:      # sonst gäbe er ein Thema nach 3 Versuchen für immer auf
             d["versuche"], d["versuche_seit"] = {}, time.time()
             _speichern(d)
     gemacht, grund = [], None
-    for aufgabe in _aufgaben(d):
+    for aufgabe in _aufgaben(d)[:hoechstens]:
         try:
             e = _bearbeiten(aufgabe)
         except Exception as ex:

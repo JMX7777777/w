@@ -74,7 +74,8 @@ def _liste(kat, text=""):
 def _ordnen(kat, kand):
     """Reihenfolge des KI-Tests; nur wer sich beim Nutzer deutlich schlecht bewährt hat, rückt nach hinten."""
     w = lernbuch.werte(kat)
-    return sorted(kand, key=lambda m: m in w and w[m][0] >= 5 and w[m][1] < 0.4)
+    import alltag                       # wer die Alltagsaufgaben richtig löst, steht vorn – das schnellste zuerst
+    return sorted(alltag.ordnen(kand) if kat != "schwer" else kand, key=lambda m: m in w and w[m][0] >= 5 and w[m][1] < 0.4)
 
 
 def waehle(kat, cfg, rank_id, hermes_id, hermes_ok, bezahlte_gehirne, text=""):

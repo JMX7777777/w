@@ -1,7 +1,7 @@
 """
 Finanzen (31.12.2026, Wunsch des Nutzers: „wie Finanzguru, nur besser“).
 
-Watson liest die Umsatz-Datei (CSV) der DKB und rechnet alles hier auf dem Laptop: Monat, Verträge, Budgets, Vorschau.
+Watson liest Umsatz-Dateien (CSV) und Kontoauszüge (PDF) der DKB und der Renault Bank und rechnet alles hier auf dem Laptop: Monat, Verträge, Budgets, Vorschau.
 Feste Regeln:
 - Nur lesen. Watson überweist nichts und braucht keine Bank-Anmeldung.
 - Beträge gehen an kein KI-Gehirn, nicht ins Protokoll, nicht in den Gesprächsverlauf und nicht in die Sicherung (OneDrive).
@@ -31,12 +31,14 @@ _lock = threading.RLock()
 PLATZHALTER = "🔒 Finanz-Antwort: nur im Moment der Frage angezeigt. Beträge speichert Watson nicht im Gespräch."
 
 AUSGABEN = ["Wohnen", "Lebensmittel", "Strom & Wasser", "Handy & Internet", "Versicherung", "Abos & Medien", "Auto & Reise", "Einkaufen",
-            "Essen gehen", "Freizeit", "Gesundheit", "Kinder & Schule", "Spenden & Gemeinde", "Kredite", "Bargeld", "Steuern & Gebühren", "Sonstiges"]
-NICHT_GEZAEHLT = ["Umbuchung", "Sparen"]
+            "Essen gehen", "Haushalt", "Geschenke", "Freizeit", "Gesundheit", "Kinder & Schule", "Spenden & Gemeinde", "Kredite", "Bargeld", "Steuern & Gebühren", "Sonstiges"]
+NICHT_GEZAEHLT = ["Umbuchung", "Sparen", "Hauskauf"]          # Hauskauf steht in einer eigenen Karte, sonst wäre kein Monat mehr vergleichbar
 KEIN_VERTRAG = {"Lebensmittel", "Essen gehen", "Bargeld", *NICHT_GEZAEHLT}
 
 # (Kategorie, Richtung: "ein"/"aus"/"" = beide, Muster) – die erste passende Regel gilt
 REGELN = [(k, r, re.compile(m, re.I)) for k, r, m in (
+    ("Hauskauf", "aus", r"grunderwerb|\bnotar|grundbuch|\bmakler|immobilienkauf|hauskauf|kaufpreis"),
+    ("Zinsen", "ein", r"\bzinsen\b|habenzins"),
     ("Sparen", "", r"trade republic|scalable capital|baader bank|flatex|smartbroker|wertpapier|\bdepot\b|etf[- ]?spar|fondsspar|sparplan"),
     ("Umbuchung", "", r"umbuchung|übertrag\b|uebertrag\b|eigenes konto|tagesgeld|ausgleich kreditkarte"),
     ("Erstattung", "ein", r"erstattung|rückzahlung|rueckzahlung|gutschrift retoure|finanzamt|finanzkasse"),
@@ -57,7 +59,7 @@ REGELN = [(k, r, re.compile(m, re.I)) for k, r, m in (
     ("Essen gehen", "aus", r"restaurant|pizz|\bcaf[eé]\b|bäcker|baecker|mcdonald|burger|\bkfc\b|subway|lieferando|\bwolt\b|imbiss|döner|doener"),
     ("Gesundheit", "aus", r"apotheke|\barzt|praxis|klinik|optik|\bzahn|fielmann|krankenkasse"),
     ("Bargeld", "aus", r"bargeld|geldautomat|\batm\b|auszahlung"),
-    ("Steuern & Gebühren", "aus", r"finanzamt|finanzkasse|bundeskasse|rathaus|gebühr|kfz-steuer|bürgeramt|abrechnung entgelt"),
+    ("Steuern & Gebühren", "aus", r"finanzamt|finanzkasse|kapitalertragsteuer|solid\.-zuschlag|bundeskasse|rathaus|gebühr|kfz-steuer|bürgeramt|abrechnung entgelt"),
 )]
 RHYTHMEN = (("monatlich", 1, 26, 35, 3), ("vierteljährlich", 3, 84, 98, 2), ("halbjährlich", 6, 175, 192, 2), ("jährlich", 12, 350, 380, 2))
 MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
@@ -81,7 +83,7 @@ def _dpapi(daten, zu):
 
 
 def _laden():
-    leer = {"buchungen": [], "konten": {}, "eigene": {}, "budgets": {}, "vertraege": {}, "ziele": [], "ok": [], "amazon": {}}
+    leer = {"buchungen": [], "konten": {}, "eigene": {}, "budgets": {}, "vertraege": {}, "ziele": [], "ok": [], "amazon": {}, "eigene_zweck": {}, "alle_ok": [], "gemerkt": []}
     if not DATEI.exists():
         return leer
     try:
@@ -96,11 +98,54 @@ def _speichern(d):
     tmp.replace(DATEI)
 
 
-def loeschen():
+def loeschen(umfang="alles", konto="", von="", bis=""):
+    """alles: die ganze Datei. umsaetze: nur Buchungen (wahlweise ein Konto, ein Zeitraum). Zuordnungen, Notizen, Budgets und Ziele bleiben
+    und passen wieder, sobald dieselben Umsätze neu eingelesen werden."""
+    if umfang == "alles":
+        with _lock:
+            DATEI.unlink(missing_ok=True)
+            DATEI.with_name("finanzen-bauplan.json").unlink(missing_ok=True)
+        return {"ok": True}
+    if umfang != "umsaetze":
+        raise ValueError("Bitte wählen, was gelöscht werden soll.")
+    try:
+        von = datetime.date.fromisoformat(von).isoformat() if von else "0000"
+        bis = datetime.date.fromisoformat(bis).isoformat() if bis else "9999"
+    except ValueError:
+        raise ValueError("Bitte ein Datum wählen.") from None
+    if von > bis:
+        raise ValueError("Das erste Datum muss vor dem zweiten liegen.")
     with _lock:
-        DATEI.unlink(missing_ok=True)
-        DATEI.with_name("finanzen-bauplan.json").unlink(missing_ok=True)
-    return {"ok": True}
+        d = _laden()
+        if konto and konto not in d["konten"]:
+            raise ValueError("Dieses Konto finde ich nicht mehr.")
+        weg = [b for b in d["buchungen"] if (not konto or b["konto"] == konto) and von <= b["tag"] <= bis]
+        ids = {id(b) for b in weg}
+        d["buchungen"] = [b for b in d["buchungen"] if id(b) not in ids]
+        d["gemerkt"] = (d["gemerkt"] + [b for b in weg if b.get("eigen") or b.get("notiz")])[-5000:]
+        for kid in [konto] if konto else list(d["konten"]):
+            k = d["konten"][kid]
+            k["auszuege"] = {q: z for q, z in (k.get("auszuege") or {}).items() if z[1] < von or z[0] > bis}       # lassen sich wieder einlesen
+            if not any(b["konto"] == kid for b in d["buchungen"]):
+                del d["konten"][kid]
+            elif k.get("saldo") and von <= k["saldo"]["tag"] <= bis:
+                k["saldo"] = None
+        _speichern(d)
+    return {"ok": True, "anzahl": len(weg)}
+
+
+def _wiedererkennen(d, neu):
+    """Gelöschte und neu eingelesene Buchungen bekommen ihre einzelne Zuordnung und Notiz zurück."""
+    for b in neu:
+        for g in d["gemerkt"]:
+            if (g["tag"], g["cent"]) == (b["tag"], b["cent"]) and (g["konto"] == b["konto"] or _name(g["wer"]) == _name(b["wer"])):
+                _uebernehmen(b, g)
+                d["gemerkt"].remove(g)
+                break
+
+
+def _uebernehmen(b, alt):
+    b.update({k: alt[k] for k in ("eigen", "notiz") if alt.get(k)})
 
 
 # ---------- DKB-Datei lesen ----------
@@ -198,8 +243,9 @@ def _einlesen_pdf(roh):
         auszuege = konto.setdefault("auszuege", {})
         dazu = []
         if q not in auszuege:
-            schon = _paare(neu, [b for b in d["buchungen"] if b["konto"] == kid and not b.get("q")])
+            schon = _paare(neu, [b for b in d["buchungen"] if b["konto"] == kid and b.get("q") in (None, "", q)])
             dazu = [{"konto": kid, "q": q, **b} for i, b in enumerate(neu) if i not in schon]
+            _wiedererkennen(d, dazu)
             auszuege[q] = [von, bis]
             d["buchungen"] = sorted(d["buchungen"] + dazu, key=lambda b: b["tag"])
             if (konto.get("saldo") or {}).get("tag", "") < bis:
@@ -337,7 +383,11 @@ def einlesen(name, roh):
             else:
                 dazu.append(b)
         aus_pdf = [b for b in d["buchungen"] if b["konto"] == kid and b.get("q")]
-        ersetzt = {id(aus_pdf[j]) for j in _paare(dazu, aus_pdf).values()}          # die CSV kennt Namen und Mandat genauer als das PDF
+        _wiedererkennen(d, dazu)
+        paare = _paare(dazu, aus_pdf)
+        for i, j in paare.items():
+            _uebernehmen(dazu[i], aus_pdf[j])
+        ersetzt = {id(aus_pdf[j]) for j in paare.values()}          # die CSV kennt Namen und Mandat genauer als das PDF
         d["buchungen"] = sorted([b for b in d["buchungen"] if id(b) not in ersetzt] + dazu, key=lambda b: b["tag"])
         alt = d["konten"].get(kid) or {}
         if not saldo or (alt.get("saldo") or {}).get("tag", "") > saldo["tag"]:
@@ -372,7 +422,35 @@ def _einkauf(d, b):
     return out
 
 
+def _bestellungen(b):
+    return list(dict.fromkeys(_BESTELLUNG.findall(b["zweck"]))) if re.search(r"amazon|amzn|prime video|audible", f"{b['wer']} {b['zweck']}", re.I) else []
+
+
+_OHNE_ZWECK = re.compile(r"amazon|amzn|paypal|klarna|\bvisa\b|debit|kreditkarte|girocard|kartenzahlung|lastschrift|geldautomat", re.I)
+_FUELLWORT = {"sepa", "überweisung", "ueberweisung", "dauerauftrag", "echtzeit", "gutschrift", "datum", "uhr", "tan", "iban", "bic", "eref", "svwz", "kref", "abwa", "abwe",
+              "notprovided", "vom", "von", "für", "fuer", "und", "the", "verwendungszweck", "internet", "euro"} | {m.lower() for m in MONATE} | {m[:3].lower() for m in MONATE} | {"maerz"}
+
+
+def _zweck(b):
+    """Worum ging es bei dieser Überweisung? „Miete Januar 2027“ -> „Miete“. Bei Karten, Lastschriften und Online-Käufen leer: dort sagt der Name genug."""
+    if b["gl"] or b.get("bank") or _OHNE_ZWECK.search(f"{b['wer']} {b['zweck']} {b['art']}"):
+        return ""
+    name, out = set(_name(b["wer"]).split()), []
+    for w in re.sub(r"\b(?:EREF|KREF|MREF|SVWZ|ABWA|ABWE|IBAN|BIC)\+", " ", b["zweck"]).split():
+        w = w.strip(".,;:/()-+*\"'")
+        if len(w) >= 3 and not re.search(r"\d", w) and re.search(r"[^\W\d_]{3}", w) and w.lower() not in _FUELLWORT and w.lower() not in name and w not in out:
+            out.append(w)
+    return " ".join(out[:3])
+
+
+def _zweck_schluessel(b):
+    z = _zweck(b)
+    return f"{_name(b['wer'])}|{z.lower()}" if z else ""
+
+
 def _kategorie(d, b, mit_karte):
+    if b.get("eigen") or _zweck_schluessel(b) in d["eigene_zweck"]:
+        return b.get("eigen") or d["eigene_zweck"][_zweck_schluessel(b)]
     eigen = d["eigene"].get(_name(b["wer"]))
     if eigen:
         return eigen
@@ -479,9 +557,12 @@ def _eigene_konten(d, b):
     if len(d["konten"]) < 2:
         return
     woerter = lambda x: {w for w in _name(f"{x['wer']} {x['zweck']}").split() if len(w) >= 4}
-    ein = {}
+    spar, ein = {kid for kid, k in d["konten"].items() if _sparkonto(k)}, {}
+    for x in b:                                          # ein Sparkonto zahlt nur ans eigene Konto aus
+        if x["konto"] in spar and x["kat"] in ("Sonstiges", "Sonstige Einnahmen", "Bargeld") and not x.get("eigen") and _zweck_schluessel(x) not in d["eigene_zweck"]:
+            x["kat"] = "Umbuchung"
     for x in b:
-        if x["cent"] > 0 and x["kat"] not in NICHT_GEZAEHLT:
+        if x["cent"] > 0 and (x["kat"] not in NICHT_GEZAEHLT or x["konto"] in spar):
             ein.setdefault(x["cent"], []).append(x)
     for x in b:
         if x["cent"] >= 0 or -x["cent"] not in ein:
@@ -490,7 +571,7 @@ def _eigene_konten(d, b):
         for y in ein[-x["cent"]]:
             if y["konto"] != x["konto"] and abs((datetime.date.fromisoformat(y["tag"]) - tag).days) <= 3 and woerter(x) & woerter(y):
                 for z in (x, y):
-                    if _name(z["wer"]) not in d["eigene"]:       # was der Nutzer selbst zugeordnet hat, bleibt
+                    if _name(z["wer"]) not in d["eigene"] and not z.get("eigen") and _zweck_schluessel(z) not in d["eigene_zweck"]:       # was der Nutzer selbst zugeordnet hat, bleibt
                         z["kat"] = "Umbuchung"
                 ein[-x["cent"]].remove(y)
                 break
@@ -503,11 +584,34 @@ def _alles(heute):
     davor = lambda t: _plus_monate(datetime.date.fromisoformat(t[:7] + "-01"), -1).isoformat()[:7]
     b = [dict(x, kat=_kategorie(d, x, bool(monate) and (x["tag"][:7] in monate or davor(x["tag"]) in monate))) for x in (_einkauf(d, y) for y in d["buchungen"])]
     _eigene_konten(d, b)
+    je = {}
+    for x in b:                                          # gleicht sich alles, entscheidet die Reihenfolge
+        kern = (x["konto"], x["tag"], x["cent"], x["wer"], x["zweck"])
+        je[kern] = je.get(kern, 0) + 1
+        x["id"] = _schluessel("buchung", *kern, je[kern])
     return d, b, _regelmaessig(d, b, False), _regelmaessig(d, b, True)
 
 
-def _kontostand(d):
-    salden = [k["saldo"] for k in d["konten"].values() if k.get("saldo")]
+def _sparkonto(k):
+    return bool(re.search(r"tagesgeld|festgeld|sparkonto", k["name"], re.I))
+
+
+def _konten(d):
+    out = []
+    for kid, k in d["konten"].items():
+        tage = [b["tag"] for b in d["buchungen"] if b["konto"] == kid]
+        out.append({"id": kid, "name": k["name"], "sparen": _sparkonto(k), "cent": (k.get("saldo") or {}).get("cent"), "tag": (k.get("saldo") or {}).get("tag", ""),
+                    "anzahl": len(tage), "von": min(tage, default=""), "bis": max(tage, default="")})
+    for name in {k["name"] for k in out}:                 # zwei Girokonten unterscheidbar machen, ohne die Kontonummer zu zeigen
+        gleiche = sorted((k for k in out if k["name"] == name), key=lambda k: (-k["anzahl"], k["id"]))
+        for i, k in enumerate(gleiche if len(gleiche) > 1 else [], 1):
+            k["name"] = f"{name} {i}"
+    return sorted(out, key=lambda k: (k["sparen"], k["name"]))
+
+
+def _kontostand(d, sparen=False):
+    """Geld für den Alltag. Was auf Sparkonten liegt, ist nicht „frei“ und zählt nur mit sparen=True."""
+    salden = [k["saldo"] for k in d["konten"].values() if k.get("saldo") and (sparen or not _sparkonto(k))]
     neuester = max((datetime.date.fromisoformat(s["tag"]) for s in salden), default=None)
     salden = [s for s in salden if (neuester - datetime.date.fromisoformat(s["tag"])).days <= 62]       # ein Stand von 2024 gehört nicht zu heute
     return (sum(s["cent"] for s in salden), max(s["tag"] for s in salden)) if salden else (None, "")
@@ -523,10 +627,10 @@ def _offen(d, vertraege, heute):
 def _hinweise(d, b, vertraege, vorschau, budgets, monat, heute):
     """Was der Nutzer wissen sollte – höchstens acht, das Wichtigste zuerst. Mit „Passt so“ verschwindet ein Hinweis für immer."""
     out = []
-    def dazu(art, text, *schluessel):
+    def dazu(art, text, *schluessel, zeige=()):
         hid = _schluessel(art, *schluessel)
         if hid not in d["ok"]:
-            out.append({"id": hid, "art": art, "text": text})
+            out.append({"id": hid, "art": art, "text": text, "buchungen": [_ansehen(d, x) for x in zeige]})
     bis = datetime.date.fromisoformat(b[-1]["tag"])
     lang = lambda s: f"{datetime.date.fromisoformat(s):%d.%m.%Y}"
     if vorschau:
@@ -542,25 +646,26 @@ def _hinweise(d, b, vertraege, vorschau, budgets, monat, heute):
     gruppen = {}
     for x in b:
         if x["cent"] < 0 and x["kat"] not in NICHT_GEZAEHLT:
-            gruppen.setdefault(_name(x["wer"]), []).append(x)
-    for name, liste in gruppen.items():
+            gruppen.setdefault((_name(x["wer"]), _zweck(x).lower()), []).append(x)       # Miete nicht mit Taschengeld vergleichen
+    for (name, _), liste in gruppen.items():
         gleich = {}
         for x in liste:
             gleich.setdefault(x["cent"], []).append(x)
         for c, l in gleich.items():
-            paare = [(x, y) for x, y in zip(l, l[1:]) if (datetime.date.fromisoformat(y["tag"]) - datetime.date.fromisoformat(x["tag"])).days <= 3]
+            paare = [(x, y) for x, y in zip(l, l[1:]) if (datetime.date.fromisoformat(y["tag"]) - datetime.date.fromisoformat(x["tag"])).days <= 3
+                     and not (_bestellungen(x) and _bestellungen(y) and not set(_bestellungen(x)) & set(_bestellungen(y)))]      # zwei verschiedene Bestellungen
             if c <= -500 and len(paare) == 1 and paare[0][1]["tag"] >= ab and paare[0][1]["kat"] != "Bargeld":
                 x, y = paare[0]
                 wann = f"am {lang(x['tag'])}" if x["tag"] == y["tag"] else f"am {lang(x['tag'])} und am {lang(y['tag'])}"
-                dazu("doppelt", f"{y['wer']} hat zweimal {euro(-c)} abgebucht, {wann}. Stimmt das?", name, c, x["tag"], y["tag"])
+                dazu("doppelt", f"{y['wer']} hat zweimal {euro(-c)} abgebucht, {wann}. Stimmt das?", name, c, x["tag"], y["tag"], zeige=(x, y))
         for i, x in enumerate(liste):
             if i >= 5 and x["tag"] >= ab:
                 mitte = statistics.median(-y["cent"] for y in liste[:i])
                 if -x["cent"] > 2.5 * mitte and -x["cent"] - mitte >= 3000:
-                    dazu("hoch", f"{x['wer']}: {euro(-x['cent'])} am {lang(x['tag'])} ist viel mehr als sonst (meist etwa {euro(round(mitte))}).", name, x["tag"], x["cent"])
+                    dazu("hoch", f"{x['wer']}: {euro(-x['cent'])} am {lang(x['tag'])} ist viel mehr als sonst (meist etwa {euro(round(mitte))}).", name, x["tag"], x["cent"], zeige=(x,))
     for x in b:
         if x["cent"] < 0 and x["tag"] >= ab and re.search(r"rücklastschrift|ruecklastschrift|mahngebühr|überziehung", f"{x['wer']} {x['zweck']} {x['art']}", re.I):
-            dazu("bank", f"Am {lang(x['tag'])} kostete eine Rücklastschrift, Mahnung oder Überziehung {euro(-x['cent'])}.", x["tag"], x["cent"])
+            dazu("bank", f"Am {lang(x['tag'])} kostete eine Rücklastschrift, Mahnung oder Überziehung {euro(-x['cent'])}.", x["tag"], x["cent"], zeige=(x,))
     for v in vertraege:
         if v["aktiv"] and v["vorher"]:
             dazu("teurer", f"{v['name']} ist teurer geworden: {euro(v['cent'])} statt {euro(v['vorher'])}.", v["id"], v["cent"])
@@ -623,20 +728,54 @@ def _spenden(b):
 def _ansehen(d, x):
     """Alles, was zu einer Buchung bekannt ist – damit man erkennt, wofür sie war."""
     konto = d["konten"].get(x["konto"]) or {}
-    return {"tag": x["tag"], "wer": x["wer"], "zweck": x["zweck"], "cent": x["cent"], "kat": x["kat"], "kauf": x.get("kauf", []), "art": x["art"],
+    return {"id": x["id"], "notiz": x.get("notiz", ""), "bestellung": _bestellungen(x), "zweck_name": _zweck(x), "einzeln": bool(x.get("eigen")), "tag": x["tag"], "wer": x["wer"], "zweck": x["zweck"], "cent": x["cent"], "kat": x["kat"], "kauf": x.get("kauf", []), "art": x["art"],
             "bank": x.get("bank", ""), "konto": konto.get("name", ""), "auszug": (konto.get("auszuege") or {}).get(x.get("q"), [])}
 
 
-def _unsortiert(d, b):
+def _alte_sammler(d, b):
+    """Namen, bei denen früher eine Antwort für ganz verschiedene Überweisungen galt. Dort lohnt sich ein zweiter Blick."""
     je = {}
+    for x in b:
+        n = _name(x["wer"])
+        if x["cent"] < 0 and n in d["eigene"] and n not in d["alle_ok"] and not x.get("eigen") and _zweck_schluessel(x) not in d["eigene_zweck"]:
+            je.setdefault(n, set()).add(_zweck(x).lower())
+    return {n for n, z in je.items() if len(z) >= 2}
+
+
+def _unsortiert(d, b):
+    je, alt = {}, _alte_sammler(d, b)
     for x in reversed(b):
-        if x["kat"] == "Sonstiges":
-            w = je.setdefault(_name(x["wer"]), {"wer": x["wer"], "anzahl": 0, "cent": 0, "buchungen": []})
+        frei = not x.get("eigen") and _zweck_schluessel(x) not in d["eigene_zweck"]
+        if frei and x["cent"] < 0 and (x["kat"] == "Sonstiges" or _name(x["wer"]) in alt):
+            w = je.setdefault(_name(x["wer"]), {"wer": x["wer"], "anzahl": 0, "cent": 0, "buchungen": [], "bisher": d["eigene"].get(_name(x["wer"]), ""), "gruppen": {}})
+            z = _zweck(x)
+            g = w["gruppen"].setdefault(z.lower(), {"name": z, "anzahl": 0, "cent": 0, "id": x["id"]})
+            g["anzahl"] += 1
+            g["cent"] -= x["cent"]
             if len(w["buchungen"]) < 12:
                 w["buchungen"].append(_ansehen(d, x))
             w["anzahl"] += 1
             w["cent"] -= x["cent"]
+    for w in je.values():
+        w["gruppen"] = sorted(w["gruppen"].values(), key=lambda g: -g["cent"])[:12]
     return sorted(je.values(), key=lambda w: -w["cent"])[:10]
+
+
+def _kaeufe(d, b):
+    """Amazon-Käufe der letzten 90 Tage, bei denen noch niemand gesagt hat, was es war."""
+    ab = (datetime.date.fromisoformat(b[-1]["tag"]) - datetime.timedelta(days=90)).isoformat()
+    return [_ansehen(d, x) for x in reversed(b) if x["tag"] >= ab and x["cent"] < 0 and _bestellungen(x) and not x.get("eigen") and not x.get("notiz")][:8]
+
+
+def _haus(d, b):
+    l = [x for x in reversed(b) if x["kat"] == "Hauskauf"]
+    return {"cent": -sum(x["cent"] for x in l), "buchungen": [_ansehen(d, x) for x in l[:40]]}
+
+
+def _gemerkt(d):
+    out = [{"id": "n" + _schluessel("name", n), "wer": n, "zweck": "", "kategorie": k} for n, k in d["eigene"].items()]
+    out += [{"id": "z" + _schluessel("zweck", s), "wer": s.split("|")[0], "zweck": s.split("|")[1], "kategorie": k} for s, k in d["eigene_zweck"].items()]
+    return sorted(out, key=lambda x: (x["wer"], x["zweck"]))
 
 
 def _kommend(vertraege, eingaenge, heute, tage=42):
@@ -662,7 +801,7 @@ def stand(monat=None, heute=None):
     with _lock:
         d, b, vertraege, eingaenge = _alles(heute)
     if not b:
-        return {"leer": True, "kategorien_liste": AUSGABEN + NICHT_GEZAEHLT}
+        return {"leer": True, "kategorien_liste": AUSGABEN + NICHT_GEZAEHLT, "budget_liste": AUSGABEN}
     monate = sorted({x["tag"][:7] for x in b}, reverse=True)
     monat = monat if monat in monate else monate[0]
     im = [x for x in b if x["tag"].startswith(monat) and x["kat"] not in NICHT_GEZAEHLT]
@@ -689,7 +828,7 @@ def stand(monat=None, heute=None):
             tag = start + datetime.timedelta(days=i)
             summe += bewegung.get(tag, 0) - (alltag if i else 0)
             vorschau.append({"tag": tag.isoformat(), "cent": round(summe)})
-    girokonten = {k for k, v in d["konten"].items() if not v.get("karte") and v["name"] != "Tagesgeld"}
+    girokonten = {k for k, v in d["konten"].items() if not v.get("karte") and not _sparkonto(v)}
     verlauf_alle = _verlauf(b, heute, next((x["tag"] for x in b if x["konto"] in girokonten), ""))
     verlauf = verlauf_alle[-12:]
     voll = [m for m in verlauf if not m["teil"]]
@@ -709,7 +848,8 @@ def stand(monat=None, heute=None):
             "jahre": _jahre(verlauf_alle), "luecken": _luecken(d),
             "sparquote": round(100 * (ein_voll - sum(m["aus"] for m in voll)) / ein_voll) if ein_voll else None,
             "pro_tag": frei // tage if frisch and frei and frei > 0 else None, "kommend": _kommend(vertraege, eingaenge, heute),
-            "ziele": _ziele(d, heute), "spenden": _spenden(b), "unsortiert": _unsortiert(d, b), "monate": monate, "von": b[0]["tag"], "bis": b[-1]["tag"], "alt_tage": (heute - datetime.date.fromisoformat(b[-1]["tag"])).days,
+            "ziele": _ziele(d, heute), "spenden": _spenden(b), "unsortiert": _unsortiert(d, b), "kaeufe": _kaeufe(d, b), "haus": _haus(d, b), "gemerkt": _gemerkt(d),
+            "konten": _konten(d), "zusammen": _kontostand(d, True)[0], "budget_liste": AUSGABEN, "monate": monate, "von": b[0]["tag"], "bis": b[-1]["tag"], "alt_tage": (heute - datetime.date.fromisoformat(b[-1]["tag"])).days,
             "einnahmen": sum(x["cent"] for x in im if x["cent"] > 0), "ausgaben": sum(je.values()),
             "kategorien": [{"name": k, "cent": c, "schnitt": round(ueblich.get(k, 0) / len(davor)) if davor else None} for k, c in sorted(je.items(), key=lambda x: -x[1])],
             "kontostand": geld, "kontostand_vom": vom, "offen": offen, "frei": frei,
@@ -722,12 +862,55 @@ def stand(monat=None, heute=None):
 
 
 # ---------- einstellen ----------
-def kategorie_setzen(wer, kategorie):
-    if kategorie not in AUSGABEN + NICHT_GEZAEHLT:
+def _gespeicherte(bid):
+    """-> (Daten, gespeicherte Buchung, angezeigte Buchung)"""
+    d, b, _, _ = _alles(datetime.date.today())
+    nr = next((i for i, x in enumerate(b) if x["id"] == bid), None)
+    if nr is None:
+        raise ValueError("Diese Buchung finde ich nicht mehr.")
+    return d, d["buchungen"][nr], b[nr]
+
+
+def kategorie_setzen(wer, kategorie, umfang="alle", bid=""):
+    """umfang: „nur“ diese Buchung, alle mit demselben „zweck“ oder „alle“ mit diesem Namen. Das Genauere gilt immer zuerst. Leere Kategorie = zurücknehmen."""
+    if kategorie and kategorie not in AUSGABEN + NICHT_GEZAEHLT:
         raise ValueError("Diese Kategorie gibt es nicht.")
+    if umfang not in ("nur", "zweck", "alle"):
+        raise ValueError("Bitte wählen, wofür das gelten soll.")
+    with _lock:
+        if umfang == "alle":
+            d, fach, schluessel = _laden(), "eigene", _name(str(wer)[:120])
+            d["alle_ok"] = sorted({*d["alle_ok"], schluessel})
+        else:
+            d, roh, b = _gespeicherte(str(bid))
+            fach, schluessel = "eigene_zweck", _zweck_schluessel(b)
+            if umfang == "nur" or not schluessel:
+                roh["eigen"] = kategorie
+                fach = ""
+            else:
+                roh.pop("eigen", None)
+        if fach and kategorie:
+            d[fach][schluessel] = kategorie
+        elif fach:
+            d[fach].pop(schluessel, None)
+        _speichern(d)
+    return {"ok": True}
+
+
+def zuordnung_weg(zid):
     with _lock:
         d = _laden()
-        d["eigene"][_name(str(wer)[:120])] = kategorie
+        d["eigene"] = {n: k for n, k in d["eigene"].items() if "n" + _schluessel("name", n) != zid}
+        d["eigene_zweck"] = {s: k for s, k in d["eigene_zweck"].items() if "z" + _schluessel("zweck", s) != zid}
+        _speichern(d)
+    return {"ok": True}
+
+
+def notiz_setzen(bid, text):
+    """Was war das? Der Nutzer schreibt es selbst dazu, zum Beispiel nach einem Blick in die Amazon-Bestellung."""
+    with _lock:
+        d, roh, _ = _gespeicherte(str(bid))
+        roh["notiz"] = re.sub(r"\s+", " ", str(text or "")).strip()[:120]
         _speichern(d)
     return {"ok": True}
 

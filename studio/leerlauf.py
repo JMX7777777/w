@@ -42,6 +42,11 @@ def aufgabe():
         _ort.an = vorher
 
 
+def im_hintergrund():
+    """Läuft dieser Thread gerade als Hintergrund-Arbeit?"""
+    return getattr(_ort, "an", False)
+
+
 def vortritt(pause=0.5):
     """Vor jeder Gehirn-Anfrage: Hintergrund-Arbeit wartet, solange gerade eine Frage beantwortet wird."""
     if not getattr(_ort, "an", False):

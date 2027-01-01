@@ -352,6 +352,23 @@ def _interesse_merken(thema, warum, gelernt):
     _aendern(f)
 
 
+def _leer_merken(frage):
+    def f(d):
+        d["ohne_ergebnis"] = (d.get("ohne_ergebnis", []) + [{"frage": frage[:200], "t": time.time()}])[-40:]
+    _aendern(f)
+
+
+def _gemieden():
+    """Themen, zu denen er in den letzten 30 Tagen schon zweimal nichts gefunden hat."""
+    alle = [x["frage"] for x in _laden().get("ohne_ergebnis", []) if time.time() - x["t"] < 30 * 86400]
+    return list(dict.fromkeys(f for f in alle if sum(_aehnlich(f, g) for g in alle) >= 2))
+
+
+def _aehnlich(a, b):
+    wa, wb = ({w[:7] for w in lernbuch._woerter(x) if len(w) >= 5} for x in (a, b))
+    return bool(wa and wb) and len(wa & wb) * 2 >= min(len(wa), len(wb))
+
+
 def selbststudium(max_themen=3):
     """Auch an Tagen ohne Gespräch: Watson wählt selbst Fragen – zu den Lebensbereichen des Nutzers UND aus eigener Neugier –
     und forscht im Internet. Sein Gewissen/Maßstab gilt für die Wahl der Themen und für das, was er sich merkt."""
@@ -361,6 +378,7 @@ def selbststudium(max_themen=3):
         merkzettel = []
     nutzer = H["nutzer"]() if "nutzer" in H else "der Nutzer"
     bekannt = [w.get("frage", "") for w in lernbuch.wissen_liste()][:80]
+    gemieden = _gemieden()
     eigene = [f"{i['thema']} ({i.get('warum', '')})" for i in interessen()]
     m = _massstab()
     text, _ = H["frage"]([
@@ -376,6 +394,7 @@ def selbststudium(max_themen=3):
         {"role": "user", "content": f"Merkzettel über {nutzer}:\n- " + "\n- ".join(merkzettel or ["(noch leer)"]) +
          "\n\nDeine bisherigen eigenen Interessen:\n- " + "\n- ".join(eigene or ["(noch keine – entdecke welche!)"]) +
          "\n\nSchon im Wissensbuch:\n- " + "\n- ".join(bekannt or ["(noch leer)"]) +
+         ("\n\nDazu hast du schon mehrmals ohne Ergebnis gesucht, nimm andere Themen:\n- " + "\n- ".join(gemieden) if gemieden else "") +
          f"\n\nHeute ist der {time.strftime('%d.%m.%Y')}."}], H["schnell"])
     try:
         roh = _json_aus(text).get("fragen") or []
@@ -385,7 +404,7 @@ def selbststudium(max_themen=3):
     for x in roh[:max_themen]:
         if isinstance(x, str):
             x = {"frage": x}
-        if isinstance(x, dict) and str(x.get("frage", "")).strip():
+        if isinstance(x, dict) and str(x.get("frage", "")).strip() and not any(_aehnlich(str(x["frage"]), g) for g in gemieden):
             fragen.append(x)
     bericht = []
     for x in fragen:
@@ -401,6 +420,8 @@ def selbststudium(max_themen=3):
             art = "Eigene Neugier" if thema else "Selbststudium"
             lernbuch.wissen_merken(frage, antwort + "\n\nQuellen: " + " · ".join(u for _, _, u in quellen),
                                    f"{art} (Internet): {seiten}"[:80], antwort[:1500])
+        if not antwort:
+            _leer_merken(frage)
         if thema:
             _interesse_merken(thema, x.get("warum", ""), bool(antwort))
         bericht.append({"frage": frage, "eigenes_interesse": thema, "gefunden": bool(antwort), "antwort": antwort[:400]})
@@ -481,7 +502,8 @@ def tagesrueckblick(seit):
 
 
 # ---------------- Die ganze Abendrunde ----------------
-def abendrunde(grund="nachts"):
+def abendrunde(grund="nachts", pausieren=False):
+    """pausieren: kommt der Nutzer, hört die Runde nach dem laufenden Schritt auf und macht in der nächsten Ruhe weiter."""
     if _laeuft.is_set():
         return {"fehler": "Die Abendrunde läuft schon."}
     _laeuft.set()
@@ -515,13 +537,13 @@ def abendrunde(grund="nachts"):
                               ("gehirne", neue_gehirne),
                               ("gehirn_wacht", gehirn_wacht_nachts),
                               ("wartung", lambda: H["wartung"].nachtpruefung()),
-                              # Selbst-Verbesserung (20.12.2026): Walter repariert/verbessert sich selbst (Werkbank)
                               ("eigenes_gehirn", lambda: H["eigenes_gehirn"]() if H.get("eigenes_gehirn") else None),
-                              ("selbstverbesserung", lambda: H["selbstverbesserung"].nachtlauf()
-                               if H.get("selbstverbesserung") else None),
                               ("pruefung", lambda: pruefung(H["dirigent_modelle"]) if _pruefung_faellig() else None)):
             if name in eintrag:
                 continue                     # vor der Unterbrechung schon erledigt
+            if pausieren and not leerlauf.ist_frei():
+                merken(None)
+                return {"pause": True}
             merken(name)
             try:
                 with leerlauf.aufgabe():
@@ -690,22 +712,6 @@ def runde_faellig(d, jetzt=None):
     letzte = d.get("letzte_runde") or 0
     tag = lambda t: time.strftime("%Y-%m-%d", time.localtime(t))
     return tag(letzte) != tag(jetzt) and jetzt - letzte > 6 * 3600
-
-
-def nachtwaechter():
-    """Läuft im Hintergrund: Ist die Runde fällig und wird Watson gerade nicht gebraucht (leerlauf.py), legt er los –
-    egal zu welcher Uhrzeit. Ist sie über 30 Std. her, wartet er nicht länger auf Ruhe."""
-    time.sleep(600)                      # nach dem Start erst Ruhe
-    while True:
-        try:
-            d = _laden()
-            ueberfaellig = d.get("letzte_runde") and time.time() - d["letzte_runde"] > 30 * 3600
-            if runde_faellig(d) and (leerlauf.ist_frei() or ueberfaellig):
-                abendrunde("nachts" if time.localtime().tm_hour < 6 else "im Leerlauf")
-        except Exception as e:
-            if "fehler_melden" in H:
-                H["fehler_melden"]("Nachtwächter", e)
-        time.sleep(60)
 
 
 def vorschlag_erledigt(datum_zeit, index, status):

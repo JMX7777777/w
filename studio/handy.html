@@ -2452,7 +2452,9 @@ async function menuZeige(t) {
       const r = await hx("selbst_liste");
       const ST = {eingebaut: "✅ eingebaut", wartet_auf_ja: "🔐 wartet auf dein Ja", abgelehnt: "✋ nicht eingebaut",
                   zurueckgenommen: "↩ automatisch zurückgenommen", rueckgaengig: "↩ rückgängig gemacht", fehlgeschlagen: "⚠ konnte nicht arbeiten", laeuft: "⏳ läuft"};
-      m.innerHTML = `<div style="text-align:right"><button class="ghost small" data-weg="verbesserungen">🗑 Alle löschen</button></div><div class="small muted">Jede Nacht repariert und verbessert ${esc(name)} sich selbst: Claude Code baut in einer Kopie, alle Tests müssen grün sein, drei Prüfer müssen Ja sagen. Neues wirkt nach dem nächsten Neustart.</div>` +
+      m.innerHTML = `<div style="text-align:right"><button class="ghost small" data-weg="verbesserungen">🗑 Alle löschen</button></div><div class="small muted">Sobald du ${esc(name)} 15 Minuten nicht brauchst, arbeitet er an sich: Er prüft sich, lernt und repariert Fehler. Gebaut wird in einer Kopie, alle Tests müssen grün sein, drei Prüfer müssen Ja sagen. Neues wirkt nach dem nächsten Neustart, den er nachts selbst macht.</div>` +
+        (r.alltag ? `<div class="liste"><div><div class="kopf"><b>Alltagsprüfung</b><span class="marke" style="margin-left:auto">${r.alltag.gesamt ? r.alltag.richtig + " von " + r.alltag.gesamt + " richtig" : "noch nicht gelaufen"}</span></div>${r.alltag.sek ? `<div class="small muted">Eine Antwort dauert dabei etwa ${String(r.alltag.sek).replace(".", ",")} Sekunden.</div>` : ""}${(r.schwach || []).length ? `<div class="small">Übt noch: ${esc(r.schwach.join(", "))}</div>` : ""}</div>` +
+          `<div><div class="kopf"><b>Heute erledigt</b><span class="marke" style="margin-left:auto">${r.arbeit.an ? r.arbeit.heute.schritte + " Aufgaben" : "ausgeschaltet"}</span></div>${r.arbeit.letzte.slice(0, 6).map(x => `<div class="small" style="margin-top:6px">${x.ok ? "✓" : "⚠"} ${esc(x.text)} <span class="muted">${esc(x.zeit.slice(-5))}${x.ergebnis ? " · " + esc(x.ergebnis) : ""}</span></div>`).join("") || '<div class="small muted">Er fängt an, sobald du ihn eine Weile nicht brauchst.</div>'}</div></div>` : "") +
         '<div class="liste">' + ((r.eintraege || []).map(e => `<div data-sv="${e.nr}"><div class="kopf"><b>${esc(e.titel)}</b><span style="margin-left:auto;display:flex;align-items:center;gap:6px"><span class="marke">${ST[e.status] || esc(e.status)}</span>${e.status === "eingebaut" || e.status === "laeuft" ? "" : `<button class="ghost small" data-weg="verbesserungen:${e.nr}" aria-label="Löschen">🗑</button>`}</span></div>` +
           (e.erklaerung ? `<div class="small">${esc(e.erklaerung)}</div>` : "") +
           (e.gruende && e.gruende.length && e.status === "wartet_auf_ja" ? `<div class="small" style="color:var(--err)">${esc(e.gruende.join("; "))}</div>` : "") +
@@ -2460,7 +2462,7 @@ async function menuZeige(t) {
           `<div class="small muted">Nr. ${e.nr} · ${esc(e.datum || "")}</div>` +
           (e.status === "eingebaut" ? `<div style="margin-top:6px"><button class="small" data-svr="${e.nr}">↩ Rückgängig</button></div>` : "") +
           (e.status === "wartet_auf_ja" ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="primary small" data-sve="${e.nr}">Einbauen</button><button class="small" data-svn="${e.nr}">Nein</button></div>` : "") +
-          `<div class="small msg5"></div></div>`).join("") || '<div class="muted small">Noch nichts – die erste Selbst-Verbesserung kommt heute Nacht.</div>') + '</div>';
+          `<div class="small msg5"></div></div>`).join("") || '<div class="muted small">Noch keine Verbesserung eingebaut.</div>') + '</div>';
       wegKnoepfe(m, "verbesserungen");
       const tun = async (b, aktion, frage) => {
         if (frage && !await jaNein(frage)) return;

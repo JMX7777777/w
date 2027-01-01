@@ -361,9 +361,9 @@ def pruef_selbstverbesserung(d):
     nicht = [e for e in neu if e["status"] == "fehlgeschlagen"]
     teile = []
     if nicht:
-        teile.append("⚠ Heute Nacht konnte ich nicht an mir arbeiten: " + nicht[0]["grund"])
+        teile.append("⚠ Ich konnte gerade nicht an mir arbeiten: " + nicht[0]["grund"])
     if ein:
-        teile.append("🛠 Heute Nacht habe ich mich selbst verbessert:\n" +
+        teile.append("🛠 Ich habe mich selbst verbessert:\n" +
                      "\n".join(f"• {e['titel']}: {e.get('erklaerung') or ''}".rstrip(": ") for e in ein) +
                      "\nAktiv nach meinem nächsten Neustart.")
     if warten:
@@ -421,6 +421,28 @@ def pruef_morgenbericht(d):
     return [_b("morgen", eingerueckt, "wichtig", "morgen:" + time.strftime("%Y-%m-%d", time.localtime(mtime)))]
 
 
+def pruef_wochenbericht(d):
+    """Einmal pro Woche: Ist Watson besser und schneller geworden? Nur gemessene Zahlen (alltag.py)."""
+    import alltag
+    import selbstverbesserung
+    neu, alt = alltag.vergleich(7)
+    if not neu["gesamt"] or not alt:
+        return []
+    teile = [f"📈 Meine Woche: {neu['richtig']} von {neu['gesamt']} Alltagsaufgaben richtig (vorher {alt['richtig']} von {alt['gesamt']})"]
+    if neu["sek"]:
+        teile[0] += f", eine Antwort dauert in der Prüfung etwa {neu['sek']:g} Sekunden" + (f" (vorher {alt['sek']:g})" if alt.get("sek") else "")
+    teile[0] += "."
+    try:
+        ein = [e for e in selbstverbesserung.liste(7) if e["status"] == "eingebaut"]
+    except Exception:
+        ein = []
+    teile.append(f"Selbst behobene Fehler und Verbesserungen: {len(ein)}." + "".join(f"\n• {e['titel']}" for e in ein[:5]))
+    schwach = alltag.dauerhaft_falsch()
+    if schwach:
+        teile.append("Das kann ich noch nicht zuverlässig: " + ", ".join(schwach[:5]) + ".")
+    return [_b("woche", "\n".join(teile), "wichtig", "woche:" + time.strftime("%G-%V"))]
+
+
 def pruef_lokales_gehirn(d):
     """Hat die Gehirn-Wacht etwas gefunden? Jeder Fund wird genau einmal gemeldet."""
     import gehirn_wacht
@@ -433,7 +455,7 @@ PRUEFUNGEN = [("Morgenbericht", pruef_morgenbericht), ("Termine", pruef_termine)
               ("Updates", pruef_updates), ("Werkzeug-Wünsche", pruef_werkzeug_wuensche),
               ("Wartung", pruef_wartung), ("Ideen", pruef_ideen), ("Selbsttest", pruef_selbsttest),
               ("Selbst-Verbesserung", pruef_selbstverbesserung),
-              ("Lokales Gehirn", pruef_lokales_gehirn)]
+              ("Lokales Gehirn", pruef_lokales_gehirn), ("Wochenbericht", pruef_wochenbericht)]
 
 
 # ---------------- Ein Schlag ----------------

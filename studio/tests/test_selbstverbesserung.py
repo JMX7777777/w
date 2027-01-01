@@ -45,7 +45,7 @@ def umgebung(tmp_path):
             ratgeber=lambda w: [lambda m, t=t: (t, f"r{i}") for i, t in enumerate(u["urteile"])],
             massstab=lambda: "Die Bibel ist der Maßstab.", fehler_gruppen=lambda: u["gruppen"],
             wuensche_datei=daten / "werkstatt-wuensche.md", fehler_datei=daten / "fehler.jsonl",
-            werkstatt=lambda: None)
+            werkstatt=lambda: None, alltag=lambda ordner: [])
     return u
 
 
@@ -142,7 +142,7 @@ def test_drei_versuche_dann_schluss(umgebung):
     umgebung["gesund"] = [KRANK]
     for _ in range(4):
         sv.nachtlauf()
-    reparaturen = [a for a in umgebung["bau_aufrufe"] if a[1] == "reparatur" and "ValueError" in a[0]]
+    reparaturen = [a for a in umgebung["bau_aufrufe"] if a[0].startswith("Dieser Fehler")]
     assert len(reparaturen) == 3
 
 

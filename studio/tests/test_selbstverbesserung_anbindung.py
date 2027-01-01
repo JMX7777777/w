@@ -9,8 +9,11 @@ import tatpruefung
 import wachstum
 
 
-def test_abendrunde_hat_selbstverbesserung():
-    assert '("selbstverbesserung"' in inspect.getsource(wachstum.abendrunde)
+def test_dauerarbeit_hat_selbstverbesserung():
+    import dauerarbeit
+    a = {x.name: x for x in dauerarbeit.standard(wachstum, lambda: None)}
+    assert a["reparieren"].claude and a["reparieren"].netzteil
+    assert '"selbstverbesserung"' not in inspect.getsource(wachstum.abendrunde)      # sonst liefe sie doppelt
 
 
 class FakeApi:

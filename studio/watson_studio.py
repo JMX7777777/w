@@ -60,6 +60,9 @@ import ki_test           # Gratis-KIs prüfen und einordnen (25.12.2026)
 import praesentation     # PowerPoint aus Predigt oder Thema, auch im Stil einer eigenen Vorlage (27.12.2026)
 import kundengespraech   # Gespräche mit Kunden mitschreiben und auswerten (25.12.2026)
 import codewerkstatt     # Projekte und n8n-Abläufe mit einer Programmier-KI (25.12.2026)
+import alltag            # Alltagsprüfung: rund 50 Aufgaben, wie der Nutzer sie stellt (01.01.2027)
+import dauerarbeit
+import qwen_lokal        # Qwen 4 auf dem Laptop, nur in ruhigen Zeiten (01.01.2027)
 import leerlauf          # Aufgaben im Leerlauf, Fragen haben Vorrang (25.12.2026)
 import dokumente         # PDF, Word, Excel, PowerPoint lesen (25.12.2026)
 import aufraeumen        # Löschen auf der Wachstum-Seite (25.12.2026)
@@ -905,6 +908,11 @@ def gehirn_frage(messages, modelle):
                 raise
             if "timeout" in str(e).lower() or "Zu viele Anfragen" in str(e):
                 PAUSE[m] = time.time() + 900
+    # Nur in ruhigen Zeiten: sind die Gratis-Grenzen erreicht, macht Qwen 4 auf dem Laptop weiter. Nie bei Glaubensfragen.
+    if leerlauf.im_hintergrund() and qwen_lokal.darf() and not bibel.glaubensfrage(str(messages[-1].get("content") or "")):
+        msg, used = qwen_lokal.frage(messages)
+        if msg["content"].strip():
+            return msg["content"].strip(), used
     raise RuntimeError(f"Kein Gehirn hat geantwortet: {letzter}")
 
 
@@ -996,8 +1004,27 @@ selbstverbesserung.init(
     probestart=wartung._probestart, melden=lambda d: None,          # gemeldet wird morgens über den Herzschlag
     ratgeber=programmierer.ratgeber_liste, massstab=lambda: massstab_text(load_config()),
     fehler_gruppen=wartung._fehler_gruppen, wuensche_datei=pfade.GEDAECHTNIS / "werkstatt-wuensche.md",
-    fehler_datei=FEHLER_FILE,
+    fehler_datei=FEHLER_FILE, alltag=alltag.fest_pruefen,
     werkstatt=lambda: Path(load_config()["werkstatt_kopie"]) if load_config().get("werkstatt_kopie") else None)
+def _alltag_frage(messages, tools):
+    """Nur für die erfundenen Aufgaben aus alltag.py, mit dem Gehirn, das der Nutzer gerade bekäme. Ohne Wächter: nichts darin ist persönlich."""
+    cfg, letzter = load_config(), None
+    for m in dirigent.kandidaten("normal")[:3]:
+        leerlauf.vortritt()
+        try:
+            msg, _ = _brain_message_roh(m, messages, cfg.get("api_key"), tools, timeout=90)
+            return msg, m
+        except Exception as e:
+            letzter = e
+    raise RuntimeError(f"Kein Gehirn hat geantwortet: {letzter}")
+
+
+def _selbst_neustart():
+    (HERE / "neustart.flag").write_text("dauerarbeit", encoding="utf-8")      # _fernwartung prüft den Code und startet neu
+    return {"text": "Neustart, damit die Verbesserungen wirken"}
+
+
+alltag.init(frage=_alltag_frage)
 wachstum.init(massstab=lambda: massstab_text(load_config()) + ("\n\n" + selbst.lehren_text() if selbst.lehren() else ""),
               nutzer=lambda: (load_config().get("charakter") or {}).get("nutzer") or "der Nutzer",
               frage=gehirn_frage, modelle=_gratis_ids, mem=MEM, wartung=wartung, schnell=dirigent.SCHNELL,
@@ -1052,7 +1079,9 @@ if MUND and str(load_config().get("piper_voice", "")).startswith("pocket:"):   #
     pocket_stimme.vorladen(load_config()["piper_voice"][7:])
 selbsttest.init(frage=gehirn_frage, schnell=dirigent.SCHNELL, mem=MEM, mund=lambda: MUND, handy=handy,
                 stimme_name=lambda: load_config().get("piper_voice", "thorsten"), sicherung=sicherung,
-                n8n_hub=n8n_hub, n8n_an=lambda: bool(load_config().get("use_n8n", True)))
+                n8n_hub=n8n_hub, n8n_an=lambda: bool(load_config().get("use_n8n", True)), hub=HUB)
+dauerarbeit.init(aufgaben=dauerarbeit.standard(wachstum, _selbst_neustart), fehler_melden=fehler_melden,
+                 an=lambda: load_config().get("dauerarbeit", True) is not False)
 
 
 VISION_MODELS = ["google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-26b-a4b-it:free"]
@@ -2524,7 +2553,8 @@ class Api:
 
     # ---------- Selbst-Verbesserung (selbstverbesserung.py) ----------
     def selbst_liste(self):
-        return {"eintraege": selbstverbesserung.liste(14)}
+        return {"eintraege": selbstverbesserung.liste(14), "arbeit": dauerarbeit.stand(), "alltag": alltag.stand(),
+                "schwach": alltag.dauerhaft_falsch()}
 
     def selbst_rueckgaengig(self, nr):
         protokoll("watson__selbstverbesserung", {"nr": nr}, "rückgängig")
@@ -3203,7 +3233,11 @@ class Api:
             if was == "stand":
                 return finanzen.stand(str(d.get("monat") or "")[:7])
             if was == "kategorie":
-                return finanzen.kategorie_setzen(d.get("wer"), d.get("kategorie"))
+                return finanzen.kategorie_setzen(d.get("wer"), d.get("kategorie"), str(d.get("umfang") or "alle"), d.get("id"))
+            if was == "notiz":
+                return finanzen.notiz_setzen(d.get("id"), d.get("text"))
+            if was == "zuordnung_weg":
+                return finanzen.zuordnung_weg(d.get("id"))
             if was == "budget":
                 return finanzen.budget_setzen(d.get("kategorie"), str(d.get("betrag") or "")[:20])
             if was == "vertrag":
@@ -3223,7 +3257,7 @@ class Api:
             if was == "export":
                 return finanzen.export(d.get("art"), d.get("jahr"))
             if was == "loeschen":
-                return finanzen.loeschen()
+                return finanzen.loeschen(str(d.get("umfang") or ""), str(d.get("konto") or ""), str(d.get("von") or "")[:10], str(d.get("bis") or "")[:10])
             return {"error": "Das kenne ich nicht."}
         except ValueError as e:
             return {"error": str(e)}
@@ -3957,7 +3991,7 @@ class Api:
 if __name__ == "__main__":
     import threading
     threading.Thread(target=HUB.reload, daemon=True).start()   # Werkzeuge im Hintergrund verbinden
-    threading.Thread(target=wachstum.nachtwaechter, daemon=True).start()   # Abendrunde: einmal am Tag, sobald Watson nicht gebraucht wird
+    threading.Thread(target=dauerarbeit.schleife, daemon=True).start()     # arbeitet an sich, sobald er nicht gebraucht wird (dauerarbeit.py)
     threading.Thread(target=stapel_waechter, daemon=True).start()          # Hilfe bei Hängern (Werkstatt)
     handy_starten()                                                          # Handy-Seite (nur 127.0.0.1 + Tunnel)
     if load_config().get("use_n8n", True) and n8n_hub.installed():
