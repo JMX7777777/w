@@ -18,6 +18,7 @@ import hashlib
 import io
 import json
 import re
+import shutil
 import statistics
 import threading
 import zipfile
@@ -129,9 +130,76 @@ def zurueck(nr):
 
 def _speichern(d):
     _schritt.update(nr=_schritt["nr"] + 1, davor=None)
+    if DATEI.exists() and not any(_kopien_ordner().glob(f"tag_{datetime.date.today().isoformat()}_*.dat")):
+        try:
+            _kopieren("tag")
+        except OSError:
+            pass                                         # die Tageskopie ist ein Netz, sie hält das Speichern nicht auf
     tmp = DATEI.with_suffix(".tmp")
     tmp.write_bytes(_dpapi(json.dumps(d, ensure_ascii=False).encode("utf-8"), True))
     tmp.replace(DATEI)
+
+
+# ---------- Papierkorb: verschlüsselte Kopien auf diesem Laptop, 30 Tage lang ----------
+KOPIE_TAGE = 30
+_KOPIE = re.compile(r"(tag|geloescht)_(20\d\d-\d\d-\d\d)_(\d{6,12})_(\d+)\.dat")
+
+
+def _kopien_ordner():
+    return DATEI.parent / "finanzen-kopien"
+
+
+def _kopieren(art):
+    """Legt den jetzigen Stand als Kopie ab, bevor sich etwas ändert."""
+    if not DATEI.exists():
+        return
+    try:
+        anzahl = len(_laden()["buchungen"])
+    except ValueError:
+        anzahl = 0                                       # unlesbar: trotzdem aufheben
+    _kopien_ordner().mkdir(exist_ok=True)
+    ziel = _kopien_ordner() / f"{art}_{datetime.datetime.now():%Y-%m-%d_%H%M%S%f}_{anzahl}.dat"
+    tmp = ziel.with_suffix(".tmp")
+    shutil.copyfile(DATEI, tmp)
+    tmp.replace(ziel)
+
+
+def kopien():
+    """Alle Kopien, die neueste zuerst. Was älter als 30 Tage ist, wird dabei endgültig gelöscht."""
+    grenze = (datetime.date.today() - datetime.timedelta(KOPIE_TAGE)).isoformat()
+    aus = []
+    for p in _kopien_ordner().glob("*.dat"):
+        m = _KOPIE.fullmatch(p.name)
+        if m and m[2] < grenze:
+            try:
+                p.unlink(missing_ok=True)
+            except OSError:
+                pass
+        elif m:
+            aus.append({"id": p.name, "art": m[1], "tag": m[2], "uhr": f"{m[3][:2]}:{m[3][2:4]}", "buchungen": int(m[4]), "_": m[2] + m[3]})
+    return [{k: v for k, v in x.items() if k != "_"} for x in sorted(aus, key=lambda x: x["_"], reverse=True)]
+
+
+def kopie_holen(kid):
+    """Holt eine Kopie zurück. Der jetzige Stand kommt vorher selbst in den Papierkorb."""
+    with _lock:
+        if kid not in [k["id"] for k in kopien()]:
+            raise ValueError("Diese Kopie gibt es nicht mehr.")
+        try:
+            d = json.loads(_dpapi((_kopien_ordner() / kid).read_bytes(), False))
+        except (OSError, ValueError):
+            raise ValueError("Diese Kopie lässt sich nicht lesen. Es wurde nichts verändert.") from None
+        _kopieren("geloescht")
+        _speichern(d)
+    return {"ok": True, "anzahl": len(d.get("buchungen") or [])}
+
+
+def kopien_leeren():
+    """Papierkorb leeren: endgültig, auf ausdrücklichen Wunsch."""
+    with _lock:
+        for p in _kopien_ordner().glob("*"):
+            p.unlink(missing_ok=True)
+    return {"ok": True}
 
 
 def loeschen(umfang="alles", konto="", von="", bis=""):
@@ -139,6 +207,7 @@ def loeschen(umfang="alles", konto="", von="", bis=""):
     und passen wieder, sobald dieselben Umsätze neu eingelesen werden."""
     if umfang == "alles":
         with _lock:
+            _kopieren("geloescht")                       # geht das nicht, wird auch nichts gelöscht
             DATEI.unlink(missing_ok=True)
             DATEI.with_name("finanzen-bauplan.json").unlink(missing_ok=True)
         return {"ok": True}
@@ -156,6 +225,8 @@ def loeschen(umfang="alles", konto="", von="", bis=""):
         if konto and konto not in d["konten"]:
             raise ValueError("Dieses Konto finde ich nicht mehr.")
         weg = [b for b in d["buchungen"] if (not konto or b["konto"] == konto) and von <= b["tag"] <= bis]
+        if weg:
+            _kopieren("geloescht")
         ids = {id(b) for b in weg}
         d["buchungen"] = [b for b in d["buchungen"] if id(b) not in ids]
         d["gemerkt"] = (d["gemerkt"] + [b for b in weg if b.get("eigen") or b.get("notiz")])[-5000:]
@@ -1401,7 +1472,7 @@ def stand(monat=None, heute=None):
     vorschlaege = _vorschlaege(d, b)
     schon = {x["id"] for g in vorschlaege.values() for x in g["roh"]}
     if not b:
-        return {"leer": True, **_gruppen_stand(d)}
+        return {"leer": True, "kopien": kopien(), **_gruppen_stand(d)}
     monate = sorted({x["tag"][:7] for x in b}, reverse=True)
     monat = monat if monat in monate else monate[0]
     im = [x for x in b if x["tag"].startswith(monat) and x["kat"] not in NICHT_GEZAEHLT]
@@ -1445,7 +1516,7 @@ def stand(monat=None, heute=None):
     tage = calendar.monthrange(heute.year, heute.month)[1] - heute.day + 1
     frisch = bool(vom) and (heute - datetime.date.fromisoformat(vom)).days <= 7
     budgets = [{"kategorie": k, "grenze": g, "benutzt": je.get(k, 0)} for k, g in d["budgets"].items() if k not in d["gruppen_weg"]]
-    return {"leer": False, "monat": monat, "hinweise": _hinweise(d, b, vertraege, vorschau, budgets, monat, heute), "verlauf": verlauf, "verlauf_alle": verlauf_alle,
+    return {"leer": False, "kopien": kopien(), "monat": monat, "hinweise": _hinweise(d, b, vertraege, vorschau, budgets, monat, heute), "verlauf": verlauf, "verlauf_alle": verlauf_alle,
             "jahre": _jahre(verlauf_alle), "luecken": _luecken(d),
             "sparquote": round(100 * (ein_voll - sum(m["aus"] for m in voll)) / ein_voll) if ein_voll else None,
             "pro_tag": frei // tage if frisch and frei and frei > 0 else None, "kommend": _kommend(vertraege, eingaenge, heute),

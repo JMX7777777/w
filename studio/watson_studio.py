@@ -3291,6 +3291,10 @@ class Api:
                 return steuermappe.loeschen(d.get("id"))
             if was == "export":
                 return finanzen.export(d.get("art"), d.get("jahr"))
+            if was == "kopie_holen":
+                return finanzen.kopie_holen(d.get("id"))
+            if was == "kopien_leeren":
+                return finanzen.kopien_leeren()
             if was == "loeschen":
                 return finanzen.loeschen(str(d.get("umfang") or ""), str(d.get("konto") or ""), str(d.get("von") or "")[:10], str(d.get("bis") or "")[:10])
             return {"error": "Das kenne ich nicht."}

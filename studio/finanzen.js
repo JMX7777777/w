@@ -292,12 +292,16 @@
     return `<div class="fzK"><h3>Deine Gruppen</h3><div class="fzGrau" style="margin-bottom:8px">Mit dem Stift änderst du den Namen, mit dem Eimer löschst du.</div><div id="fzGruppen"></div></div><div id="fzGeloescht">${geloescht(d)}</div>`;
   }
   const geloescht = d => `${d.gruppen_weg.length ? `<div class="fzK"><h3>Gelöscht</h3>${d.gruppen_weg.map(g => `<div class="fzZeile"><span class="n">${esc(g.name)}${g.nach ? `<small>Buchungen jetzt in „${esc(G(g.nach))}“</small>` : ""}</span><button data-gz="${esc(g.id)}" aria-label="${esc(g.name)} zurückholen" style="min-height:44px">Zurückholen</button></div>`).join("")}</div>` : ""}`;
+  // Papierkorb: gelöschte Stände und eine Kopie pro Tag, 30 Tage lang
+  const korbZeile = k => `<div class="fzZeile"><span class="n">${tag(k.tag)}<small>${k.uhr} Uhr, ${k.art === "geloescht" ? "gelöschter Stand" : "Tageskopie"}</small><small>${zahl(k.buchungen * 100)} ${k.buchungen === 1 ? "Buchung" : "Buchungen"}</small></span><button data-korb="${esc(k.id)}" aria-label="Stand vom ${tag(k.tag)}, ${k.uhr} Uhr zurückholen" style="min-height:44px">Zurückholen</button></div>`;
+  const korb = d => !d.kopien.length ? "" : `<div class="fzK"><h3>Papierkorb</h3><p class="fzGrau">Was du löschst, liegt hier noch 30 Tage, verschlüsselt auf deinem Laptop. Dazu kommt eine Kopie pro Tag, an dem sich etwas ändert.</p>${d.kopien.slice(0, 3).map(korbZeile).join("")}${d.kopien.length > 3 ? klapp("korb", "Ältere zeigen", "", String(d.kopien.length - 3), d.kopien.slice(3).map(korbZeile).join("")) : ""}<button data-f="korbleer" class="fzWarn" style="width:100%;min-height:48px;margin-top:14px">Papierkorb leeren</button></div>`;
   function daten(d) {
     return `<div class="fzK"><h3>Wem gehören die Konten?</h3><div class="fzGrau">Trag dich und deinen Partner ein. Überweisungen zwischen euren eigenen Konten zählen dann weder als Einnahme noch als Ausgabe.</div><div class="fzKn" style="margin-top:10px">${[0, 1].map(i => `<input type="text" maxlength="60" data-haushalt value="${esc(d.haushalt[i] || "")}" placeholder="Vorname Nachname" aria-label="Kontoinhaber ${i + 1}" style="flex:1 1 180px">`).join("")}<button class="primary" data-f="haushalt" style="flex:1 1 100%">Speichern</button></div></div>
       <div class="fzK"><h3>Eingelesene Konten</h3>${d.konten.map(k => `<div class="fzZeile"><span class="n">${esc(k.name)}<small>${k.anzahl} Buchungen vom ${tag(k.von)} bis ${tag(k.bis)}</small></span><button data-kweg="${esc(k.id)}" data-kname="${esc(k.name)}" class="fzWarn" aria-label="${esc(k.name)} löschen">Löschen</button></div>`).join("")}</div>
       <div class="fzK"><h3>Einen Zeitraum löschen</h3><div class="fzKn"><label style="flex:1 1 130px">Von<br><input type="date" id="fzVon" value="${esc(d.von)}" style="width:100%"></label><label style="flex:1 1 130px">Bis<br><input type="date" id="fzBis" value="${esc(d.bis)}" style="width:100%"></label><button data-f="zeitweg" class="fzWarn" style="flex:1 1 100%">Diesen Zeitraum löschen</button></div></div>
       <div class="fzK"><h3>Neu anfangen</h3><p class="fzGrau">Deine Zuordnungen, Notizen, Budgets und Sparziele bleiben. Liest du dieselben Umsätze wieder ein, passt alles wieder.</p><button data-f="neuladen" class="fzWarn" style="width:100%;min-height:48px">Alle Umsätze löschen</button>
-      <p class="fzGrau" style="margin-top:18px">Oder wirklich alles, auch Zuordnungen, Budgets, Sparziele und die Hypothek. Das lässt sich nicht zurückholen. Dein Steuer-Tresor bleibt.</p><button data-f="loeschen" class="fzWarn" style="width:100%;min-height:48px">Alles aus Finanzen löschen</button></div>
+      <p class="fzGrau" style="margin-top:18px">Oder wirklich alles, auch Zuordnungen, Budgets, Sparziele und die Hypothek. Es liegt dann noch 30 Tage im Papierkorb. Dein Steuer-Tresor bleibt.</p><button data-f="loeschen" class="fzWarn" style="width:100%;min-height:48px">Alles aus Finanzen löschen</button></div>
+      ${korb(d)}
       <div class="fzK"><h3>Was Watson sich gemerkt hat</h3>${d.gemerkt.map(g => `<div class="fzZeile"><span class="n">${esc(g.wer)}${g.zweck ? ` mit „${esc(g.zweck)}“` : ""}<small>${esc(G(g.kategorie))}</small></span><button data-gweg="${esc(g.id)}" aria-label="Zuordnung für ${esc(g.wer)} vergessen" style="min-width:44px;min-height:44px;padding:0">✕</button></div>`).join("") || '<div class="fzGrau">Noch nichts. Ordne eine Buchung zu, dann steht es hier.</div>'}</div>${anleitung}`;
   }
   const FELDER = [["rest", "Wie viel schuldet ihr noch?", "Restschuld in Euro", "decimal"], ["stand", "Ab wann gilt diese Zahl?", "", "date"], ["zins", "Zinssatz im Jahr", "Zum Beispiel 3,65", "decimal"], ["rate", "Rate im Monat", "Euro im Monat", "decimal"], ["bindung", "Bis wann bleibt der Zins gleich? (Zinsbindung)", "", "date"], ["wert", "Kaufpreis vom Haus", "Euro", "decimal"]];
@@ -412,7 +416,7 @@
     if (Z.meldung && !Z.karte) { melde(Z.meldung); Z.meldung = ""; } Z.karte = false;
     const info = Z.meldung || Z.liste ? `<div class="fzK" role="status">${esc(Z.meldung)}${(Z.liste || []).map(x => `<div class="fzZeile"><span class="n">${esc(x.name)}<small class="fzWarn">${esc(x.text)}</small></span></div>`).join("")}</div>` : ""; Z.meldung = ""; Z.liste = null;
     const wahl = '<input type="file" id="fzDatei" multiple accept=".csv,.pdf,.zip,application/zip,application/x-zip-compressed,application/pdf,text/csv,text/comma-separated-values,application/vnd.ms-excel,text/plain" style="display:none">';
-    if (d.leer) m.innerHTML = `<div class="fz">${info}${anleitung}${wahl}</div>`;
+    if (d.leer) m.innerHTML = `<div class="fz">${info}${korb(d)}${anleitung}${wahl}</div>`;
     else {
       Z.monat = d.monat; if (d.gruppen_weg.some(g => g.id === Z.kat && g.nach)) Z.kat = "";
       const alt = d.alt_tage > 14 ? `<div class="fzK">Deine letzte Buchung ist vom ${tag(d.bis)}. Lies eine neue Umsatz-Datei ein, damit alles stimmt.</div>` : "";
@@ -454,8 +458,10 @@
     };
     const GEFUNDEN = "Das ist deine Hypothek. Bitte vergleiche die Zahlen kurz und tippe auf Speichern.";
     const gefunden = h => { const f = Z.form || (Z.form = formular(d)); f.stelle = {}; Object.entries(h).forEach(([k, v]) => { f[k] = v.wert; f.stelle[k] = v.stelle; }); Z.reiter = "haus"; };
-    if (d.leer) return;
     const knopf = (n, f) => { const b = $(`[data-f="${n}"]`); if (b) b.onclick = f; };
+    alle("[data-korb]", b => b.onclick = async () => { Z.monat = ""; Z.jahr = ""; const r = await o.ruf("kopie_holen", {id: b.dataset.korb}); if (!r.error) Z.reiter = "start"; Z.meldung = r.error || `✓ Zurückgeholt: ${zahl(r.anzahl * 100)} ${r.anzahl === 1 ? "Buchung" : "Buchungen"}.`; neu(); });
+    knopf("korbleer", async () => { if (await o.ja("Den Papierkorb leeren? Diese Kopien sind dann endgültig weg. Was jetzt in Finanzen steht, bleibt.")) tun("kopien_leeren", {}, "✓ Papierkorb geleert."); });
+    if (d.leer) return;
     $("#fzMonat").onchange = e => { Z.monat = e.target.value; Z.offen = ""; neu(); };
     const hoch = async () => { await neu(); for (let e = m; e; e = e.parentElement) e.scrollTop = 0; };       // eine neue Seite beginnt oben
     alle("[data-r]", b => b.onclick = () => { Z.reiter = b.dataset.r; Z.offen = ""; Z.brief = Z.form = Z.hdatei = null; Z.papier = Z.kat = Z.suche = ""; hoch(); });
@@ -538,7 +544,7 @@
       Z.offen = ""; await neu(); melde("✓ Gemerkt.", r.zurueck && "Rückgängig", () => nimmZurueck(o.ruf, r.zurueck));
     });
     alle("[data-gweg]", b => b.onclick = () => tun("zuordnung_weg", {id: b.dataset.gweg}, "✓ Vergessen."));
-    const umsatzWeg = async (text, daten) => { if (!await o.ja(text)) return; Z.monat = ""; Z.jahr = ""; const r = await o.ruf("loeschen", {umfang: "umsaetze", ...daten}); Z.meldung = r.error || `✓ ${r.anzahl} ${r.anzahl === 1 ? "Buchung" : "Buchungen"} gelöscht. Du kannst sie jederzeit neu einlesen.`; neu(); };
+    const umsatzWeg = async (text, daten) => { if (!await o.ja(text)) return; Z.monat = ""; Z.jahr = ""; const r = await o.ruf("loeschen", {umfang: "umsaetze", ...daten}); Z.meldung = r.error || `✓ ${r.anzahl} ${r.anzahl === 1 ? "Buchung" : "Buchungen"} gelöscht. Zurückholen kannst du sie 30 Tage lang unter „Daten“.`; neu(); };
     alle("[data-kweg]", b => b.onclick = () => umsatzWeg(`Alle Buchungen von „${b.dataset.kname}“ in Watson löschen? Dein Konto bei der Bank bleibt unverändert.`, {konto: b.dataset.kweg}));
     alle("[data-bweg]", b => b.onclick = () => tun("budget", {kategorie: b.dataset.bweg, betrag: ""}));
     if ($("#fzKat")) $("#fzKat").onchange = e => { Z.kat = e.target.value; Z.offen = ""; neu(); };
@@ -561,6 +567,6 @@
     knopf("kopieren", async e => { const t = $("#fzBrief"); let ok = true; try { await navigator.clipboard.writeText(t.value); } catch (x) { t.select(); ok = document.execCommand("copy"); } e.target.textContent = ok ? "✓ kopiert" : "Bitte markieren und kopieren"; });
     knopf("zeitweg", () => { const von = $("#fzVon").value, bis = $("#fzBis").value; if (!von || !bis) { Z.meldung = "Bitte beide Tage wählen."; return neu(); } umsatzWeg(`Alle Buchungen vom ${tag(von)} bis ${tag(bis)} in Watson löschen? Bei der Bank bleibt alles unverändert.`, {von, bis}); });
     knopf("neuladen", () => umsatzWeg("Alle eingelesenen Umsätze löschen? Deine Zuordnungen, Budgets und Sparziele bleiben. Bei der Bank bleibt alles unverändert.", {}));
-    knopf("loeschen", async () => { if (await o.ja("Wirklich alles aus Finanzen löschen: Umsätze, Zuordnungen, Notizen, Budgets, Sparziele und Fristen? Deine Konten bei der Bank bleiben unverändert.")) { Z.monat = ""; Z.reiter = "start"; Z.jahr = ""; tun("loeschen", {umfang: "alles"}, "✓ Alle Finanz-Daten sind gelöscht."); } });
+    knopf("loeschen", async () => { if (await o.ja("Wirklich alles aus Finanzen löschen: Umsätze, Zuordnungen, Notizen, Budgets, Sparziele und Fristen? Alles liegt noch 30 Tage im Papierkorb. Deine Konten bei der Bank bleiben unverändert.")) { Z.monat = ""; Z.reiter = "start"; Z.jahr = ""; tun("loeschen", {umfang: "alles"}, "✓ Alles gelöscht. Es liegt noch 30 Tage im Papierkorb."); } });
   };
 })();

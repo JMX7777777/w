@@ -30,7 +30,8 @@ SECRET_KEYS = ("api_key", "n8n_api_key", "google_client_secret")
 SKIP_DIRS = {".venv", "mcp-pakete", ".webview", "browser-profil", "__pycache__", ".playwright-mcp", "node_modules",
              "ffmpeg", "code-sicherungen", "video_eingang",
              "kundengespraeche", "arbeit", "papierkorb",
-             "steuer-tresor"}   # ffmpeg = Video-Werkzeug (groß, wird bei Bedarf neu geladen)
+             "steuer-tresor", "finanzen-kopien",
+             "uv-cache"}   # ffmpeg = Video-Werkzeug (groß, wird bei Bedarf neu geladen)
 SKIP_FILES = {"einstellungen.json", "watson.db", "watson.db-wal", "watson.db-shm",
               "finanzen.dat", "finanzen.tmp", "finanzen-bauplan.json",                  # Bankdaten bleiben auf diesem Laptop, nie in die Cloud
               "handy_sitzungen.json", "handy_passkeys.json"}   # abgemeldete Handys dürfen nicht durch eine Sicherung zurückkommen
@@ -64,7 +65,7 @@ def _letzte():
 
 def faellig(stunden=24):
     last = _letzte()
-    return last is None or (time.time() - last.stat().st_mtime) > stunden * 3600
+    return last is None or (time.time() - last.stat().st_mtime) > stunden * 3600 or not zipfile.is_zipfile(last)      # halb geschrieben: gleich neu
 
 
 def _add_tree(z, root: Path, arc_root: str):
@@ -104,7 +105,8 @@ def sichern(n8n_export=None):
                 info["n8n_ablaeufe"] = n8n_export(tmp / "n8n")
             except Exception as e:
                 info["warnungen"].append(f"n8n-Abläufe nicht gesichert: {e}")
-        with zipfile.ZipFile(ziel, "w", zipfile.ZIP_DEFLATED) as z:
+        fertig = tmp / "sicherung.zip"                   # erst hier fertig schreiben und prüfen: bricht etwas ab, liegt nie eine halbe Datei bei den Sicherungen
+        with zipfile.ZipFile(fertig, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("WIEDERHERSTELLEN.txt", ANLEITUNG)
             for item in WATSON.iterdir():
                 if item.name in SKIP_DIRS or item.name == "studio":
@@ -121,8 +123,17 @@ def sichern(n8n_export=None):
             for f in (tmp / "n8n").glob("*.json") if (tmp / "n8n").exists() else []:
                 z.write(f, f"n8n-ablaeufe/{f.name}")
             z.writestr("sicherung-info.json", json.dumps(info, ensure_ascii=False, indent=2))
-    # alte Sicherungen aufräumen
-    alle = sorted(ZIEL.glob("Watson-Sicherung_*.zip"))
+        p = pruefen(fertig)
+        if not p["ok"]:
+            raise OSError("Die neue Sicherung ist nicht lesbar: " + "; ".join(p["fehler"])[:120])
+        teil = ziel.with_suffix(".teil")
+        try:
+            shutil.copyfile(fertig, teil)
+            teil.replace(ziel)
+        finally:
+            teil.unlink(missing_ok=True)
+    # alte Sicherungen aufräumen: gezählt werden nur lesbare, eine kaputte verdrängt nie eine gute
+    alle = [a for a in sorted(ZIEL.glob("Watson-Sicherung_*.zip")) if zipfile.is_zipfile(a)]
     for alt in alle[:-BEHALTEN]:
         alt.unlink()
     info.update(datei=str(ziel), groesse_kb=round(ziel.stat().st_size / 1024), anzahl=min(len(alle), BEHALTEN))
@@ -132,6 +143,8 @@ def sichern(n8n_export=None):
 def pruefen(zip_path: Path):
     """Prüft, ob eine Sicherung vollständig und lesbar ist (ohne etwas zu überschreiben)."""
     out = {"ok": True, "fehler": []}
+    if not zipfile.is_zipfile(zip_path):
+        return {"ok": False, "fehler": ["nicht fertig geschrieben"]}
     with zipfile.ZipFile(zip_path) as z:
         bad = z.testzip()
         if bad:
