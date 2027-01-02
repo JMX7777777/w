@@ -14,6 +14,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 import notaus
+import pfade
 
 DISTRO = "Ubuntu-24.04"
 NODE = "/opt/node24/bin/node"
@@ -21,7 +22,7 @@ N8N_JS = "/opt/watson-n8n/node_modules/n8n/bin/n8n"
 DATA_DIR = "/opt/watson-n8n/daten"
 PORT = 5678
 BASE = f"http://127.0.0.1:{PORT}"
-LOG = Path(__file__).resolve().parent.parent / "n8n-linux" / "n8n.log"
+LOG = pfade.DATEN / "n8n.log"
 NOWIN = 0x08000000   # kein schwarzes Fenster
 
 ENV = {

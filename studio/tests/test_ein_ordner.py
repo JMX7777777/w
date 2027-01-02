@@ -100,3 +100,8 @@ def test_klappt_etwas_nicht_bleibt_alles_am_alten_platz(tmp_path, alt):
     assert not (alt / "Programs" / "Watson").is_junction() and (alt / "Programs" / "Watson" / "watson_studio.py").exists()
     assert not (alt / "Watson").is_junction() and (alt / "Watson" / "finanzen.dat").exists()
     assert not (tmp_path / "Watson" / "Daten").exists()
+
+
+def test_n8n_protokoll_liegt_bei_den_daten():
+    import n8n_hub
+    assert n8n_hub.LOG == pfade.DATEN / "n8n.log"
