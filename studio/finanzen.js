@@ -13,7 +13,7 @@
 .fzReiter{display:grid;grid-template-columns:repeat(5,auto);gap:2px;background:var(--panel2);border-radius:14px;padding:4px}
 .fz .fzReiter button{border:0;background:transparent;border-radius:11px;padding:10px 2px;min-height:44px;font-size:14px;min-width:0;box-shadow:none}
 @media(max-width:420px){.fz .fzReiter button{font-size:12.5px;letter-spacing:-.01em}}
-.fz .fzReiter button.an{background:var(--accent);color:#fff}
+.fz .fzReiter button.an{background:color-mix(in srgb,var(--accent) 78%,#000);color:#fff}
 .fzZeile{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 0;border:0;border-bottom:1px solid var(--line);background:none;border-radius:0;color:var(--text);min-height:48px}
 .fz button.fzZeile:hover{background:none}
 .fzZeile:last-child{border-bottom:0}
@@ -47,7 +47,7 @@
 .fzLeg{display:flex;gap:16px;font-size:13.5px;margin-bottom:10px}.fzLeg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
 .fz table{width:100%;border-collapse:collapse;font-size:14px}.fz th,.fz td{padding:8px 3px;text-align:right;border-bottom:1px solid var(--line)}.fz th:first-child,.fz td:first-child{text-align:left}.fz th{color:var(--muted);font-weight:500}
 .fz .fzTipp+.fzDahinter{margin:0 0 10px}
-.fz button.fzAuf{display:block;border:0;background:none;color:var(--accent);padding:6px 0;min-height:44px;font-weight:600;box-shadow:none}
+.fz button.fzAuf{display:block;border:0;background:none;color:var(--accentText,var(--accent));padding:6px 0;min-height:44px;font-weight:600;box-shadow:none}
 .fzZu{display:grid;gap:8px;margin-top:10px}.fzZu input,.fzZu select{width:100%;min-height:44px}.fzZu label{font-size:13.5px;color:var(--muted)}
 .fzNr{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--panel2)}.fzNr>span{color:var(--muted);font-size:13px;margin-right:8px}.fzNr b{overflow-wrap:anywhere;user-select:all}.fzNr .fzKn{margin-top:8px}
 .fzLink{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
@@ -64,8 +64,10 @@
 .fz .fzEintrag button{background:none;border:0;box-shadow:none;color:var(--text);min-height:52px;min-width:46px;padding:0}.fz .fzEintrag button.n{flex:1;min-width:0;text-align:left;font-size:17px;overflow-wrap:anywhere}.fz .fzEintrag button.an{color:var(--accentText,var(--accent));font-weight:700}
 .fzEintrag small{display:block;color:var(--muted);font-size:13px;font-weight:400}.fzEintrag svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.fz .fzEintrag button[data-eimer]{color:var(--err)}
 .fzEintrag.offen{padding:10px 0;gap:8px;flex-wrap:wrap}.fzEintrag.offen input{flex:1 1 170px;min-width:0}.fz .fzEintrag.offen button{min-height:46px;padding:0 16px;border-radius:12px;background:var(--panel2)}.fz .fzEintrag.offen button.primary{background:var(--accent);color:#fff}
-.fzNeu,.fzInfo,.fzBlattKopf{flex-shrink:0}.fzNeu{display:flex;gap:8px;margin:4px 0 8px}.fzNeu input{flex:1;min-width:0}.fzNeu button{white-space:nowrap}
-.fzInfo{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:12px;padding:8px 8px 8px 12px;min-height:48px;line-height:1.3;margin-bottom:6px}.fzInfo span{flex:1;min-width:0;overflow-wrap:anywhere}
+.fzNeu,.fzBlattKopf{flex-shrink:0}.fzNeu{display:flex;gap:8px;margin:4px 0 8px}.fzNeu input{flex:1;min-width:0}.fzNeu button{white-space:nowrap}
+.fz.fzMeld{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:95;max-width:520px;margin:0 auto;display:block}
+.fzInfo{display:flex;align-items:center;gap:10px;background:#1f2533;color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 34px rgba(0,0,0,.45);border-radius:16px;padding:8px 8px 8px 16px;min-height:54px;line-height:1.3}.fzInfo span{flex:1;min-width:0;overflow-wrap:anywhere}.fz .fzInfo button{background:#4a5be0;color:#fff;border:0;min-height:44px;border-radius:12px;white-space:nowrap}
+.fz,.fzListe{touch-action:pan-y pinch-zoom}.fzBlatt .fzListe{padding-bottom:76px;-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}
 .fzKal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin-bottom:10px}
 .fzKal span{font-size:12px;color:var(--muted)}
 .fzKal div{min-height:42px;border-radius:10px;padding:5px 0;font-size:14px;background:var(--panel2)}
@@ -147,55 +149,66 @@
   // Was hereinkam und kein Einkommen ist: eigenes Geld, Erstattungen, und was nur der Nutzer weiß
   const geldein = d => {
     const e = d.eigene_bewegung, zeile = (n, k, c) => c ? `<div class="fzZeile"><span class="n">${n}<small>${k}</small></span><span class="b">${euro(c)}</span></div>` : "";
-    const bewegt = zeile("Auf eigene Konten gelegt", "Sparen und Umbuchen ist keine Ausgabe", e.weg) + zeile("Von eigenen Konten geholt", "Das ist euer Geld, kein Einkommen", e.zurueck) + zeile("Andere Eingänge", "Zum Beispiel Erstattungen und Geschenke", d.andere_eingaenge);
+    const bewegt = zeile("Auf eigene Konten gelegt", "Sparen und Umbuchen ist keine Ausgabe", e.weg) + zeile("Von eigenen Konten geholt", "Das ist euer Geld, kein Einkommen", e.zurueck) + zeile(esc(G("Andere Eingänge")), "Zum Beispiel Erstattungen und Geschenke", d.andere_eingaenge);
     return (bewegt ? `<div class="fzK"><h3>Zählt nicht als Einnahme</h3>${bewegt}</div>` : "") + (!d.eingaenge_offen.length ? "" : `<div class="fzK"><h3>Was war dieses Geld?</h3><div class="fzGrau">Diese Eingänge zählen nicht als Einnahme. Wähle, wozu das Geld gehört. Dann sinkt diese Ausgabe wieder. Arztkosten, die zurückkommen, gehören zu „${esc(G("Gesundheit"))}“.</div>${d.eingaenge_offen.map(u => `<div class="fzZeile fzWas"><button class="n" data-was aria-expanded="false">${esc(u.wer)}<small>${wieviele(u.anzahl)}, ${euro(u.cent)}</small><small class="fzAuf">Ansehen</small></button><select data-ein="${esc(u.wer)}" aria-label="Was war das Geld von ${esc(u.wer)}" style="width:46%"><option value="">Wählen</option>${eingangswahl(d, "")}</select><div class="fzDahinter" hidden>${u.buchungen.map(b => `<div><div class="fzTag"><b>${tag(b.tag)}</b><b>${euro(b.cent)}</b></div>${details(b)}</div>`).join("")}</div></div>`).join("")}</div>`);
   };
   // dieselben Gruppen wie bei den Ausgaben; eine Gruppe heißt hier: Das Geld senkt diese Ausgabe wieder
   const eingangsliste = d => { const g = d.gruppen.filter(x => !x.fest).map(x => x.id); return [...g, ...d.eingang_liste.filter(k => !g.includes(k))]; };
   const eingangswahl = (d, jetzt) => [...new Set([...eingangsliste(d), ...(jetzt ? [jetzt] : [])])].map(k => `<option value="${esc(k)}" ${k === jetzt ? "selected" : ""}>${esc(G(k))}</option>`).join("");
 
+  // Meldung unten am Bildschirm: immer zu sehen, egal wohin gerollt ist, und sie verschiebt nichts
+  const NETZ = "Das hat nicht geklappt. Bitte prüfe die Verbindung und versuche es noch einmal.";
+  let uhr = 0;
+  function melde(text, knopf, tat) {
+    clearTimeout(uhr); document.querySelector(".fzMeld")?.remove(); if (!text) return;
+    const e = document.createElement("div"); e.className = "fz fzMeld"; e.innerHTML = `<div class="fzInfo" role="status"><span>${esc(text)}</span>${knopf ? `<button data-tat>${esc(knopf)}</button>` : ""}</div>`;
+    e.onclick = ev => { e.remove(); if (tat && ev.target.closest("[data-tat]")) tat(); };
+    document.body.append(e); ruhe(e, 600); uhr = setTimeout(() => e.remove(), knopf ? 8000 : 4500);
+  }
+  // kurz nach einer Änderung zählt kein Tipp: Ein Doppeltipp träfe sonst den nächsten Eintrag
+  const ruhe = (el, ms) => { el.fzRuhe = Date.now() + ms; if (!el.fzWacht) { el.fzWacht = true; el.addEventListener("click", ev => { if (Date.now() < el.fzRuhe) { ev.stopPropagation(); ev.preventDefault(); } }, true); } };
+
   // ---------- Die Liste: antippen = wählen, Stift = umbenennen, Eimer = löschen ----------
   const STIFT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19l-4 1z"/></svg>', EIMER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
   // box: wohin, w: {ruf, ids(d), wahl(id) oder nichts, jetzt, danach(d)}
   function liste(box, d, w) {
-    const st = {offen: "", info: "", knopf: "", tat: null};
+    const st = {offen: "", neu: "", weg: []};
     const male = () => {
-      const anzahl = Object.fromEntries(d.gruppen.map(g => [g.id, g.anzahl]));
-      box.innerHTML = `<div class="fzNeu"><input type="text" maxlength="30" placeholder="Neue Gruppe" aria-label="Name der neuen Gruppe" data-neuname><button class="primary" data-dazu>Dazufügen</button></div>
-        ${st.info ? `<div class="fzInfo" role="status"><span>${esc(st.info)}</span>${st.knopf ? `<button data-tat>${esc(st.knopf)}</button>` : ""}</div>` : ""}
+      const anzahl = Object.fromEntries(d.gruppen.map(g => [g.id, g.anzahl])), oben = box.querySelector(".fzListe")?.scrollTop || 0;
+      box.innerHTML = `<div class="fzNeu"><input type="text" maxlength="30" placeholder="Neue Gruppe" aria-label="Name der neuen Gruppe" value="${esc(st.neu)}" data-neuname><button class="primary" data-dazu>Dazufügen</button></div>
         <div class="fzListe">${w.ids(d).map(k => st.offen === k ? `<div class="fzEintrag offen"><input type="text" maxlength="30" value="${esc(G(k))}" aria-label="Neuer Name für ${esc(G(k))}" data-name><button class="primary" data-sichern="${esc(k)}">Speichern</button></div>` :
           `<div class="fzEintrag"><button class="n ${k === w.jetzt ? "an" : ""}" data-id="${esc(k)}">${esc(G(k))}${!w.wahl && anzahl[k] ? `<small>${wieviele(anzahl[k])}</small>` : ""}</button><button data-stift="${esc(k)}" aria-label="${esc(G(k))} umbenennen">${STIFT}</button>${k === "Sonstiges" ? '<span style="width:46px"></span>' : `<button data-eimer="${esc(k)}" aria-label="${esc(G(k))} löschen">${EIMER}</button>`}</div>`).join("")}</div>`;
-      const $ = s => box.querySelector(s), alle = (s, f) => box.querySelectorAll(s).forEach(f);
-      const stift = k => { st.offen = k; st.info = ""; male(); const i = $("[data-name]"); i.focus({preventScroll: true}); i.select(); i.scrollIntoView({block: "center"}); };
-      const sichern = () => tun("gruppe_name", {id: st.offen, name: $("[data-name]").value}, () => { st.offen = ""; st.info = "✓ Umbenannt."; });
-      const dazu = () => { const n = $("[data-neuname]").value.trim(); if (!n) return $("[data-neuname]").focus(); tun("gruppe_neu", {name: n}, r => { st.info = `✓ „${n}“ ist jetzt in der Liste.`; if (w.wahl) { st.knopf = "Gleich wählen"; st.tat = () => w.wahl(r.id); } }); };
+      const $ = s => box.querySelector(s), alle = (s, f) => box.querySelectorAll(s).forEach(f); $(".fzListe").scrollTop = oben;
+      const stift = k => { st.offen = k; male(); const i = box.querySelector("[data-name]"); i.focus({preventScroll: true}); i.select(); i.scrollIntoView({block: "center"}); };
+      const sichern = () => tun("gruppe_name", {id: st.offen, name: $("[data-name]").value}, () => { st.offen = ""; melde("✓ Umbenannt."); });
+      const dazu = () => { const n = $("[data-neuname]").value.trim(); if (!n) return $("[data-neuname]").focus(); tun("gruppe_neu", {name: n}, r => { st.neu = ""; melde(`✓ „${n}“ ist jetzt in der Liste.`, w.wahl && "Gleich wählen", () => w.wahl(r.id)); }); };
+      const holen = () => { const x = st.weg[st.weg.length - 1]; if (!x || !box.isConnected) return; tun(d.gruppen_weg.some(y => y.id === x.id) ? "gruppe_zurueck" : "gruppe_neu", {id: x.id, name: x.name}, () => { st.weg.pop(); melde(`✓ „${x.name}“ ist wieder da.`, st.weg.length && "Noch eins zurück", holen); }); };
+      $("[data-neuname]").oninput = e => { st.neu = e.target.value; };
       alle("[data-id]", b => b.onclick = () => w.wahl ? w.wahl(b.dataset.id) : stift(b.dataset.id));
       alle("[data-stift]", b => b.onclick = () => stift(b.dataset.stift));
       alle("[data-eimer]", b => b.onclick = () => {
         const id = b.dataset.eimer, n = G(id), z = anzahl[id];
-        tun("gruppe_weg", {id}, () => { st.offen = ""; st.info = `„${n}“ ist gelöscht.` + (z ? ` ${z === 1 ? "Die Buchung ist" : `Die ${wieviele(z)} sind`} jetzt in „${G("Sonstiges")}“.` : ""); st.knopf = "Rückgängig";
-          st.tat = () => tun(d.gruppen_weg.some(x => x.id === id) ? "gruppe_zurueck" : "gruppe_neu", {id, name: n}, () => { st.info = `✓ „${n}“ ist wieder da.`; }); });
+        tun("gruppe_weg", {id}, () => { st.offen = ""; st.weg.push({id, name: n}); melde(`„${n}“ ist gelöscht.` + (z ? ` ${z === 1 ? "Die Buchung ist" : `Die ${wieviele(z)} sind`} jetzt in „${G("Sonstiges")}“.` : ""), "Rückgängig", holen); });
       });
       if ($("[data-sichern]")) { $("[data-sichern]").onclick = sichern; $("[data-name]").onkeydown = e => { if (e.key === "Enter") sichern(); }; }
       $("[data-dazu]").onclick = dazu; $("[data-neuname]").onkeydown = e => { if (e.key === "Enter") dazu(); };
-      if ($("[data-tat]")) $("[data-tat]").onclick = () => st.tat();
     };
     const tun = async (was, daten, gut) => {
-      const oben = box.querySelector(".fzListe").scrollTop; box.querySelectorAll("button").forEach(b => b.disabled = true);
-      let r; try { r = await w.ruf(was, daten); } catch (x) { r = {error: "Das hat nicht geklappt. Bitte noch einmal versuchen."}; }
-      st.knopf = ""; st.tat = null;
-      if (r.error) st.info = r.error; else { d = await w.ruf("stand", {monat: Z.monat}); N = d.namen || {}; gut(r); w.danach(d); }
-      male(); box.querySelector(".fzListe").scrollTop = oben;
+      const knoepfe = [...box.querySelectorAll("button")]; if (knoepfe[0].disabled) return; knoepfe.forEach(b => b.disabled = true);
+      const r = await w.ruf(was, daten), s = r.error ? r : await w.ruf("stand", {monat: Z.monat});
+      if (s.error) { knoepfe.forEach(b => b.disabled = false); melde(s.error); return; }      // alles Getippte bleibt stehen
+      d = s; N = d.namen || {}; gut(r); w.danach(d); male(); ruhe(box, 600);
     };
     male();
   }
+  window.visualViewport?.addEventListener("resize", () => { if (document.activeElement?.matches?.(".fzEintrag [data-name]")) document.activeElement.scrollIntoView({block: "center"}); });      // die Tastatur ging auf
   window.finanzenListeZu = () => document.getElementById("fzBlatt")?.zu();
   // ersetzt das Auswahlfeld des Handys, in dem man nichts ändern kann
   function wahlfeld(s, d, ruf, neu) {
     const text = () => s.selectedOptions[0]?.textContent || "Wählen", b = document.createElement("button");
     b.type = "button"; b.className = "fzWahl"; b.style.width = s.style.width; b.innerHTML = `<span></span><i aria-hidden="true" style="font-style:normal">▾</i>`; b.firstChild.textContent = text();
     b.setAttribute("aria-label", `${s.getAttribute("aria-label") || "Gehört zu"}: ${text()}`); s.classList.add("fzVersteckt"); s.tabIndex = -1; s.setAttribute("aria-hidden", "true"); s.style.width = ""; s.after(b);
-    s.addEventListener("change", () => { b.firstChild.textContent = text(); });
+    s.fzText = () => { b.firstChild.textContent = text(); }; s.addEventListener("change", s.fzText);
     b.onclick = ev => {
       ev.preventDefault(); let anders = false;
       const ein = "ein" in s.dataset, blatt = document.createElement("div"), leer = "zukat" in s.dataset && s.querySelector('option[value=""]');
@@ -205,9 +218,10 @@
       const nimm = id => { weg(); if (![...s.options].some(x => x.value === id)) s.add(new Option(G(id), id)); s.value = id; s.dispatchEvent(new Event("change")); };
       blatt.onclick = e => { if (e.target === blatt) blatt.zu(); };
       blatt.querySelector("[data-zu]").onclick = blatt.zu; if (leer) blatt.querySelector("[data-leer]").onclick = () => nimm("");
-      document.addEventListener("keydown", taste); document.body.append(blatt);
+      document.addEventListener("keydown", taste); document.body.append(blatt); ruhe(blatt, 400); melde("");
       liste(blatt.firstChild.lastChild, d, {ruf, jetzt: s.value, wahl: nimm, ids: x => ein ? eingangsliste(x) : x.kategorien_liste, danach: x => {
-        d = x; anders = true; [...s.options].forEach(o => { if (o.value) o.textContent = G(o.value); }); b.firstChild.textContent = text(); }});
+        d = x; anders = true; [...s.options].forEach(o => { if (o.value) o.textContent = G(o.value); }); const ziel = x.gruppen_weg.find(g => g.id === s.value && g.nach); if (ziel) { if (![...s.options].some(o => o.value === ziel.nach)) s.add(new Option(G(ziel.nach), ziel.nach)); s.value = ziel.nach; }      // die gewählte Gruppe ist gerade gelöscht worden
+        b.firstChild.textContent = text(); }});
     };
   }
   const arzt = d => !d.arzt.some(a => a.zurueck) ? "" : `<div class="fzK"><h3>Arztkosten</h3><table><tr><th>Jahr</th><th>Bezahlt</th><th>Zurück</th><th>Nicht zurück</th></tr>${d.arzt.map(a => `<tr><td>${a.jahr}</td><td>${euro(a.bezahlt)}</td><td>${euro(a.zurueck)}</td><td>${euro(a.bezahlt - a.zurueck)}</td></tr>`).join("")}</table><div class="fzGrau">Was Versicherung und Beihilfe zurückzahlen, senkt eure Ausgaben. Es kommt oft erst später an. Fehlt eine Erstattung, wähle in der Übersicht bei „Was war dieses Geld?“ „${esc(G("Gesundheit"))}“.</div></div>`;
@@ -288,14 +302,17 @@
     try { sessionStorage.setItem("fzReiter", Z.reiter); } catch (e) { /* siehe oben */ }
     window.finanzenTief = () => Z.reiter !== "start";          // „Zurück“ führt erst zur Übersicht, dann ins Menü
     window.finanzenHoch = () => { Z.reiter = "start"; Z.offen = Z.kat = Z.suche = ""; Z.brief = null; neu(); };
+    if (!o.sicher) { const roh = o.ruf; o.sicher = true; o.ruf = async (was, daten) => { try { return await roh(was, daten) || {error: NETZ}; } catch (x) { return {error: NETZ}; } }; }
     const d = await o.ruf("stand", {monat: Z.monat});
+    if (d.error && m.querySelector(".fz")) { melde(d.error); return; }                       // die Seite bleibt stehen, statt zu verschwinden
     N = d.namen || {};
     if (d.error) { m.innerHTML = `<div class="fz"><div class="fzK fzWarn">${esc(d.error)}</div></div>`; return; }
+    if (Z.meldung && !Z.karte) { melde(Z.meldung); Z.meldung = ""; } Z.karte = false;
     const info = Z.meldung || Z.liste ? `<div class="fzK" role="status">${esc(Z.meldung)}${(Z.liste || []).map(x => `<div class="fzZeile"><span class="n">${esc(x.name)}<small class="fzWarn">${esc(x.text)}</small></span></div>`).join("")}</div>` : ""; Z.meldung = ""; Z.liste = null;
     const wahl = '<input type="file" id="fzDatei" multiple accept=".csv,.pdf,.zip,application/zip,application/x-zip-compressed,application/pdf,text/csv,text/comma-separated-values,application/vnd.ms-excel,text/plain" style="display:none">';
     if (d.leer) m.innerHTML = `<div class="fz">${info}${anleitung}${wahl}</div>`;
     else {
-      Z.monat = d.monat;
+      Z.monat = d.monat; if (d.gruppen_weg.some(g => g.id === Z.kat && g.nach)) Z.kat = "";
       const alt = d.alt_tage > 14 ? `<div class="fzK">Deine letzte Buchung ist vom ${tag(d.bis)}. Lies eine neue Umsatz-Datei ein, damit alles stimmt.</div>` : "";
       const R = {gruppen, start, vertraege, budgets, verlauf, buchungen, daten};
       m.innerHTML = `<div class="fz">${info}${alt}<div class="fzKopf"><select id="fzMonat" aria-label="Monat">${d.monate.map(x => `<option value="${x}" ${x === d.monat ? "selected" : ""}>${monat(x)}</option>`).join("")}</select><button data-f="datei" class="primary" style="min-height:44px">Dateien einlesen</button><button data-r="gruppen" class="${Z.reiter === "gruppen" ? "an" : ""}" style="min-height:44px">Gruppen</button><button data-r="daten" class="${Z.reiter === "daten" ? "an" : ""}" style="min-height:44px">Daten</button></div>
@@ -303,7 +320,16 @@
         ${R[Z.reiter](d)}${Z.reiter === "daten" ? "" : '<button data-r="daten" style="min-height:48px">Hilfe, Daten löschen oder neu laden</button>'}${wahl}</div>`;
     }
     const $ = s => m.querySelector(s), alle = (s, f) => m.querySelectorAll(s).forEach(f);
-    const tun = async (was, daten, gut) => { const r = await o.ruf(was, daten); Z.meldung = r.error || gut || ""; if (!r.error) return neu(), r; neu(); return null; };
+    const tun = async (was, daten, gut, feld) => {
+      const r = await o.ruf(was, daten);
+      if (r.error) {
+        melde(r.error); alle("button:disabled", b => b.disabled = false);
+        if (feld) { [...feld.options].forEach(x => x.selected = x.defaultSelected); feld.fzText?.(); }
+        return null;
+      }
+      await neu(); melde(gut || "", r.zurueck && "Rückgängig", () => m.querySelector(".fz") && tun("zurueck", {nr: r.zurueck}, "✓ Zurückgenommen."));
+      return r;
+    };
     alle('[data-f="datei"]', b => b.onclick = () => $("#fzDatei").click());
     $("#fzDatei").onchange = async e => {
       const dateien = [...e.target.files]; if (!dateien.length) return;
@@ -316,7 +342,7 @@
       }
       Z.meldung = !gut ? (viele ? "Keine Datei konnte gelesen werden:" : schlecht[0].text) :
         (viele ? `✓ ${gut} von ${dateien.length} Dateien gelesen. ` : "✓ ") + (amazon ? `${amazon} Amazon-Bestellungen gelesen, ${passt} ${passt === 1 ? "Buchung" : "Buchungen"} zugeordnet. ` : "") + (paypal ? `${paypal} ${paypal === 1 ? "PayPal-Kauf" : "PayPal-Käufe"} gelesen, ${ppasst} ${ppasst === 1 ? "Buchung" : "Buchungen"} zugeordnet. ` : "") + ((amazon || paypal) && !neue && gut === 1 ? "" : neue ? `${neue} neue Buchungen${viele ? "" : ` (${konto})`}.` : "Alles war schon da, keine neuen Buchungen.") + (vorgemerkt ? ` ${vorgemerkt} vorgemerkte kommen beim nächsten Mal dazu.` : "") + (unlesbar ? ` ${unlesbar} Zeilen konnte ich nicht lesen.` : "") + (schlecht.length ? " Nicht übernommen:" : "");
-      Z.liste = viele && schlecht.length ? schlecht : null;
+      Z.liste = viele && schlecht.length ? schlecht : null; Z.karte = true;
       if (neue) { Z.monat = ""; Z.reiter = "start"; }
       neu();
     };
@@ -332,15 +358,15 @@
       const z = b.parentNode.querySelector(".fzDahinter"); z.hidden = !z.hidden;
       b.setAttribute("aria-expanded", String(!z.hidden)); b.querySelector(".fzAuf").textContent = z.hidden ? "Ansehen" : "Schließen";
     });
-    alle("[data-neu]", s => s.onchange = () => { Z.offen = ""; if (s.value) tun("kategorie", {wer: s.dataset.neu, kategorie: s.value}, "✓ Gemerkt."); });
+    alle("[data-neu]", s => s.onchange = () => { Z.offen = ""; if (s.value) tun("kategorie", {wer: s.dataset.neu, kategorie: s.value}, "✓ Gemerkt.", s); });
     const holen = () => alle("[data-gz]", b => b.onclick = () => tun("gruppe_zurueck", {id: b.dataset.gz}, "✓ Wieder in der Liste.")); holen();
     if ($("#fzGruppen")) liste($("#fzGruppen"), d, {ruf: o.ruf, ids: x => [...x.gruppen.map(g => g.id), ...x.eintraege.map(g => g.id)], danach: x => { $("#fzGeloescht").innerHTML = geloescht(x); holen(); }});
-    alle('[data-neu],[data-ein],[data-vg],[data-zukat],[data-gr]', s => { if (s.options.length > 1) wahlfeld(s, d, o.ruf, neu); });
-    alle("[data-ein]:not([data-zukat])", s => s.onchange = () => { if (s.value) tun("eingang", {wer: s.dataset.ein, kategorie: s.value}, "✓ Gemerkt."); });
+    alle('[data-neu],[data-ein],[data-vg],[data-zukat],[data-gr]', s => { if (s.options.length > 1 || !("gr" in s.dataset)) wahlfeld(s, d, o.ruf, neu); });
+    alle("[data-ein]:not([data-zukat])", s => s.onchange = () => { if (s.value) tun("eingang", {wer: s.dataset.ein, kategorie: s.value}, "✓ Gemerkt.", s); });
     knopf("haushalt", () => tun("haushalt", {namen: [...m.querySelectorAll("[data-haushalt]")].map(x => x.value)}, "✓ Gemerkt."));
     alle("[data-ja]", b => b.onclick = () => { b.disabled = true; tun("bestaetigen", {ids: b.dataset.ja.split(" ")}, "✓ Gemerkt, auch für später."); });
-    alle("[data-vg]", s => s.onchange = () => tun("bestaetigen", {ids: [s.dataset.vg], kategorie: s.value}, "✓ Gemerkt, auch für später."));
-    alle("[data-gr]", s => s.onchange = () => { if (s.value) tun("kategorie", {id: s.dataset.gr, umfang: s.dataset.um, kategorie: s.value}, "✓ Gemerkt."); });
+    alle("[data-vg]", s => s.onchange = () => tun("bestaetigen", {ids: [s.dataset.vg], kategorie: s.value}, "✓ Gemerkt, auch für später.", s));
+    alle("[data-gr]", s => s.onchange = () => { if (s.value) tun("kategorie", {id: s.dataset.gr, umfang: s.dataset.um, kategorie: s.value}, "✓ Gemerkt.", s); });
     alle("[data-auf]", b => b.onclick = () => {
       const z = b.parentNode.querySelector(".fzDahinter") || b.closest(".fzTipp").nextElementSibling; z.hidden = !z.hidden;
       b.setAttribute("aria-expanded", String(!z.hidden)); b.textContent = z.hidden ? "Ansehen" : "Schließen";
@@ -353,7 +379,8 @@
       if (n.value !== n.defaultValue) r = await o.ruf("notiz", {id, text: n.value});
       const gewaehlt = w && (w.selectedIndex !== [...w.options].findIndex(x => x.defaultSelected) || u.selectedIndex !== Math.max(0, [...u.options].findIndex(x => x.defaultSelected)));
       if (!r.error && gewaehlt) r = await o.ruf("kategorie", {id, wer: z.dataset.wer, umfang: w.value ? u.value : "nur", kategorie: w.value});
-      Z.meldung = r.error || "✓ Gemerkt."; Z.offen = ""; neu();
+      if (r.error) { melde(r.error); k.disabled = false; return; }
+      Z.offen = ""; await neu(); melde("✓ Gemerkt.", r.zurueck && "Rückgängig", () => m.querySelector(".fz") && tun("zurueck", {nr: r.zurueck}, "✓ Zurückgenommen."));
     });
     alle("[data-gweg]", b => b.onclick = () => tun("zuordnung_weg", {id: b.dataset.gweg}, "✓ Vergessen."));
     const umsatzWeg = async (text, daten) => { if (!await o.ja(text)) return; Z.monat = ""; Z.jahr = ""; const r = await o.ruf("loeschen", {umfang: "umsaetze", ...daten}); Z.meldung = r.error || `✓ ${r.anzahl} ${r.anzahl === 1 ? "Buchung" : "Buchungen"} gelöscht. Du kannst sie jederzeit neu einlesen.`; neu(); };

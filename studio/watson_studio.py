@@ -3239,9 +3239,11 @@ class Api:
             if was == "stand":
                 return finanzen.stand(str(d.get("monat") or "")[:7])
             if was == "kategorie":
-                return finanzen.kategorie_setzen(d.get("wer"), d.get("kategorie"), str(d.get("umfang") or "alle"), d.get("id"))
+                return finanzen.mit_zurueck(finanzen.kategorie_setzen, d.get("wer"), d.get("kategorie"), str(d.get("umfang") or "alle"), d.get("id"))
             if was == "eingang":
-                return finanzen.eingang_setzen(d.get("wer"), d.get("kategorie"))
+                return finanzen.mit_zurueck(finanzen.eingang_setzen, d.get("wer"), d.get("kategorie"))
+            if was == "zurueck":
+                return finanzen.zurueck(d.get("nr"))
             if was == "gruppe_neu":
                 return finanzen.gruppe_neu(d.get("name"))
             if was == "gruppe_name":
@@ -3255,7 +3257,7 @@ class Api:
             if was == "notiz":
                 return finanzen.notiz_setzen(d.get("id"), d.get("text"))
             if was == "bestaetigen":
-                return finanzen.bestaetigen(d.get("ids"), str(d.get("kategorie", "")))
+                return finanzen.mit_zurueck(finanzen.bestaetigen, d.get("ids"), str(d.get("kategorie", "")))
             if was == "zuordnung_weg":
                 return finanzen.zuordnung_weg(d.get("id"))
             if was == "budget":

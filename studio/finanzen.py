@@ -106,7 +106,28 @@ def _laden():
         raise ValueError("Die gespeicherten Finanz-Daten lassen sich nicht lesen. Es wurde nichts verändert.") from None
 
 
+_schritt = {"nr": 0, "davor": None}
+
+
+def mit_zurueck(tat, *was):
+    """Führt eine Zuordnung aus und merkt sich den Stand davor, damit ein falscher Tipp sich zurücknehmen lässt."""
+    with _lock:
+        davor = _laden()
+        r = tat(*was)
+        _schritt["davor"] = davor
+        return {**(r if isinstance(r, dict) else {"ok": True}), "zurueck": _schritt["nr"]}
+
+
+def zurueck(nr):
+    with _lock:
+        if _schritt["davor"] is None or nr != _schritt["nr"]:            # seitdem ist etwas Neueres gespeichert
+            raise ValueError("Das lässt sich nicht mehr zurücknehmen.")
+        _speichern(_schritt["davor"])
+    return {"ok": True}
+
+
 def _speichern(d):
+    _schritt.update(nr=_schritt["nr"] + 1, davor=None)
     tmp = DATEI.with_suffix(".tmp")
     tmp.write_bytes(_dpapi(json.dumps(d, ensure_ascii=False).encode("utf-8"), True))
     tmp.replace(DATEI)
@@ -640,7 +661,7 @@ def _gruppenname(d, name, fuer=""):
     name = re.sub(r"[\x00-\x1f\s]+", " ", str(name or "")).strip()
     if not name or len(name) > 30:
         raise ValueError("Der Name braucht 1 bis 30 Zeichen.")
-    belegt = {_gname(d, g).lower() for g in (*_gruppen(d), *_liste(d, EINTRAEGE)) if g != fuer} | {k.lower() for k in (*EINTRAEGE, "Zinsen") if k != fuer}
+    belegt = {_gname(d, g).lower() for g in (*_gruppen(d), *_liste(d, EINTRAEGE)) if g != fuer}
     if name.lower() in belegt:
         raise ValueError(f"„{name}“ gibt es schon.")
     return name
@@ -651,6 +672,7 @@ def gruppe_neu(name):
         d = _laden()
         fest = next((g for g in d["liste_weg"] if str(name or "").strip().lower() in (g.lower(), _gname(d, g).lower())), "")
         if fest:
+            _gruppenname(d, _gname(d, fest), fest)
             d["liste_weg"].remove(fest)
             _speichern(d)
             return {"ok": True, "id": fest}
@@ -711,6 +733,7 @@ def gruppe_zurueck(gid):
     with _lock:
         d = _laden()
         if gid in d["liste_weg"]:
+            _gruppenname(d, _gname(d, gid), gid)
             d["liste_weg"].remove(gid)
             _speichern(d)
             return {"ok": True}
@@ -755,7 +778,7 @@ def _eingang(d, b):
     if regel:
         return regel
     laden = _gekauft(b) or d["eigene"].get(name) or _regel(b["wer"], "aus") or finanzen_worte.haendler(b["wer"])
-    return laden if laden in _gruppen(d) and laden != "Sonstiges" else ANDERES          # Rücksendung: das Geld senkt die Ausgabe wieder
+    return laden if laden in {*AUSGABEN[:-1], *d["gruppen_neu"]} else ANDERES          # Rücksendung: das Geld senkt die Ausgabe wieder
 
 
 def _arbeitgeber(d, b):
@@ -847,7 +870,7 @@ def _regelmaessig_in(d, buchungen, ein, letzter_tag):
     gleich = lambda b: (b["gl"], b["ma"]) if b["gl"] and b["ma"] else (_name(b["wer"]),)
     zu = {_name(b["wer"]): gleich(b) for b in buchungen if not b.get("q")}      # Buchungen aus dem PDF gehören zum selben Vertrag wie die aus der CSV
     for b in buchungen:
-        if (b["cent"] > 0) != ein or (b["kat"] in KEIN_VERTRAG and not b.get("vermutet")):
+        if (b["cent"] > 0) != ein or (b.get("ur", b["kat"]) in KEIN_VERTRAG and not b.get("vermutet")):
             continue
         gruppen.setdefault(zu.get(_name(b["wer"]), gleich(b)) if b.get("q") else gleich(b), []).append(b)
     out = []
@@ -925,6 +948,7 @@ def _alles(heute):
     _eigene_konten(d, b)
     _arbeitgeber(d, b)
     for x in b:
+        x["ur"] = x["kat"]                                # was es wirklich ist; eine gelöschte Gruppe ändert keine Rechnung
         x["kat"] = _gruppe(d, x["kat"])
     je = {}
     for x in b:                                          # gleicht sich alles, entscheidet die Reihenfolge
@@ -934,7 +958,7 @@ def _alles(heute):
     for g in _vorschlaege(d, b).values():
         if g["kategorie"] not in NICHT_GEZAEHLT:          # Sparen verschwände aus den Ausgaben, das entscheidet der Nutzer
             for x in g["roh"]:
-                x.update(kat=g["kategorie"], vermutet=True)
+                x.update(kat=g["kategorie"], ur=g["kategorie"], vermutet=True)
     return d, b, _regelmaessig(d, b, False), _regelmaessig(d, b, True)
 
 
@@ -1034,7 +1058,7 @@ def _aus(x):
 def _arzt(b):
     je = {}
     for x in b:
-        if x["kat"] == "Gesundheit":
+        if x["ur"] == "Gesundheit":
             j = je.setdefault(x["tag"][:4], {"jahr": x["tag"][:4], "bezahlt": 0, "zurueck": 0})
             j["zurueck" if x["cent"] > 0 else "bezahlt"] += abs(x["cent"])
     return [je[j] for j in sorted(je, reverse=True)]
@@ -1118,7 +1142,7 @@ def _jahre(verlauf):
 def _spenden(b):
     jahre = {}
     for x in b:
-        if x["kat"] == "Spenden & Gemeinde" and x["cent"] < 0:
+        if x["ur"] == "Spenden & Gemeinde" and x["cent"] < 0:
             w = jahre.setdefault(x["tag"][:4], {}).setdefault(_name(x["wer"]), {"name": x["wer"], "cent": 0, "anzahl": 0})
             w["cent"] -= x["cent"]
             w["anzahl"] += 1
@@ -1151,7 +1175,7 @@ def _vorschlaege(d, b):
     """Wo ein Wort wie „Auto“ oder „Urlaub“ dabeisteht, hat Watson eine Vermutung. Sie gilt sofort, der Nutzer kann sie ändern. -> {Gruppe: …}"""
     je, sorten = {}, {}
     for x in reversed(b):
-        if x["cent"] >= 0 or (x["kat"] != "Sonstiges" and not x.get("vermutet")) or x.get("eigen") or _zweck_schluessel(x) in d["eigene_zweck"] or d["eigene"].get(_name(x["wer"])):
+        if x["cent"] >= 0 or (x.get("ur", x["kat"]) != "Sonstiges" and not x.get("vermutet")) or x.get("eigen") or _zweck_schluessel(x) in d["eigene_zweck"] or d["eigene"].get(_name(x["wer"])):
             continue
         fund = finanzen_worte.hinweis(x.get("notiz", "")) or finanzen_worte.hinweis(" ".join(x.get("kauf", []))) or finanzen_worte.hinweis(_BALLAST.sub(" ", x["zweck"])) or finanzen_worte.hinweis(x["wer"])
         fund = fund and (_gruppe(d, fund[0]), *fund[1:])
@@ -1222,7 +1246,7 @@ def _unsortiert(d, b, schon=()):
     je, alt = {}, _alte_sammler(d, b)
     for x in reversed(b):
         frei = not x.get("eigen") and _zweck_schluessel(x) not in d["eigene_zweck"]
-        if frei and x["id"] not in schon and x["cent"] < 0 and (x["kat"] == "Sonstiges" or _name(x["wer"]) in alt):
+        if frei and x["id"] not in schon and x["cent"] < 0 and (x["ur"] == "Sonstiges" or _name(x["wer"]) in alt):
             w = je.setdefault(_name(x["wer"]), {"wer": x["wer"], "anzahl": 0, "cent": 0, "buchungen": [], "bisher": d["eigene"].get(_name(x["wer"]), ""), "gruppen": {}})
             z = _zweck(x)
             g = w["gruppen"].setdefault(z.lower(), {"name": z, "anzahl": 0, "cent": 0, "id": x["id"]})
@@ -1478,7 +1502,7 @@ def export(art, jahr, heute=None):
     w = csv.writer(aus, delimiter=";", lineterminator="\r\n")
     w.writerow(["Datum", "Empfänger oder Absender", "Verwendungszweck", "Kategorie", "Betrag in Euro"])
     for x in b:
-        if x["tag"].startswith(jahr) and (art == "umsaetze" or (x["kat"] == "Spenden & Gemeinde" and x["cent"] < 0)):
+        if x["tag"].startswith(jahr) and (art == "umsaetze" or (x["ur"] == "Spenden & Gemeinde" and x["cent"] < 0)):
             w.writerow([f"{datetime.date.fromisoformat(x['tag']):%d.%m.%Y}", sicher(x["wer"]), sicher(x["zweck"]), sicher(_gname(d, x["kat"])), f"{x['cent'] / 100:.2f}".replace(".", ",")])
     return {"name": f"{'Spenden' if art == 'spenden' else 'Umsaetze'}-{jahr}.csv", "text": "\ufeff" + aus.getvalue()}
 
@@ -1632,7 +1656,7 @@ def schnellantwort(frage, heute=None):
     if min(bis, heute.isoformat()) > b[-1]["tag"]:
         hinweis += f"\n\nDie letzte eingelesene Buchung ist vom {datetime.date.fromisoformat(b[-1]['tag']):%d.%m.%Y}."
     if spende:
-        weg = [x for x in im if x["kat"] == "Spenden & Gemeinde" and x["cent"] < 0]
+        weg = [x for x in im if x["ur"] == "Spenden & Gemeinde" and x["cent"] < 0]
         return f"Spenden im {wann}: **{euro(-sum(x['cent'] for x in weg))}** ({len(weg)} Buchung{'' if len(weg) == 1 else 'en'})." + hinweis
     if ein:
         return f"Einnahmen im {wann}: **{euro(sum(map(_ein, im)))}**. Gezählt sind Gehalt, Kindergeld und Lohnersatz." + hinweis

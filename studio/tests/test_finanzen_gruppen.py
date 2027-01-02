@@ -47,7 +47,7 @@ def test_umbenennen_behaelt_alle_buchungen(da):
     assert "Lebensmittel" in namen(stand()).values()
 
 
-@pytest.mark.parametrize("name", ["", "   ", "einkaufen", "Gehalt", "Umbuchung", "x" * 31])
+@pytest.mark.parametrize("name", ["", "   ", "einkaufen", "Gehalt", "eigenes konto", "x" * 31])
 def test_ungueltige_und_doppelte_namen(da, name):
     with pytest.raises(ValueError):
         f.gruppe_neu(name)
@@ -145,3 +145,62 @@ def test_sonstiges_darf_anders_heissen_aber_bleibt(da):
 def test_weggenommener_eintrag_kommt_beim_anlegen_zurueck(da):
     f.gruppe_weg("Kindergeld")
     assert f.gruppe_neu("kindergeld")["id"] == "Kindergeld" and "Kindergeld" in stand()["eingang_liste"]
+
+
+# ---------- Funde des zweiten Prüfers (02.01.2027) ----------
+@pytest.fixture
+def viel(ordner):
+    z = "".join(zeile(f"0{t}.{m}.26", "ALDI Beispiel", "-44,10", "Einkauf") for m in ("09", "10", "11", "12") for t in (3,))
+    f.einlesen("u.csv", (KOPF + z + zeile("05.12.26", "REWE", "-50,00", "Einkauf") + zeile("06.12.26", "REWE", "20,00", "Ruecksendung")
+                         + zeile("07.12.26", "Muster Apotheke", "-30,00", "Salbe") + zeile("08.12.26", "Muster Krankenversicherung", "12,00", "Leistung")
+                         + zeile("09.12.26", "Spende Beispielhilfe", "-25,00", "Spende")).encode("utf-8-sig"))
+    return stand()
+
+
+def zahlen(s):
+    return {k: s[k] for k in ("ausgaben", "einnahmen", "andere_eingaenge", "fix", "frei", "offen", "arzt", "spenden") if k in s}
+
+
+@pytest.mark.parametrize("gid", ["Lebensmittel", "Gesundheit", "Spenden & Gemeinde"])
+def test_loeschen_aendert_keine_summe_und_stellt_keine_neuen_fragen(viel, gid):
+    f.gruppe_weg(gid)
+    s = stand()
+    assert zahlen(s) == zahlen(viel)
+    for k in ("vertraege", "unsortiert", "eingaenge_offen", "vorschlaege"):
+        assert len(s[k]) == len(viel[k]), k
+
+
+def test_ruecksendung_an_geloeschte_eigene_gruppe_senkt_weiter_die_ausgaben(viel):
+    gid = f.gruppe_neu("Markt")["id"]
+    f.kategorie_setzen("REWE", gid)
+    f.gruppe_weg(gid)
+    assert stand()["ausgaben"] == viel["ausgaben"]
+
+
+def test_kein_name_doppelt_beim_zurueckholen(da):
+    f.gruppe_weg("Umbuchung")
+    f.gruppe_name("Wohnen", "Eigenes Konto")
+    with pytest.raises(ValueError, match="gibt es schon"):
+        f.gruppe_zurueck("Umbuchung")
+
+
+def test_unsichtbare_namen_sind_frei(da):
+    assert f.gruppe_neu("Umbuchung")["id"].startswith("gruppe-")
+
+
+def test_zuordnung_laesst_sich_rueckgaengig_machen(da):
+    vorher = summen(da)
+    r = f.mit_zurueck(f.kategorie_setzen, "REWE", "Freizeit")
+    assert summen(stand())["Freizeit"] == 5000
+    f.zurueck(r["zurueck"])
+    assert summen(stand()) == vorher
+    with pytest.raises(ValueError):
+        f.zurueck(r["zurueck"])
+
+
+def test_rueckgaengig_ueberschreibt_nichts_neueres(da):
+    r = f.mit_zurueck(f.kategorie_setzen, "REWE", "Freizeit")
+    f.gruppe_neu("Hund")
+    with pytest.raises(ValueError):
+        f.zurueck(r["zurueck"])
+    assert "Hund" in namen(stand()).values()

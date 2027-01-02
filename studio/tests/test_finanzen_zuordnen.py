@@ -200,7 +200,7 @@ def test_anbindung(ordner):
     import watson_studio as ws
     b = familie()["buchungen"][0]
     api = ws.Api.__new__(ws.Api)
-    assert api.finanzen("kategorie", {"wer": "x", "kategorie": "Geschenke", "umfang": "nur", "id": b["id"]}) == {"ok": True}
+    assert api.finanzen("kategorie", {"wer": "x", "kategorie": "Geschenke", "umfang": "nur", "id": b["id"]})["ok"]
     assert api.finanzen("notiz", {"id": b["id"], "text": "Test"}) == {"ok": True}
     assert api.finanzen("loeschen", {"umfang": "umsaetze"})["anzahl"] == 4 and f.DATEI.exists()
     assert "error" in api.finanzen("loeschen", {"umfang": "quatsch"}) and f.DATEI.exists()
