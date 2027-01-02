@@ -163,7 +163,8 @@ def test_stand_steht_bei_den_verbesserungen(monkeypatch):
     import watson_studio as ws
     zahlen = {"gelesen": 3, "rest": 7, "bewiesen": 2, "repariert": 1}
     monkeypatch.setattr(c, "stand", lambda programm: zahlen)
-    assert ws.Api().selbst_liste()["pruefer"] == zahlen
+    r = ws.Api().selbst_liste()["pruefer"]
+    assert {k: r[k] for k in zahlen} == zahlen and r["noten"] == [] and "dienst" in r
 
 
 FALSCHER_TEST = TEST.replace("== 3", "== 9")

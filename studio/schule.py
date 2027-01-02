@@ -18,10 +18,12 @@ import threading
 import time
 from pathlib import Path
 
+import pfade
+
 import bibel
 
-ORDNER = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibelschule"
-PLAN_DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_leseplaene.json"
+ORDNER = pfade.APP_DATEN / "bibelschule"
+PLAN_DATEI = pfade.APP_DATEN / "bibel_leseplaene.json"
 JOBS = {}            # id -> {"stand": "laeuft"|"fertig"|"fehler", "text": …, "start": …}
 UE = "walter"        # Lektionen zitieren die Omega-Bibel
 

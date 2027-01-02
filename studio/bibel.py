@@ -14,11 +14,13 @@ import re
 import threading
 from pathlib import Path
 
+import pfade
+
 ORDNER = Path(__file__).resolve().parent / "bibel"
 DATEI = {"menge": "menge1939.txt.gz", "luther": "luther1912.txt.gz"}
 TITEL = {"menge": "Menge-Bibel 1939", "luther": "Lutherbibel 1912", "walter": "Omega-Bibel (nach Luther 1912)"}   # Name seit 22.12.2026 auf Bens Wunsch: Omega
 # Walter-Fassung (bibel_modern.py): wächst Buch für Buch, liegt in den Daten (je Buch eine .txt), nicht im Programm
-WALTER_ORDNER = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_modern"
+WALTER_ORDNER = pfade.APP_DATEN / "bibel_modern"
 STANDARD = "menge"
 PFAD = ORDNER / DATEI[STANDARD]
 _CACHE = {}
@@ -314,8 +316,8 @@ def von_luther(ue, code, kap, vers):
 
 # ---- Markierungen (Wunsch des Nutzers, 22.12.2026): ganzen Vers oder einzelne Wörter farbig markieren ----
 # Ganze Verse werden in Luther-Zählung gespeichert (gelten so für jede Übersetzung), Wörter in der eigenen Zählung.
-MARK_DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_markierungen.json"
-NOTIZ_DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_notizen.json"
+MARK_DATEI = pfade.APP_DATEN / "bibel_markierungen.json"
+NOTIZ_DATEI = pfade.APP_DATEN / "bibel_notizen.json"
 FARBEN = ("gelb", "gruen", "blau", "rosa", "orange", "lila")
 _SPERRE = __import__("threading").Lock()
 
@@ -762,7 +764,7 @@ _LEX_DE = {"t": 0, "d": {}}
 
 def _lex_de():
     """Deutsche Lexikon-Erklärungen (nachts von Walter übersetzt, tools/nacht_uebersetzen.py)."""
-    p = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "bibel_lexikon_de.json"
+    p = pfade.APP_DATEN / "bibel_lexikon_de.json"
     try:
         t = p.stat().st_mtime
     except OSError:

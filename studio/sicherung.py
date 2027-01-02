@@ -31,7 +31,9 @@ SKIP_DIRS = {".venv", "mcp-pakete", ".webview", "browser-profil", "__pycache__",
              "ffmpeg", "code-sicherungen", "video_eingang",
              "kundengespraeche", "arbeit", "papierkorb",
              "steuer-tresor", "finanzen-kopien",
+             "notfall", "guter-stand",
              "uv-cache"}   # ffmpeg = Video-Werkzeug (groß, wird bei Bedarf neu geladen)
+EIGENE_ORDNER = {"programm", "daten", "gehirn", "sicherungen", "quelltext", "videos", "studio"}       # Daten kommen gefiltert als „studio“ hinein
 SKIP_FILES = {"einstellungen.json", "watson.db", "watson.db-wal", "watson.db-shm",
               "finanzen.dat", "finanzen.tmp", "finanzen-bauplan.json",                  # Bankdaten bleiben auf diesem Laptop, nie in die Cloud
               "handy_sitzungen.json", "handy_passkeys.json"}   # abgemeldete Handys dürfen nicht durch eine Sicherung zurückkommen
@@ -109,7 +111,7 @@ def sichern(n8n_export=None):
         with zipfile.ZipFile(fertig, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("WIEDERHERSTELLEN.txt", ANLEITUNG)
             for item in WATSON.iterdir():
-                if item.name in SKIP_DIRS or item.name == "studio":
+                if item.name in SKIP_DIRS or item.name.lower() in EIGENE_ORDNER:
                     continue
                 if item.is_dir():
                     _add_tree(z, item, item.name)

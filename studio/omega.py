@@ -8,11 +8,12 @@ import json
 import os
 import re
 import threading
-from pathlib import Path
+
+import pfade
 
 import bibel
 
-DATEI = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "omega_vorschlaege.json"
+DATEI = pfade.APP_DATEN / "omega_vorschlaege.json"
 _SPERRE = threading.Lock()
 
 

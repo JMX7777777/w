@@ -8,8 +8,11 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $Quelle = Split-Path -Parent $MyInvocation.MyCommand.Path
-if (-not $Ziel) { $Ziel = Join-Path $env:LOCALAPPDATA "Programs\Watson" }
-$Daten = Join-Path $env:LOCALAPPDATA "Watson"
+# Alles in EINEM Ordner: %USERPROFILE%\Watson mit Programm, Daten und Gehirn (pfade.py erkennt es am Namen „Programm“)
+$Umzug = -not $Ziel
+if ($Umzug) { $Ziel = Join-Path $env:USERPROFILE "Watson\Programm" }
+$Daten = if ((Split-Path $Ziel -Leaf) -eq "Programm") { Join-Path (Split-Path $Ziel -Parent) "Daten" } else { Join-Path $env:LOCALAPPDATA "Watson" }
+$AltZiel = Join-Path $env:LOCALAPPDATA "Programs\Watson"
 $Version = (Get-Content (Join-Path $Quelle "version.txt") -ErrorAction SilentlyContinue) -join ""
 if (-not $Version) { $Version = "1.0" }
 
@@ -328,8 +331,13 @@ function Install {
         Say ((L "s_speed") -f [Math]::Round($mbs, 1), $script:schaetzung)
         $eta.Text = (L "p6left") -f $script:schaetzung
     } catch { throw (L "chkNet") }
-    Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -like "*$Ziel*" } |
+    Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -like "*$Ziel*" -or ($Umzug -and $_.CommandLine -like "*$AltZiel*") } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    if ($Umzug -and ((Test-Path $AltZiel) -or (Test-Path (Join-Path $env:LOCALAPPDATA "Watson")))) {       # ältere Version: erst alles an eine Stelle
+        Start-Sleep -Seconds 2
+        $aus = powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Quelle "ein_ordner.ps1")
+        if ($LASTEXITCODE -ne 0) { Say "$aus"; $script:Ziel = $AltZiel; $script:Daten = Join-Path $env:LOCALAPPDATA "Watson"; $Ziel = $script:Ziel; $Daten = $script:Daten }
+    }
     New-Item -ItemType Directory -Force $Ziel, $Daten | Out-Null
     # Seit 1.13 gibt es keine Prediger-Kommentare mehr: Reste einer älteren Version entfernen (nur Programm-Dateien)
     Remove-Item (Join-Path $Ziel "bibel\kommentare") -Recurse -Force -ErrorAction SilentlyContinue
@@ -413,7 +421,8 @@ function Install {
             if ("$($alt.TargetPath) $($alt.Arguments)" -like "*$Ziel*") { Remove-Item $_.FullName -Force -ErrorAction SilentlyContinue } } }
     New-Link (Join-Path ([Environment]::GetFolderPath("Programs")) "$lnkName.lnk") $pyw $main $icon
     if ($cbDesk.Checked) { New-Link (Join-Path ([Environment]::GetFolderPath("Desktop")) "$lnkName.lnk") $pyw $main $icon }
-    if ($cbAuto.Checked) { Set-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "W" -Value "`"$pyw`" $main"; Say (L "s_auto") }
+    if ($cbAuto.Checked) { Set-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "W" -Value "`"$pyw`" $main"
+        Set-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "W-Helfer" -Value "`"$pyw`" `"$(Join-Path $Ziel 'qwen_dienst.py')`""; Say (L "s_auto") }
     $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\W"
     New-Item -Force $key | Out-Null
     $un = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Ziel\deinstallieren.ps1`""

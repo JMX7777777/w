@@ -708,7 +708,7 @@ class Handler(BaseHTTPRequestHandler):
                 return omega.entscheiden(str(d.get("schluessel") or ""), bool(d.get("annehmen")), d.get("text"))
             if aktion == "schule_nacht":
                 try:
-                    st = json.loads((Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson" / "nacht_uebersetzen.json").read_text(encoding="utf-8"))
+                    st = json.loads((pfade.APP_DATEN / "nacht_uebersetzen.json").read_text(encoding="utf-8"))
                 except Exception:
                     st = {}
                 st.pop("omega_fertig", None)

@@ -12,13 +12,12 @@ import os
 import re
 import threading
 import urllib.request
-from pathlib import Path
 
 import numpy as np
 
 import pfade
 
-ORDNER = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson-Gehirn" / "parakeet"
+ORDNER = pfade.GEHIRN / "parakeet"
 WOERTER = pfade.DATEN / "diktat_woerter.json"
 QUELLE = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/"
 DATEIEN = {

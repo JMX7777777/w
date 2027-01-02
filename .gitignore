@@ -30,6 +30,14 @@ notaus.json
 dauerarbeit.json
 verdacht.json
 codepruefer.json
+qwen-gedaechtnis.json
+*.sperre
+start.json
+notfall.json
+helferin.json
+gespraech.txt
+guter-stand/
+notfall/
 selbstverbessert.json
 diktat_woerter.json
 finanzen.tmp

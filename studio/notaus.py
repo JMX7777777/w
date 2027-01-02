@@ -4,6 +4,7 @@
 Hintergrund-Arbeit. Er bleibt an, auch nach einem Neustart, bis der NUTZER „Weiter“ tippt. Watson hat dafür kein Werkzeug.
 Jede Stelle, an der Watson handelt oder ein Gehirn fragt, ruft vorher sperre() auf.
 """
+import ctypes
 import json
 import subprocess
 import threading
@@ -86,10 +87,35 @@ def _beenden(p):
             pass
 
 
+_job = None
+
+
+def _anbinden(p):
+    """Windows-Job: Endet Watson, auch durch einen Absturz, enden seine Hilfsprogramme mit."""
+    global _job
+    try:
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.CreateJobObjectW.restype = ctypes.c_void_p
+        k.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
+        k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        with _lock:
+            if _job is None:
+                grenzen = (ctypes.c_byte * 144)()
+                ctypes.c_uint32.from_buffer(grenzen, 16).value = 0x2000          # beim Schließen des Jobs beenden
+                j = k.CreateJobObjectW(None, None)
+                if not j or not k.SetInformationJobObject(j, 9, ctypes.byref(grenzen), 144):
+                    return
+                _job = j
+        k.AssignProcessToJobObject(_job, int(p._handle))
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass
+
+
 def popen(*a, **k):
-    """Wie subprocess.Popen, aber der Not-Aus kann es beenden."""
+    """Wie subprocess.Popen, aber der Not-Aus kann es beenden, und es überlebt Watson nicht."""
     sperre()
     p = subprocess.Popen(*a, **k)
+    _anbinden(p)
     for alt in [x for x in list(_laufend) if x.poll() is not None]:
         _laufend.discard(alt)
     _laufend.add(p)

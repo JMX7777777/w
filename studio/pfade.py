@@ -2,13 +2,16 @@
 Wo Watson was ablegt.
 
 - Entwickler-Version (Ordner <Watson>\\studio): alles bleibt wie bisher.
-- Installierte Version (Datei „installiert.txt“ neben dem Programm):
+- Installierte Version, alles in EINEM Ordner (seit 02.01.2027, Wunsch des Nutzers): %USERPROFILE%\\Watson mit
+    Programm, Daten, Gehirn, gedaechtnis, ablage, Videos. Erkannt daran, dass der Programm-Ordner „Programm“ heißt.
+- Ältere Einbauten (Datei „installiert.txt“ neben dem Programm), bis installer/ein_ordner.ps1 sie umzieht:
     Programm   ->  %LOCALAPPDATA%\\Programs\\Watson         (wird bei Updates ersetzt)
     Daten      ->  %LOCALAPPDATA%\\Watson                   (Einstellungen, Gespräche, Protokoll)
     Gedächtnis ->  %USERPROFILE%\\Watson\\gedaechtnis        (lesbare Notizen)
     Ablage     ->  %USERPROFILE%\\Watson\\ablage
   Die persönlichen Daten liegen also nie im Programm-Ordner und bleiben bei Updates erhalten.
 """
+import contextlib
 import json
 import os
 import shutil
@@ -17,14 +20,18 @@ from pathlib import Path
 
 PROGRAMM = Path(__file__).resolve().parent
 INSTALLIERT = (PROGRAMM / "installiert.txt").exists()
+EIN_ORDNER = INSTALLIERT and PROGRAMM.name.lower() == "programm"
+_LOKAL = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")))
+APP_DATEN = PROGRAMM.parent / "Daten" if EIN_ORDNER else _LOKAL / "Watson"                 # Daten des eingebauten Watson
+GEHIRN = PROGRAMM.parent / "Gehirn" if EIN_ORDNER else _LOKAL / "Watson-Gehirn"            # große Modelldateien
 
 if os.environ.get("WATSON_DATEN"):       # Tests der Selbst-Verbesserung: nie die echten Daten anfassen
     DATEN = Path(os.environ["WATSON_DATEN"])
     WATSON_HOME = DATEN / "home"
     STIMMEN = DATEN / "stimmen"
 elif INSTALLIERT:
-    DATEN = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "Watson"
-    WATSON_HOME = Path.home() / "Watson"
+    DATEN = APP_DATEN
+    WATSON_HOME = PROGRAMM.parent if EIN_ORDNER else Path.home() / "Watson"
     STIMMEN = DATEN / "stimmen"
 else:
     DATEN = PROGRAMM
@@ -92,3 +99,26 @@ def sicher_schreiben(datei, text):
             if versuch == 9:
                 raise
             _t.sleep(0.05 * (versuch + 1))
+
+
+@contextlib.contextmanager
+def dateisperre(datei, warten=20):
+    """Zwei Programme (Watson und seine Prüferin) ändern dieselbe Datei: immer nur eines nach dem anderen."""
+    import msvcrt
+    import time as _t
+    bis = _t.time() + warten
+    with open(str(datei) + ".sperre", "a+b") as h:
+        while True:
+            try:
+                h.seek(0)
+                msvcrt.locking(h.fileno(), msvcrt.LK_NBLCK, 1)
+                break
+            except OSError:
+                if _t.time() > bis:
+                    raise
+                _t.sleep(0.02)
+        try:
+            yield
+        finally:
+            h.seek(0)
+            msvcrt.locking(h.fileno(), msvcrt.LK_UNLCK, 1)

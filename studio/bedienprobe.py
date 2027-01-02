@@ -13,6 +13,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import notaus
+
 HIER = Path(__file__).resolve().parent
 GROESSEN = [(360, 740), (412, 915)]
 ART = {".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json"}
@@ -104,7 +106,7 @@ def _eine(ordner, breite, hoehe, warten):
     s = _server(ordner, fertig)
     threading.Thread(target=s.serve_forever, daemon=True).start()
     with tempfile.TemporaryDirectory(prefix="watson-probe-", ignore_cleanup_errors=True) as t:
-        p = subprocess.Popen([str(browser()), "--headless=new", "--disable-gpu", "--no-first-run", "--mute-audio", "--disable-extensions",
+        p = notaus.popen([str(browser()), "--headless=new", "--disable-gpu", "--no-first-run", "--mute-audio", "--disable-extensions",
                               f"--user-data-dir={t}", f"--window-size={breite},{hoehe}", f"http://127.0.0.1:{s.server_port}/"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08004000)
         try:

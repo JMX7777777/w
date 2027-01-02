@@ -18,6 +18,9 @@ from pathlib import Path
 
 import einbau_retter            # ALLERERSTES: Selbst-Verbesserung beim Einbau abgebrochen? -> alter Stand zurück
 einbau_retter.retten_beim_start()   # (nur Standardbibliothek – läuft, bevor Watsons Programmteile geladen werden)
+import notfall                  # auch nur Standardbibliothek
+if __name__ == "__main__":      # die Helferin (qwen_dienst.py) passt auf, ob dieser Start gelingt
+    notfall.watson_startet(Path(__file__).resolve().parent, notfall.daten_ordner(Path(__file__).resolve().parent))
 
 import webview
 
@@ -67,6 +70,8 @@ import kundengespraech   # Gespräche mit Kunden mitschreiben und auswerten (25.
 import codewerkstatt     # Projekte und n8n-Abläufe mit einer Programmier-KI (25.12.2026)
 import alltag            # Alltagsprüfung: rund 50 Aufgaben, wie der Nutzer sie stellt (01.01.2027)
 import codepruefer
+import qwen_dienst
+import uebung
 import dauerarbeit
 import qwen_lokal        # Qwen 4 auf dem Laptop, nur in ruhigen Zeiten (01.01.2027)
 import leerlauf          # Aufgaben im Leerlauf, Fragen haben Vorrang (25.12.2026)
@@ -2589,7 +2594,7 @@ class Api:
     # ---------- Selbst-Verbesserung (selbstverbesserung.py) ----------
     def selbst_liste(self):
         return {"eintraege": selbstverbesserung.liste(14), "arbeit": dauerarbeit.stand(), "alltag": alltag.stand(),
-                "schwach": alltag.dauerhaft_falsch(), "pruefer": codepruefer.stand(pfade.PROGRAMM)}
+                "schwach": alltag.dauerhaft_falsch(), "pruefer": {**codepruefer.stand(pfade.PROGRAMM), **uebung.stand(), "dienst": qwen_dienst.lebt(pfade.DATEN)}}
 
     def selbst_rueckgaengig(self, nr):
         protokoll("watson__selbstverbesserung", {"nr": nr}, "rückgängig")
@@ -3765,13 +3770,14 @@ class Api:
             studio  = pfade.PROGRAMM / "watson_studio.py"
             befehl  = f'"{venv_py}" "{studio}"'
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, REG, 0, winreg.KEY_SET_VALUE) as k:
-                for alt in (("Watson",) if an else ("W", "Watson")):
+                for alt in (("Watson",) if an else ("W", "W-Helfer", "Watson")):
                     try:
                         winreg.DeleteValue(k, alt)
                     except FileNotFoundError:
                         pass
                 if an:
                     winreg.SetValueEx(k, "W", 0, winreg.REG_SZ, befehl)
+                    winreg.SetValueEx(k, "W-Helfer", 0, winreg.REG_SZ, f'"{venv_py}" "{pfade.PROGRAMM / "qwen_dienst.py"}"')
             return {"ok": True, "aktiv": bool(an)}
         except Exception as e:
             return {"error": str(e)}
@@ -4319,5 +4325,9 @@ if __name__ == "__main__":
     import shutil
     for _c in ("Cache", "Code Cache"):
         shutil.rmtree(pfade.DATEN / ".webview" / "EBWebView" / "Default" / _c, ignore_errors=True)
-    webview.start(icon=logo.ICO, private_mode=False, storage_path=str(pfade.DATEN / ".webview"))
+    meldung = notfall.bericht(pfade.DATEN)
+    if meldung:
+        fehler_melden("Notfall-Hilfe", text=meldung)
+    webview.start(lambda: notfall.melden(pfade.DATEN, "laeuft"), icon=logo.ICO, private_mode=False, storage_path=str(pfade.DATEN / ".webview"))
+    notfall.melden(pfade.DATEN, "beendet")
     n8n_hub.stop()   # beim Schließen von Watson auch das mitgestartete n8n beenden

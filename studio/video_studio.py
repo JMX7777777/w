@@ -28,7 +28,7 @@ import pfade
 H = {}                       # Helfer aus watson_studio: frage, stark, schnell, whisper, whisper_lock, sprache, system
 FF_ORDNER = pfade.DATEN / "werkzeuge" / "ffmpeg"
 KANAL_DATEI = pfade.DATEN / "kanaele.json"
-AUSGABE = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Videos" / "Watson"
+AUSGABE = pfade.WATSON_HOME / "Videos" if pfade.EIN_ORDNER else Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Videos" / "Watson"
 OHNE_FENSTER = 0x08000000
 JOBS = {}
 

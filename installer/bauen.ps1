@@ -4,7 +4,7 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Studio = Join-Path (Split-Path -Parent $Root) "studio"
 $Bau = Join-Path $Root "bau"; $Prog = Join-Path $Bau "programm"; $Aus = Join-Path $Root "Ausgabe"
-$Version = "1.17." + (Get-Date -Format "yyMMdd")
+$Version = "1.18." + (Get-Date -Format "yyMMdd")
 Remove-Item $Bau -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $Prog, $Aus | Out-Null
 $utf8bom = New-Object System.Text.UTF8Encoding($true)
@@ -15,7 +15,7 @@ Get-ChildItem $Studio -Filter *.py | Where-Object { $_.Name -notlike "test*" } |
 Copy-Item (Join-Path $Studio "assets") (Join-Path $Prog "assets") -Recurse
 Copy-Item (Join-Path $Studio "tests") (Join-Path $Prog "tests") -Recurse -Exclude "__pycache__"   # Gesundheits-Check braucht die Tests
 # Diese Tests brauchen Dateien aus dem Quell-Ordner und würden installiert jede Nacht falschen Alarm geben
-"test_bibel_modern.py", "test_omega_app.py", "test_hermes_werkstatt.py", "test_n8n_offline.py" | ForEach-Object { Remove-Item (Join-Path $Prog "tests\$_") }
+"test_bibel_modern.py", "test_omega_app.py", "test_hermes_werkstatt.py", "test_n8n_offline.py", "test_ein_ordner.py" | ForEach-Object { Remove-Item (Join-Path $Prog "tests\$_") }
 Get-ChildItem $Prog -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
 # Freiwillig einzurichten: Hermes und n8n im Docker (WSL). Bash verträgt keine Windows-Zeilenenden.
 Copy-Item (Join-Path $Studio "ablaeufe") (Join-Path $Prog "ablaeufe") -Recurse
@@ -51,6 +51,7 @@ Remove-Item $uvZip, (Join-Path $Bau "uvtmp") -Recurse -Force
 
 # 3) Installer-Fenster + Logo + Version
 [IO.File]::WriteAllText((Join-Path $Bau "setup.ps1"), [IO.File]::ReadAllText((Join-Path $Root "setup.ps1")), $utf8bom)
+[IO.File]::WriteAllText((Join-Path $Bau "ein_ordner.ps1"), [IO.File]::ReadAllText((Join-Path $Root "ein_ordner.ps1")), $utf8bom)
 Copy-Item (Join-Path $Studio "assets\watson.ico"), (Join-Path $Studio "assets\watson-logo.png") $Bau
 Set-Content (Join-Path $Bau "version.txt") $Version -Encoding ascii
 

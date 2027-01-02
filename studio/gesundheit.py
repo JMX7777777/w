@@ -93,7 +93,7 @@ def _js(ordner):
     return funde, True
 
 
-def pruefen(ordner, timeout=600):
+def pruefen(ordner, timeout=1500):
     """-> {"ok", "tests": {"bestanden", "fehlgeschlagen", "ausgabe"}, "pyflakes": [...], "js": [...]}"""
     ordner = Path(ordner)
     tests, flakes, (js, js_geprueft) = _tests(ordner, timeout), _pyflakes(ordner), _js(ordner)

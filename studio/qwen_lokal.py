@@ -14,12 +14,13 @@ import subprocess
 import threading
 import time
 import urllib.request
-from pathlib import Path
+
+import pfade
 import notaus
 
 import leerlauf
 
-ORDNER = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson-Gehirn"
+ORDNER = pfade.GEHIRN
 ADRESSE = "http://127.0.0.1:11435"
 MODELL = "lokal/qwen4-35b"
 DECKEL = 7.5                 # GB Arbeitsspeicher, mehr bekommt es nie
@@ -27,6 +28,9 @@ MINDESTENS_FREI = 6.0        # GB, sonst startet es nicht
 HAND_WEG = 10 * 60           # so lange hat niemand Maus oder Tastatur berührt
 OHNE_ARBEIT = 5 * 60         # danach gibt es den Speicher wieder her
 _lock = threading.RLock()
+# Das Gehirn ist austauschbar: Neues Modell in den Ordner legen und hier oder in gehirn.json eintragen. Gedächtnis, Noten und
+# Werkzeuge (lernheft.py, uebung.py, codepruefer.py) gehören nicht zum Gehirn und bleiben.
+GEHIRN = {"name": "Qwen 4", "modell": "qwen4/*-00001-of-*.gguf", "kontext": 32768, "deckel": DECKEL, "mindestens_frei": MINDESTENS_FREI}
 _p, _job, _zuletzt = None, None, 0.0
 
 
@@ -35,8 +39,22 @@ def _server():
     return ORDNER / "llama" / "llama-server.exe"
 
 
+def gehirn():
+    try:
+        eigen = json.loads((ORDNER / "gehirn.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        eigen = {}
+    return {**GEHIRN, **{k: v for k, v in (eigen if isinstance(eigen, dict) else {}).items() if k in GEHIRN and type(v) in (str, int, float)}}
+
+
 def _modell():
-    return next(iter(sorted((ORDNER / "qwen4").glob("*-00001-of-*.gguf"))), None)
+    return next(iter(sorted(ORDNER.glob(gehirn()["modell"]))), None)
+
+
+def kennung():
+    """Welches Gehirn das ist. Ändert sie sich, kommt zuerst eine Prüfung (uebung.py)."""
+    m = _modell()
+    return f"{gehirn()['name']} ({m.stem[:60]})" if m else gehirn()["name"]
 
 
 def da():
@@ -62,14 +80,43 @@ def hand_am_laptop():
     return ((ctypes.windll.kernel32.GetTickCount() - e.t) & 0xFFFFFFFF) / 1000
 
 
+def _fremd():
+    """Hat das andere Programm (Watson oder seine Helferin) sie schon gestartet? Dann benutzen wir sie mit."""
+    if _laeuft():
+        return False
+    try:
+        with urllib.request.urlopen(ADRESSE + "/health", timeout=1) as r:
+            return r.status == 200
+    except OSError:
+        return False
+
+
+def _benutzt(bis=0.0):
+    """Gemeinsame Uhr: Solange einer sie braucht, räumt der andere sie nicht weg."""
+    global _zuletzt
+    _zuletzt = max(time.time(), bis)
+    try:
+        (ORDNER / "benutzt").touch()
+        os.utime(ORDNER / "benutzt", (_zuletzt, _zuletzt))
+    except OSError:
+        pass
+
+
+def _zuletzt_benutzt():
+    try:
+        return max(_zuletzt, (ORDNER / "benutzt").stat().st_mtime)
+    except OSError:
+        return _zuletzt
+
+
 def darf():
     import dauerarbeit
-    return not notaus.an() and da() and leerlauf.ist_frei(0) and hand_am_laptop() >= HAND_WEG and dauerarbeit.am_netz() and (_laeuft() or frei_gb() >= MINDESTENS_FREI)
+    return not notaus.an() and da() and leerlauf.ist_frei(0) and hand_am_laptop() >= HAND_WEG and dauerarbeit.am_netz() and (_laeuft() or _fremd() or frei_gb() >= gehirn()["mindestens_frei"])
 
 
 # ---------------- Starten und beenden ----------------
 def _befehl():
-    return [str(_server()), "-m", str(_modell()), "--host", "127.0.0.1", "--port", ADRESSE.rsplit(":", 1)[1], "-c", "32768", "-np", "1",
+    return [str(_server()), "-m", str(_modell()), "--host", "127.0.0.1", "--port", ADRESSE.rsplit(":", 1)[1], "-c", str(int(gehirn()["kontext"])), "-np", "1",
             "-t", "6", "-tb", "8", "--no-repack", "--load-mode", "mmap", "--lazy-mode", "on", "-ctk", "q8_0", "-ctv", "q8_0", "--reasoning", "off"]
 
 
@@ -96,16 +143,18 @@ def _begrenzen(p):
     if not (_job and k.SetInformationJobObject(_job, 9, ctypes.byref(g), ctypes.sizeof(g)) and k.AssignProcessToJobObject(_job, int(p._handle))):
         return False
     # Der Deckel kommt NACH dem Job, sonst hebt Windows ihn wieder auf. 4 = harte Obergrenze
-    return bool(k.SetProcessWorkingSetSizeEx(int(p._handle), 200 << 20, int(DECKEL * 2 ** 30), 4))
+    return bool(k.SetProcessWorkingSetSizeEx(int(p._handle), 200 << 20, int(gehirn()["deckel"] * 2 ** 30), 4))
 
 
 def starten(warten=90):
     """-> True, wenn es bereit ist."""
-    global _p, _zuletzt
+    global _p
     with _lock:
         if not darf():
             return False
-        _zuletzt = time.time()
+        _benutzt()
+        if _fremd():
+            return True
         if not _laeuft():
             p = subprocess.Popen(_befehl(), cwd=str(ORDNER / "llama"), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  creationflags=0x08000000 | 0x00004000)          # ohne Fenster, niedrige Priorität
@@ -136,7 +185,7 @@ def beenden():
 
 def aufpassen():
     """Kommt der Nutzer (Chat, Maus, Tastatur, Akku) oder gibt es nichts mehr zu tun -> sofort weg."""
-    if _laeuft() and (not darf() or time.time() - _zuletzt > OHNE_ARBEIT):
+    if _laeuft() and (not darf() or time.time() - _zuletzt_benutzt() > OHNE_ARBEIT):
         beenden()
 
 
@@ -148,11 +197,10 @@ def _wache(p):
 
 def frage(messages, tools=None, max_tokens=700, timeout=240):
     """-> (msg, MODELL). Wirft RuntimeError, wenn es gerade nicht darf oder der Nutzer dazwischenkommt."""
-    global _zuletzt
     if not darf() or not starten():
         raise RuntimeError("Qwen 4 darf gerade nicht arbeiten.")
     d = {"messages": messages, "max_tokens": max_tokens, "temperature": 0.3, "top_p": 0.8, "top_k": 20, "min_p": 0, **({"tools": tools} if tools else {})}
-    _zuletzt = time.time() + timeout                     # während der Antwort zählt es nicht als untätig
+    _benutzt(time.time() + timeout)                      # während der Antwort zählt es nicht als untätig
     try:
         anfrage = urllib.request.Request(ADRESSE + "/v1/chat/completions", json.dumps(d).encode("utf-8"), {"Content-Type": "application/json"})
         with urllib.request.urlopen(anfrage, timeout=timeout) as r:
@@ -160,5 +208,5 @@ def frage(messages, tools=None, max_tokens=700, timeout=240):
     except Exception as e:
         raise RuntimeError(f"Qwen 4 musste aufhören ({type(e).__name__}).") from None
     finally:
-        _zuletzt = time.time()
+        _benutzt()
     return {"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": msg["tool_calls"]} if msg.get("tool_calls") else {})}, MODELL

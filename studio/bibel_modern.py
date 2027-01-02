@@ -14,6 +14,8 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import pfade
 import notaus
 
 import bibel
@@ -179,7 +181,7 @@ def kapitel(code, kap, modell="sonnet", versuche=2):
 
 
 def ordner(daten=None):
-    d = (Path(daten) if daten else Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson") / "bibel_modern"
+    d = (Path(daten) if daten else pfade.APP_DATEN) / "bibel_modern"
     d.mkdir(parents=True, exist_ok=True)
     return d
 

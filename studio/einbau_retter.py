@@ -18,6 +18,8 @@ NEU_LISTE = "_neu_hinzugekommen.json"
 def _daten_ordner(programm):
     if os.environ.get("WATSON_DATEN"):
         return Path(os.environ["WATSON_DATEN"])
+    if (programm / "installiert.txt").exists() and programm.name.lower() == "programm":      # alles in einem Ordner (pfade.py)
+        return programm.parent / "Daten"
     if (programm / "installiert.txt").exists():
         return Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "Watson"
     return programm

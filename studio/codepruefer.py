@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 import gesundheit
+import lernheft
 import notaus
 import pfade
 import qwen_lokal
@@ -52,6 +53,14 @@ FEHLER: <ein Satz>
 Antworte nur mit der ganzen Funktion:
 ```python
 <die reparierte Funktion>
+```""",
+    "schneller": """Du bist ein sehr erfahrener Python-Entwickler. Diese Funktion kostet viel Zeit.
+1. Such, was unnötig oft geschieht: dasselbe in einer Schleife neu berechnen, Listen durchsuchen statt Mengen, Muster jedes Mal neu übersetzen, mehrmals durchlaufen.
+2. Mach sie schneller, aber das Ergebnis muss bei JEDER Eingabe genau gleich bleiben, auch bei leeren Listen, None und Sonderfällen.
+3. Name, Eingaben und Kommentare bleiben gleich. Lösch keine Prüfung.
+Bringt es nichts, schreib nur: SCHON GUT. Sonst nur die ganze Funktion:
+```python
+<die schnellere Funktion>
 ```""",
     "test": """Du bist ein sehr erfahrener Python-Prüfer. Eine Funktion wurde repariert, aber der Test ist immer noch rot. Oft ist dann der Test selbst falsch.
 1. Spiel den Test mit der reparierten Funktion Zeile für Zeile durch: Was kommt heraus, und was SOLL laut Name und Beschreibung herauskommen?
@@ -152,7 +161,7 @@ def _laden():
 
 
 def _aendern(f):
-    with _lock:
+    with _lock, pfade.dateisperre(DATEI):
         d = _laden()
         r = f(d)
         pfade.sicher_schreiben(DATEI, json.dumps(d, ensure_ascii=False, indent=1))
@@ -164,11 +173,26 @@ def offene():
 
 
 def abhaken(nr, status, grund=""):
+    """Was aus einem Fund wurde. Angenommen oder abgelehnt: beides kommt ins Lernheft."""
     def f(d):
         for x in d["funde"]:
             if x["id"] == nr:
                 x.update(status=status, grund=str(grund)[:300])
-    _aendern(f)
+                return dict(x)
+    x = _aendern(f)
+    if x and x.get("alt") and x.get("art") != "tempo":
+        if status == "eingebaut" and x["neu"]:
+            lernheft.lernen("gelungen", x["datei"], x["funktion"], x["alt"], x["satz"], neu=x["neu"])
+        elif status == "abgelehnt" and not x["neu"]:             # mit Reparatur abgelehnt heißt nicht, dass der Fehler keiner war
+            lernheft.lernen("kein_fehler", x["datei"], x["funktion"], x["alt"], grund or x["satz"])
+
+
+def ablegen(datei, funktion, quelle, satz, test, neu, **mehr):
+    def merken(d):
+        d["funde"] = (d["funde"] + [{"id": d["naechste"], "zeit": time.time(), "status": "offen", "datei": datei, "funktion": funktion, "hash": _hash(quelle),
+                                     "alt": quelle, "satz": satz, "test": test, "neu": neu, **mehr}])[-200:]
+        d["naechste"] += 1
+    _aendern(merken)
 
 
 def _hash(quelle):
@@ -186,7 +210,7 @@ def _funktionen(text):
 
 def warteschlange(programm):
     """Alles, was seit der letzten Änderung noch nicht gelesen wurde, zuletzt geänderte Dateien zuerst. -> [(datei, funktion, quelle)]"""
-    gelesen, out = _laden()["gelesen"], []
+    gelesen, out, fassung = _laden()["gelesen"], [], lernheft.fassung()
     dateien = [p for p in Path(programm).glob("*.py") if p.name not in schutz.GESCHUETZT and not p.name.startswith(("waechter", "test"))]
     for p in sorted(dateien, key=lambda p: -p.stat().st_mtime):
         try:
@@ -196,15 +220,16 @@ def warteschlange(programm):
             continue
         for name, n in fs.items():
             quelle = ast.get_source_segment(text, n) or ""
-            if gelesen.get(f"{p.name}:{name}") != _hash(quelle):
+            if gelesen.get(f"{p.name}:{name}") != _hash(quelle) + fassung:
                 out.append((p.name, name, quelle))
     return out
 
 
 def stand(programm):
-    d = _laden()
-    return {"gelesen": len(d["gelesen"]), "rest": len(warteschlange(programm)), "bewiesen": len(d["funde"]),
-            "repariert": sum(1 for f in d["funde"] if f["status"] == "eingebaut")}
+    d, rest = _laden(), {f"{a}:{b}" for a, b, _ in warteschlange(programm)}
+    return {"gelesen": len(set(d["gelesen"]) - rest), "rest": len(rest), "bewiesen": sum(f.get("art") != "tempo" for f in d["funde"]),
+            "repariert": sum(f["status"] == "eingebaut" and f.get("art") != "tempo" for f in d["funde"]),
+            "schneller": sum(f["status"] == "eingebaut" and f.get("art") == "tempo" for f in d["funde"])}
 
 
 # ---------------- Arbeiten ----------------
@@ -223,8 +248,9 @@ def _code(antwort):
     return bloecke[-1].strip() + "\n" if bloecke else ""
 
 
-def _frage(koennen, text, laenge):
-    return qwen_lokal.frage([{"role": "system", "content": KOENNEN[koennen]}, {"role": "user", "content": text}], max_tokens=laenge, timeout=300)[0]["content"]
+def _frage(koennen, text, laenge, regel=""):
+    """regel: nur zum Ausprobieren, sie gilt noch nicht (uebung.py)."""
+    return qwen_lokal.frage([{"role": "system", "content": KOENNEN[koennen] + (lernheft.regeln_text(regel) if koennen == "finden" else "")}, {"role": "user", "content": text}], max_tokens=laenge, timeout=300)[0]["content"]
 
 
 def _lehren():
@@ -232,9 +258,9 @@ def _lehren():
     return "\n\nDAS WAREN KEINE FEHLER (lerne daraus):\n" + "\n".join(f"- {f['funktion']}: {f['satz'][:150]} Antwort: {f['grund'][:200]}" for f in nein) if nein else ""
 
 
-def _suchen(datei, funktion, quelle, text):
+def _suchen(datei, funktion, quelle, text, regel=""):
     """-> (Satz, Test) oder None"""
-    a = _frage("finden", f"MODUL: {datei[:-3]}\nFUNKTION: {funktion}\n\nUMFELD (nur zum Verstehen):\n{_umfeld(text, funktion, quelle)}{_lehren()}\n\nZU PRÜFEN:\n{quelle}", 1100)
+    a = _frage("finden", f"MODUL: {datei[:-3]}\nFUNKTION: {funktion}\n\nUMFELD (nur zum Verstehen):\n{_umfeld(text, funktion, quelle)}{_lehren()}{lernheft.passend(quelle, f'{datei}:{funktion}')}\n\nZU PRÜFEN:\n{quelle}", 1100, regel)
     saetze = re.findall(r"^\W*FEHLER:\W*(.+)$", a, re.M)
     test = _code(a)
     if not saetze or not erlaubt(test, datei[:-3]):
@@ -273,7 +299,7 @@ def _reparieren(w, datei, funktion, quelle, test, ausgabe):
     original, modul = _lesen(w / datei), datei[:-3]
     verwandt = [f"tests/{p.name}" for p in sorted((w / "tests").glob("test_*.py")) if re.search(rf"\b{modul}\b", p.read_text(encoding="utf-8", errors="replace"))][:12]
     for _ in range(VERSUCHE):
-        neu = _code(_frage("reparieren", f"FUNKTION aus {datei}:\n{quelle}\n\nTEST:\n{test}\n\nERGEBNIS DES TESTS:\n{ausgabe[-1200:]}", 1600))
+        neu = _code(_frage("reparieren", f"FUNKTION aus {datei}:\n{quelle}\n\nTEST:\n{test}\n\nERGEBNIS DES TESTS:\n{ausgabe[-1200:]}{lernheft.passend(quelle, f'{datei}:{funktion}')}", 1600))
         if not _passt(quelle, neu) or (GEFAHR.search(neu) and not GEFAHR.search(quelle)):
             ausgabe = "Schick genau die eine Funktion mit demselben Namen und denselben Eingaben in einem ```python-Block."
             continue
@@ -342,12 +368,9 @@ def schritt(programm, dauer=DAUER):
                         r["bewiesen"] += 1
                         neu, test = _reparieren(w, datei, funktion, quelle, test, ausgabe)
                         r["repariert"] += bool(neu)
-
-                        def merken(d, e={"datei": datei, "funktion": funktion, "hash": _hash(quelle), "satz": satz, "test": test, "neu": neu}):
-                            d["funde"] = (d["funde"] + [{"id": d["naechste"], "zeit": time.time(), "status": "offen", **e}])[-200:]
-                            d["naechste"] += 1
-                        _aendern(merken)
-                _aendern(lambda d: d["gelesen"].update({f"{datei}:{funktion}": _hash(quelle)}))
+                        ablegen(datei, funktion, quelle, satz, test, neu)
+                _aendern(lambda d: d["gelesen"].update({f"{datei}:{funktion}": _hash(quelle) + lernheft.fassung()}))
+                lernheft.zaehlen("gelesen")
                 r["gelesen"] += 1
         except RuntimeError:                                 # der Nutzer ist da oder Not-Aus: später genau hier weiter
             r["abgebrochen"] = True
@@ -361,6 +384,8 @@ def _bauen(fund):
         text = _lesen(pfad)
         with open(pfad, "w", encoding="utf-8", newline="") as h:
             h.write(_ersetzen(text, fund["funktion"], fund["neu"]))
+        if fund.get("art") == "tempo":
+            return {"ok": True, "grund": "", "text": f"ERKLÄRUNG FÜR DEN NUTZER: {fund['satz']}"}
         (Path(w) / _testname(fund["datei"], fund["funktion"])).write_text(fund["test"], encoding="utf-8")
         return {"ok": True, "grund": "", "text": f"ERKLÄRUNG FÜR DEN NUTZER: Qwen hat einen Fehler gefunden und repariert: {fund['satz']}"}
     return bauen
@@ -378,7 +403,7 @@ def auftraege(programm):
         if _hash(quelle) != f["hash"]:
             abhaken(f["id"], "veraltet")
             continue
-        a = {"art": "reparatur", "schluessel": f"qwen:{f['id']}", "fund": f["id"], "titel": f"{f['funktion']} in {f['datei']}: {f['satz'][:80]}",
+        a = {"art": "verbesserung" if f.get("art") == "tempo" else "reparatur", "schluessel": f"qwen:{f['id']}", "fund": f["id"], "titel": f"{f['funktion']} in {f['datei']}: {f['satz'][:80]}",
              "auftrag": f"Ein kleines Gehirn hat in {f['datei']}, Funktion {f['funktion']}, diesen Fehler gemeldet:\n{f['satz']}\n\nDieser Test ist jetzt rot:\n{f['test']}\n\n"
                         "Prüf zuerst, ob der Test wirklich das gewollte Verhalten verlangt (lies die Aufrufer). Wenn nicht: ändere NICHTS."}
         out.append({**a, "bauen": _bauen(f)} if f["neu"] else a)

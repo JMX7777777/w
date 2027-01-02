@@ -227,9 +227,19 @@ def code_pruefen():
     return {"text": f"{r['gelesen']} Stellen geprüft, {r['bewiesen']} Fehler bewiesen, {r['repariert']} davon repariert" + (" (unterbrochen)" if r["abgebrochen"] else "")}
 
 
+def helferin_fehlt():
+    """Programm lesen und reparieren macht die Helferin (qwen_dienst.py). Läuft sie nicht, wird sie gestartet, und Watson macht es solange selbst."""
+    import notfall
+    import qwen_dienst
+    import qwen_lokal
+    if qwen_dienst.lebt(pfade.DATEN):
+        return False
+    notfall.helferin_starten(pfade.PROGRAMM)
+    return qwen_lokal.darf()
+
+
 def standard(wachstum, neustarten):
     """Alles, was Watson in ruhigen Zeiten tut, das Wichtigste zuerst."""
-    import qwen_lokal
     import selbstverbesserung
 
     def runde_eilt():
@@ -260,7 +270,7 @@ def standard(wachstum, neustarten):
         Aufgabe("reparieren", "Fehler suchen und reparieren", 4 * 3600, reparieren, 5, netzteil=True, claude=True),
         Aufgabe("alltag_ki", "Alltagsprüfung mit Gehirn", 4 * 3600, alltag_ki, 6),
         Aufgabe("lernen", "Neues lernen", 8 * 3600, lernen, 7),
-        Aufgabe("verdacht", "Programm prüfen und reparieren (Qwen 4, auf dem Laptop)", 300, code_pruefen, 8, netzteil=True, faellig=qwen_lokal.darf),
+        Aufgabe("verdacht", "Programm prüfen und reparieren (Qwen 4, auf dem Laptop)", 300, code_pruefen, 8, netzteil=True, faellig=helferin_fehlt),
     ]
 
 
