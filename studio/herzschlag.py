@@ -19,6 +19,7 @@ import shutil
 import threading
 import time
 import urllib.request
+import notaus
 
 import pfade
 
@@ -461,6 +462,8 @@ PRUEFUNGEN = [("Morgenbericht", pruef_morgenbericht), ("Termine", pruef_termine)
 # ---------------- Ein Schlag ----------------
 def schlag(grund="Takt"):
     """Ein Herzschlag: alle Prüfungen, Tagebuch-Eintrag, Wichtiges melden. Gibt den Eintrag zurück."""
+    if notaus.an():
+        return {"fehler": "Watson ist angehalten."}
     if _laeuft.is_set():
         return {"fehler": "Ein Herzschlag läuft gerade."}
     _laeuft.set()
@@ -565,6 +568,9 @@ def schleife():
         pass
     while True:
         try:
+            if notaus.an():
+                time.sleep(20)
+                continue
             cfg = _cfg()
             d = _laden()
             if an(cfg) and time.time() - (d.get("letzter_schlag") or 0) >= minuten(cfg) * 60 - 30:

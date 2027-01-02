@@ -17,6 +17,7 @@ import threading
 import time
 import urllib.request
 from pathlib import Path
+import notaus
 
 import leerlauf
 import pfade
@@ -67,7 +68,7 @@ def hand_am_laptop():
 
 def darf():
     import dauerarbeit
-    return da() and leerlauf.ist_frei(0) and hand_am_laptop() >= HAND_WEG and dauerarbeit.am_netz() and (_laeuft() or frei_gb() >= MINDESTENS_FREI)
+    return not notaus.an() and da() and leerlauf.ist_frei(0) and hand_am_laptop() >= HAND_WEG and dauerarbeit.am_netz() and (_laeuft() or frei_gb() >= MINDESTENS_FREI)
 
 
 # ---------------- Starten und beenden ----------------

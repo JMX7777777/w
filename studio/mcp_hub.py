@@ -13,6 +13,7 @@ import re
 import threading
 from contextlib import AsyncExitStack
 from pathlib import Path
+import notaus
 
 from mcp import ClientSession, StdioServerParameters, types
 from mcp.client.stdio import stdio_client
@@ -377,6 +378,7 @@ class McpHub:
         return anruf.result()
 
     def call(self, fullname, arguments, frage=None):
+        notaus.sperre()
         k = self._katalog(fullname)
         if k and k[2] == "suchen":
             return self._suchen(k[0], k[1], arguments or {})

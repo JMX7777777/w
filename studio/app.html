@@ -9,6 +9,7 @@
 <script src="i18n.js"></script>
 <script src="markdown.js"></script>
 <script src="finanzen.js"></script>
+<script src="notaus.js"></script>
 <script src="pruefen.js"></script>
 <style>
 :root{--accent:#185FA5;--accentSoft:#E6F1FB;--accentText:#0C447C;--bg:#f6f5f2;--side:#efeee9;--panel:#ffffff;--panel2:#f3f2ee;--line:#e3e1da;--text:#1d1d1b;--muted:#6b6a64;--ok:#3B6D11;--okSoft:#EAF3DE;--busy:#BA7517;--err:#c63b33;--errSoft:#fcebeb;--user:#185FA5;--userText:#ffffff;--gold:#FAC775}
@@ -122,6 +123,9 @@ code{background:var(--panel2);padding:1px 6px;border-radius:6px;font-size:13px}
 .chatItem:hover{background:var(--panel2);color:var(--text)}.chatItem.on{background:var(--panel2);color:var(--text)}
 .chatItem span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chatItem b{font-weight:400;visibility:hidden;padding:0 4px}.chatItem:hover b{visibility:visible}
+#notBtn{margin:-4px 0 12px;border-color:var(--err);font-weight:650;min-height:42px;display:flex;gap:8px;align-items:center;justify-content:center;flex:0 0 auto}
+.side{overflow:hidden}.side #tabs{flex:0 1 auto;min-height:0;overflow-y:auto}
+:root.angehalten .app{padding-bottom:var(--notH);box-sizing:border-box}
 .sideFoot{border-top:1px solid var(--line);padding:10px 10px 0;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 /* Hauptbereich */
 .main{min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -341,6 +345,7 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
       <button id="herz" title="Herzschlag: Watson schaut regelmäßig selbst nach" onclick="herzPanelZeigen()"><i class="ti ti-heart-filled"></i></button></div>
     <div id="herzPanel"></div>
     <button id="newChat" class="primary"><i class="ti ti-plus"></i>Neues Gespräch</button>
+    <button data-notaus id="notBtn" title="Watson sofort mit allem anhalten"><i class="ti ti-hand-stop"></i>Not-Aus</button>
     <nav id="tabs">
       <button data-tab="start" class="on" title="Mit Watson reden"><i class="ti ti-message-circle"></i>Gespräch</button>
       <button data-tab="bibel" title="Bibel lesen und studieren (eigenes Fenster)"><i class="ti ti-book"></i>Bibel</button>
@@ -690,6 +695,8 @@ pre.mem{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;max-height:55vh;ov
           <button id="hdAn" class="primary">Tunnel einschalten</button><button id="hdAus" class="ghost">Tunnel ausschalten</button><span id="hdMsg" class="small"></span></div>
         <div class="muted small" style="margin-top:10px">Sicherheit: Die Seite hört nur auf diesem Computer (127.0.0.1). Freigegeben wird sie mit „tailscale serve“ nur für deine eigenen Geräte – nie öffentlich ins Internet. Nach 5 falschen Versuchen wird gesperrt: erst 15 Minuten, bei weiteren Fehlversuchen immer länger, bis 24 Stunden. Schlüssel, Tresor und Vertrauensstufe auf dem Handy brauchen zusätzlich jedes Mal den Fingerabdruck. Alles Weitere steht oben in der Anleitung.</div></div>
       <div class="card"><h3><i class="ti ti-hand-finger"></i>Watson am Computer arbeiten lassen</h3>
+        <div class="row" style="margin-bottom:4px"><label><input type="checkbox" id="notOn"> Roten Not-Aus-Knopf zeigen (am Laptop und am Handy)</label></div>
+        <div class="muted small" style="margin-bottom:12px">Ein Klick darauf, und Watson hört mit allem auf: Antworten, Aufträge, Abläufe und Arbeit im Hintergrund. Erst mit „Weiter“ arbeitet er wieder.</div>
         <div class="row" style="margin-bottom:8px"><label><input type="checkbox" id="handsOn"> Watson darf klicken und tippen (Hände)</label></div>
         <div class="row" style="margin-bottom:4px"><label><input type="checkbox" id="systemOn"> Watson darf System-Werkzeuge benutzen (Windows-Auskunft und PowerShell)</label></div>
         <div class="muted small" style="margin-bottom:12px">Auch wenn das an ist, fragt Watson vor <b>jeder</b> Nutzung um Erlaubnis und erklärt kurz, was er tun will – auf jeder Vertrauens-Stufe. Gefährliche Befehle (Löschen, Registry ändern, Herunterladen, Benutzer, Sicherheit) sind immer gesperrt, und PowerShell läuft ohne Administratorrechte.</div>
@@ -2053,9 +2060,9 @@ async function send(look = false, anhangAlt = "") {
         // Satz für Satz: Walter spricht schon, während das Gehirn noch schreibt (nur Walters eigene Stimme)
         const strom = (cfg.tts_engine !== "windows" && (cfg.voice || fromVoice)) ? stromStarten(fromVoice) : null;
         let r;
-        try { r = await call("chat", {chat_id: chatId, text: volltext, model: cfg.model, look, bild_ok, strom_id: strom && strom.id}); }
+        try { r = await Promise.race([call("chat", {chat_id: chatId, text: volltext, model: cfg.model, look, bild_ok, strom_id: strom && strom.id}), notausFall().then(x => { throw new Error(x.error); })]); }
         catch (e) { if (strom) strom.abbrechen(); throw e; }
-        chatId = r.chat_id;
+        chatId = r.chat_id || chatId;
         if (r.user_id && meineBlase.isConnected) meineBlase.dataset.id = r.user_id;
         toolNote(r.tools);
         const bubble = addMsg(r.text, botName() + " · " + shortName(r.model));
@@ -2701,7 +2708,7 @@ async function runTeam(task) {
   let r;
   try { r = await call("team", {task, chat_id: chatId}); }
   finally { teamKarte.classList.add("fertig"); }
-  chatId = r.chat_id;
+  chatId = r.chat_id || chatId;
   teamKarte.querySelector(".tKopf").innerHTML = `<i class="ti ti-users"></i> Team fertig · ${r.sekunden} s · ${r.anfragen} Gehirn-Anfragen`;
   const bubble = addMsg(r.text, botName() + " · Team");
   const box = document.createElement("div"); box.className = "teamBericht";
@@ -2951,6 +2958,8 @@ async function init() {
     if (e.target.checked && !(await frage("System-Werkzeuge erlauben?", "Watson darf dann Windows-Informationen abfragen und einzelne PowerShell-Befehle ausführen.\n\nVor JEDER Nutzung fragt er dich und erklärt, was er tun will. Gefährliche Befehle bleiben gesperrt.", {ja: "Erlauben", nein: "Abbrechen", art: "warnung"}))) { e.target.checked = false; return; }
     cfg.use_system = e.target.checked; save({use_system: cfg.use_system});
   };
+  $("#notOn").checked = cfg.notaus_knopf !== false; $("#notOn").onchange = e => { cfg.notaus_knopf = e.target.checked; save({notaus_knopf: cfg.notaus_knopf}); notausZeigen({an: notausAn(), knopf: cfg.notaus_knopf}); };
+  notausStart(was => P()["notaus_" + was]()); P().notaus_stand().then(notausZeigen);
   $("#handsOn").checked = cfg.use_hands !== false; $("#handsOn").onchange = e => { cfg.use_hands = e.target.checked; save({use_hands: cfg.use_hands}); };
   vertrauenZeigen();
   wachstumKnoepfe();

@@ -17,6 +17,7 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
+import notaus
 
 import claude_code
 import gesundheit
@@ -83,7 +84,7 @@ def _ergebnis(r):
     return {"ok": True, "text": str(d.get("result") or ""), "grund": ""}
 
 
-def code_lesen(werkbank, messages, starten=subprocess.run, timeout=600):
+def code_lesen(werkbank, messages, starten=notaus.run, timeout=600):
     """Claude Code prüft in der Werkbank – darf dort NUR lesen und suchen. -> (text, wer)"""
     exe = claude_code.finden()
     if not exe:
@@ -99,7 +100,7 @@ def code_lesen(werkbank, messages, starten=subprocess.run, timeout=600):
     return r["text"], "Claude Code"
 
 
-def bauen(werkbank, auftrag, art, starten=subprocess.run, timeout=1800):
+def bauen(werkbank, auftrag, art, starten=notaus.run, timeout=1800):
     """Claude Code arbeitet in der Werkbank. -> {"ok", "text", "grund"}"""
     exe = claude_code.finden()
     if not exe:

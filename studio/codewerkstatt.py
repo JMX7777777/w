@@ -20,6 +20,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
+import notaus
 
 import claude_code
 import gesundheit
@@ -428,6 +429,9 @@ def schreiben(nr, text, ki=None):
 
 
 def _los(nr, was, *args):
+    if notaus.an():
+        _notiz(nr, "system", notaus.TEXT, status="fehler")
+        return
     _laeuft[nr] = {"prozess": None, "stopp": None, "schritt": "wartet" if _arbeit.locked() else "bereitet vor"}
 
     def lauf():

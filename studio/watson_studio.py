@@ -38,6 +38,8 @@ import sprachen
 import selbst
 import tatpruefung
 import lebenszeichen
+import notaus
+import vorhaben
 import herzschlag
 import meinungsbuch
 import widerspruch
@@ -420,6 +422,7 @@ def rat_anzahl_fuer(cfg, payload, kat=None):
 
 def brain_message(model, messages, *a, **kw):
     """Ein Gehirn fragen. Nebenbei merkt sich der KI-Test, ob es erreichbar war (ki_test.py)."""
+    notaus.sperre()
     try:
         r = _brain_message(model, messages, *a, **kw)
     except Exception as e:
@@ -479,6 +482,7 @@ def _brain_message_roh(model, messages, api_key, tools=None, timeout=180, erstes
     """Schickt das Gespräch ans Gehirn und gibt seine ganze Antwort zurück (Text oder Werkzeug-Wünsche).
     erstes_wort = Sekunden: Antwort Stück für Stück holen; kommt in dieser Zeit kein erstes Lebenszeichen
     (Text, Denk-Text oder Werkzeug-Wunsch), gilt das Gehirn als hängend -> Timeout (22.11.2026)."""
+    notaus.sperre()
     if lokales_gehirn.ist_lokal(model):          # eigenes Gehirn auf dem Laptop (Ollama)
         return lokales_gehirn.nachricht(model, messages, tools, max(timeout, 300))
     if chatgpt_plan.ist_chatgpt(model):          # ChatGPT-Plan des Besitzers (Responses API, eigener Anschluss)
@@ -907,6 +911,8 @@ def gehirn_frage(messages, modelle):
             text = (msg.get("content") or "").strip()
             if text:
                 return text, used
+        except notaus.Angehalten:
+            raise
         except Exception as e:
             letzter = e
             if "Schlüssel" in str(e):
@@ -997,7 +1003,7 @@ def _ablauf_eintragen(name, pfad):
         save_config(cfg)
 
 
-praesentation.init(fertig=lambda titel, text: handy.melden({"art": "powerpoint", "titel": "🎬 " + titel, "text": text}))
+praesentation.init(gebaut=vorhaben.gebaut, fertig=lambda titel, text: handy.melden({"art": "powerpoint", "titel": "🎬 " + titel, "text": text}))
 codewerkstatt.init(projekte=lambda: load_config().get("werkstatt_ordner") or Path.home() / "Code", n8n=n8n_hub, melden=handy.melden,
                    massstab=lambda: massstab_text(load_config()), ablauf_merken=_ablauf_eintragen,
                    schluessel=lambda: load_config().get("api_key"),
@@ -1267,6 +1273,9 @@ class Api:
             cfg["ui_sprache"] = part["ui_sprache"]
         if part.get("theme") in ("hell", "dunkel", "system"):
             cfg["theme"] = part["theme"]
+        if "notaus_knopf" in part:
+            cfg["notaus_knopf"] = bool(part["notaus_knopf"])
+            self._notaus_zeigen({**notaus.stand(), "knopf": cfg["notaus_knopf"]})
         if "nur_gratis" in part:
             cfg["nur_gratis"] = bool(part["nur_gratis"])
         if "waechter" in part:
@@ -1623,7 +1632,7 @@ class Api:
         cfg = load_config()
         st = vertrauen.stufe(cfg)
         user = (cfg.get("charakter") or {}).get("nutzer") or "du"
-        if fullname in ("watson__wachstum_bericht", auftraege.NAME, suche.NAME, youtube.NAME, praesentation.NAME, bibel.NAME, pruefen.NAME):   # nur lesen, nur recherchieren bzw. nur eine neue Datei im eigenen Ordner
+        if fullname in ("watson__wachstum_bericht", auftraege.NAME, suche.NAME, youtube.NAME, praesentation.NAME, bibel.NAME, pruefen.NAME, vorhaben.NAME):   # nur lesen, nur recherchieren bzw. nur eine neue Datei im eigenen Ordner
             return True
         if fullname == FLOW_SAVE_TOOL["function"]["name"]:       # Abläufe ohne Nachfrage startbar machen: nur mit Zustimmung
             return self._frage("🔁 Ablauf in deine Liste eintragen?",
@@ -1741,7 +1750,7 @@ class Api:
                            art="kritisch" if st == 3 else "frage")
 
     def _gestoppt(self, seit):
-        return getattr(self, "_stop", False) or STOPP_ZEIT[0] > seit
+        return getattr(self, "_stop", False) or STOPP_ZEIT[0] > seit or notaus.an()
 
     _lokal_misst = False
 
@@ -1817,7 +1826,7 @@ class Api:
         plan = [PLAN_TOOL] if (hands and vertrauen.stufe(cfg_now) == 2) else []
         sysw = systemw.TOOLS if cfg_now.get("use_system") else []
         tools = (HUB.openai_tools() + ([READ_TOOL, SCREEN_TOOL] if screen else []) + hands + plan + flows + sysw +
-                 selbst.TOOLS + [termine.TOOL, meinungsbuch.TOOL, bibel.TOOL, pruefen.TOOL, suche.TOOL, youtube.TOOL, rezepte.TOOL, werkzeug_wahl.TOOL, erfinder.TOOL] + ([auftraege.TOOL, praesentation.TOOL] if screen else [])) if use_tools else []
+                 selbst.TOOLS + [vorhaben.TOOL, termine.TOOL, meinungsbuch.TOOL, bibel.TOOL, pruefen.TOOL, suche.TOOL, youtube.TOOL, rezepte.TOOL, werkzeug_wahl.TOOL, erfinder.TOOL] + ([auftraege.TOOL, praesentation.TOOL] if screen else [])) if use_tools else []
         # Werkzeuge nach Bedarf (21.11.2026): große Gruppen nur, wenn sie zur Frage passen – spart viele Tokens.
         # Fehlt etwas, holt das Gehirn die Gruppe selbst (watson__werkzeuge_holen).
         weg = {}
@@ -1898,6 +1907,8 @@ class Api:
                                           erstes_wort=None if chatgpt_plan.ist_chatgpt(model) or claude_code.ist_claude(model)
                                           else ERSTES_WORT, satz_cb=satz_cb)
             except Exception as e:
+                if self._gestoppt(start_zeit):
+                    continue                       # oben steht die ehrliche Antwort
                 err = str(e)
                 if err.startswith(("ChatGPT-Plan:", "Claude Code:", "Eigenes Gehirn:")) and candidates:
                     log.append(("🟠 " if err.startswith("Claude") else "💬 ") + err[:140] + " – ein anderes Gehirn springt ein")
@@ -1925,11 +1936,13 @@ class Api:
                     continue
                 if "tool" in err.lower() or "404" in err:
                     text, used = self._ask(model, msgs, api_key)
-                    return text, used, log
+                    return self._tat_abschluss(text, tatpruefung.pruefen(text, taten), taten, log, used, nudged), used, log
                 if retries >= 2:
                     raise
                 retries += 1
                 time.sleep(2 * retries)
+                continue
+            if self._gestoppt(start_zeit):
                 continue
             calls = msg.get("tool_calls") or []
             if not calls:
@@ -2049,6 +2062,8 @@ class Api:
                             result = bibel.werkzeug(args)
                         elif name == pruefen.NAME:
                             result = pruefen.werkzeug(args)
+                        elif name == vorhaben.NAME:
+                            result = vorhaben.werkzeug(args)
                         elif name == praesentation.NAME:
                             result = praesentation.werkzeug(args)
                         elif name == youtube.NAME:
@@ -2131,7 +2146,7 @@ class Api:
                 fehlerbuch.eintragen("tat", "Behauptet, ohne es getan zu haben: " + " | ".join(
                     f["satz"][:150] for f in befund["falsch"]), getattr(self, "_task_text", ""), text)
             sprache = ((load_config().get("charakter") or {}).get("sprache") or "de")
-            return text + tatpruefung.hinweis(befund, sprache)
+            return tatpruefung.bereinigen(text, befund, sprache)
         if nachgehakt:
             log.append("✅ Tat-Prüfung: Watson hat sich korrigiert bzw. es wirklich getan")
         tatpruefung.merken(befund, "korrigiert" if nachgehakt else "ok", used, getattr(self, "_task_text", ""))
@@ -2172,6 +2187,12 @@ class Api:
                 parts.append("Stellen aus früheren Gesprächen, die passen könnten:\n" + "\n".join(
                     f"- [{time.strftime('%d.%m.%Y', time.localtime(p['ts']))}, „{p['title']}“, "
                     f"{'Nutzer' if p['role'] == 'user' else 'Watson'}]: {p['snip']}" for p in past))
+        try:
+            stand = vorhaben.systemhinweis(question)
+            if stand:
+                parts.append(stand)
+        except Exception as e:
+            fehler_melden("Kontext/Vorhaben", e)
         wissen = lernbuch.wissen_passend(question)
         if wissen:
             parts.append("WISSENSBUCH – Wissen, das dir beigebracht wurde (mit Quelle; nutze es, nenne die Quelle, "
@@ -2222,6 +2243,8 @@ class Api:
 
     def _chat(self, payload):
         """Normale Unterhaltung: speichert alles im Gedächtnis und holt passendes Wissen dazu."""
+        if notaus.an():
+            return {"error": notaus.TEXT, "chat_id": payload.get("chat_id")}
         cfg = load_config()
         if not cfg["api_key"] and not chatgpt_plan.aktiv(cfg) and not claude_code.aktiv(cfg):
             return {"error": "Noch kein Gehirn verbunden. Geh auf „Gehirne“: entweder „Mit ChatGPT anmelden“ "
@@ -2333,6 +2356,9 @@ class Api:
                                                   [{"role": "system", "content": system}] + history,
                                                   cfg["api_key"], cfg.get("use_tools", True),
                                                   screen=not payload.get("look"))
+        except notaus.Angehalten as e:
+            vertrauen.auftrag_ende(load_config(), save_config)
+            return {"error": str(e), "chat_id": chat_id}
         except Exception as e:
             fehler_melden("Gespräch", e)
             vertrauen.auftrag_ende(load_config(), save_config)
@@ -3204,6 +3230,51 @@ class Api:
             f["ok"] = False
             f["ev"].set()
         return {"ok": True}
+
+    # ---------- Not-Aus (notaus.py) ----------
+    def notaus_ziehen(self, von="Laptop"):
+        """Alles anhalten – bis der Nutzer „Weiter“ tippt."""
+        notaus.ziehen(von)
+        self.stop()
+        weg = auftraege.alle_abbrechen()
+        for tat in (lambda: [codewerkstatt.anhalten(nr) for nr in list(codewerkstatt._laeuft)],
+                    lambda: [video_studio.abbrechen(j) for j, x in list(video_studio.JOBS.items()) if not x.get("fertig")],
+                    lambda: OHREN and OHREN.gespraech_stop(), lambda: MUND and MUND.stop(), self._ablaeufe_ruhen):
+            threading.Thread(target=self._notaus_tat, args=(tat,), daemon=True).start()
+        protokoll("watson__notaus", {"von": von}, f"angehalten, {len(weg)} Aufträge abgebrochen")
+        return self._notaus_zeigen({**notaus.stand(), "gestoppt": weg})
+
+    def notaus_weiter(self, von="Laptop"):
+        notaus.weiter(von)
+        if Api._ablaeufe_liefen:
+            Api._ablaeufe_liefen = False
+            threading.Thread(target=self._notaus_tat, args=(n8n_hub.start,), daemon=True).start()
+        protokoll("watson__notaus", {"von": von}, "arbeitet wieder")
+        return self._notaus_zeigen(notaus.stand())
+
+    def notaus_stand(self):
+        return {**notaus.stand(), "knopf": load_config().get("notaus_knopf", True) is not False}   # der Nutzer entscheidet
+
+    _ablaeufe_liefen = False
+
+    def _ablaeufe_ruhen(self):
+        if n8n_hub.running():
+            Api._ablaeufe_liefen = True
+            n8n_hub._kill()
+
+    def _notaus_tat(self, tat):
+        try:
+            tat()
+        except Exception as e:
+            fehler_melden("Not-Aus", e)
+
+    def _notaus_zeigen(self, st):
+        if WINDOW is not None:
+            try:
+                WINDOW.evaluate_js(f"window.notausZeigen && window.notausZeigen({json.dumps(st)})")
+            except Exception:
+                pass
+        return st
 
     # ---------- Vertrauens-Stufen ----------
     def vertrauen_status(self):

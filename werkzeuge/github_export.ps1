@@ -16,7 +16,7 @@ function Kopie($quelle, $ziel) { New-Item -ItemType Directory -Force (Split-Path
 # 1) Programm (studio)
 $ohne = "^(test|system_test|internet_test)"     # einmalige Testprogramme nicht
 Get-ChildItem $Studio -Filter *.py | Where-Object { $_.Name -notmatch $ohne } | ForEach-Object { Kopie $_.FullName (Join-Path $Ziel "studio\$($_.Name)") }
-foreach ($d in "app.html", "handy.html", "i18n.js", "markdown.js", "finanzen.js", "i18n_en.json", "ANLEITUNG-HANDY.md", "mcp-vorlage.json", "requirements.txt", "ablaeufe\watson-test.json") {
+foreach ($d in "app.html", "handy.html", "i18n.js", "markdown.js", "finanzen.js", "pruefen.js", "notaus.js", "i18n_en.json", "ANLEITUNG-HANDY.md", "mcp-vorlage.json", "requirements.txt", "ablaeufe\watson-test.json") {
     Kopie (Join-Path $Studio $d) (Join-Path $Ziel "studio\$d") }
 foreach ($ordner in "assets", "eigene-stimme") {         # mit Unterordnern (z. B. assets\fonts)
     $basis = Join-Path $Studio $ordner

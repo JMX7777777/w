@@ -13,6 +13,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+import notaus
 
 DISTRO = "Ubuntu-24.04"
 NODE = "/opt/node24/bin/node"
@@ -123,6 +124,8 @@ def running():
 def start(wait=120):
     """n8n im Linux im Hintergrund starten. Gibt True zurück, wenn es läuft."""
     global _proc
+    if notaus.an():
+        return False
     if running():
         return True
     if not installed():
@@ -227,6 +230,7 @@ def win_to_wsl(path: Path):
 
 def trigger(path, data=None, timeout=120):
     """Einen Ablauf über seine Webhook-Adresse starten und die Antwort zurückgeben."""
+    notaus.sperre()
     path = path.strip("/").replace("webhook/", "")
     body = json.dumps(data or {}).encode("utf-8")
     req = urllib.request.Request(f"{BASE}/webhook/{path}", body, {"Content-Type": "application/json"})

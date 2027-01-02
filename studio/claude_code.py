@@ -18,6 +18,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+import notaus
 
 PREFIX = "claude-code/"                 # Gehirn-Kennung in Watson: claude-code/<modell>
 MODELLE = ["sonnet", "opus", "haiku"]
@@ -257,15 +258,17 @@ def _mitlesen(args, prompt, timeout, satz_cb, oeffnen, **kw):
         p.wait()
     finally:
         uhr.cancel()
+    notaus.sperre()
     if zu_lange:
         raise subprocess.TimeoutExpired(args, timeout)
     return subprocess.CompletedProcess(args, p.returncode, "".join(zeilen), "")
 
 
-def nachricht(model, messages, tools=None, timeout=180, starten=subprocess.run, satz_cb=None,
-              oeffnen=subprocess.Popen):
+def nachricht(model, messages, tools=None, timeout=180, starten=notaus.run, satz_cb=None,
+              oeffnen=notaus.popen):
     """Wie brain_message: -> ({"content": text, "tool_calls": [...]}, benutztes_modell).
     satz_cb: bekommt jeden fertigen Satz, sobald Claude ihn geschrieben hat (nie Werkzeug-Blöcke)."""
+    notaus.sperre()
     exe = finden()
     if not exe:
         raise ClaudeFehler("fehlt", "nicht gefunden. Installiere Claude Code und melde dich mit deinem Claude-Abo an.")

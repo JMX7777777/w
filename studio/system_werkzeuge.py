@@ -10,6 +10,7 @@ Regeln:
 import os
 import re
 import subprocess
+import notaus
 
 TIMEOUT = 60
 MAX_AUSGABE = 8000
@@ -180,6 +181,7 @@ def _ausfuehren(skript, filter_wert=""):
 
 
 def run(name, args):
+    notaus.sperre()
     if name == SYSTEM_TOOL["function"]["name"]:
         a = ABFRAGEN.get(str(args.get("abfrage") or ""))
         if not a:

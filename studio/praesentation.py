@@ -892,6 +892,8 @@ def starten(inhalt, vorlage="", wunsch="", lektion="", aufruf=None, quelle="", l
         try:
             r = erstellen(inhalt, vorlage, wunsch, lektion, aufruf, quelle, lebendig)
             JOBS[job].update(stand="fertig", **r)
+            if "gebaut" in H:
+                H["gebaut"](r)
             if "fertig" in H:
                 H["fertig"]("PowerPoint fertig", f"„{r['titel']}“ mit {r['folien']} Folien. Du findest sie im Menü unter PowerPoint.")
         except Exception as e:                      # noqa: BLE001 – Fehler dem Nutzer zeigen

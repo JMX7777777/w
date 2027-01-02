@@ -7,7 +7,7 @@ Bezieht sich Watson auf früher („vorhin“, „gestern“), wird auch das Pro
 
 Ablauf in watson_studio._ask_tools:
   1. Behauptung ohne passende Tat -> das Gehirn bekommt einmal die Chance, es wirklich zu tun oder sich zu korrigieren.
-  2. Stimmt es danach immer noch nicht -> unter die Antwort kommt ein ehrlicher Hinweis für den Nutzer.
+  2. Stimmt es danach immer noch nicht -> der Satz wird gestrichen und vorn steht, was NICHT geschehen ist (bereinigen).
 Alles wird in tatpruefung.jsonl mitgeschrieben (Grundlage für späteres Lernen aus Fehlern).
 
 Wichtig (Grundsatz des Besitzers): Das prüft nur HANDLUNGEN, nicht Watsons Denken, Meinungen oder Lernen.
@@ -38,7 +38,7 @@ ARTEN = {
     "speichern": (r"gespeichert|abgespeichert|hinterlegt|saved|(datei|ordner|ablauf|termin|dokument|workflow|"
                   r"verknüpfung|eintrag|file|folder)\w*[^.!?\n]{0,60}\b(erstellt|angelegt|created)",
                   ("write", "edit", "create", "speichern", "merken", "lehre", "rezept", "move", "auftrag_hintergrund",
-                   "werkstatt_wunsch", "ideenbuch", "powershell", "termin_eintragen")),
+                   "werkstatt_wunsch", "ideenbuch", "powershell", "termin_eintragen", "projekt_notiz")),
     "löschen": (r"gelöscht|geloescht|entfernt|deleted|removed",
                 ("delete", "loeschen", "löschen", "remove", "powershell")),
     # „geprüft/angesehen“ nur mit Ort außerhalb des Gesprächs („Ich habe deinen Text geprüft“ stimmt ohne Werkzeug)
@@ -81,6 +81,13 @@ FRUEHER = re.compile(r"\b(vorhin|gestern|eben|bereits|schon|früher|frueher|neul
                      r"earlier|yesterday|already|before)\b", re.I)
 
 
+# „Der Termin ist eingetragen“ – ganz ohne „ich“ (02.01.2027). Nur bestimmte Dinge („der/deine …“), nie allgemeine Sätze.
+OHNE_ICH = re.compile(r"\b(der|die|das|den|dein\w*|euer|eure\w*|alle)\s+([\w„“\"-]+\s+){0,2}?[\w-]*(termin|mail|nachricht|erinnerung|datei|ordner|eintrag|ablauf|"
+                      r"dokument|einladung)\w*\b[^.!?\n,]{0,60}\b(ist|sind|wurde|wurden|habe? ich)\b[^.!?\n,]{0,60}\b(eingetragen|gespeichert|verschickt|"
+                      r"gesendet|abgeschickt|gelöscht|angelegt|erstellt|versendet)\b", re.I)
+BEDINGT = re.compile(r"\b(wenn|sobald|falls|nachdem|bevor|bis|ob|damit|dass|19\d\d|20\d\d)\b", re.I)
+
+
 def _saetze(text):
     # Code-Blöcke und Zitate auslassen (dort stehen Beispiele, keine Behauptungen)
     text = re.sub(r"```.*?```", " ", text or "", flags=re.S)
@@ -101,6 +108,10 @@ def behauptungen(text):
             out.append((s, "auftrag"))
             continue
         if not ICH.search(s):
+            m = None if BEDINGT.search(s) else OHNE_ICH.search(s)
+            if m:
+                art = next((a for a, (w, _) in ARTEN.items() if w and re.search(r"\b(" + w + r")\b", m.group(5), re.I)), "speichern")
+                out.append((s, art + "*"))
             continue
         if SELBST.search(s):
             out.append((s, "programm_geaendert"))
@@ -153,6 +164,11 @@ def pruefen(text, taten):
     -> {"falsch": [{satz, art, grund}], "geprueft": Anzahl Behauptungen}"""
     falsch, liste = [], behauptungen(text)
     for satz, art in liste:
+        if art.endswith("*"):               # ohne „ich“: kann auch nur vom Nachsehen stammen -> nur ohne jeden Beleg falsch
+            art = art[:-1]
+            if not any(t["ok"] for t in taten) and not _protokoll_belegt(art):
+                falsch.append({"satz": satz, "art": art, "grund": "kein Werkzeug dafür benutzt"})
+            continue
         if art == "programm_geaendert":
             if not any(t["ok"] and "werkstatt_wunsch" in t["name"] for t in taten) and not _selbst_verbessert():
                 falsch.append({"satz": satz, "art": art, "grund": "nichts eingebaut (Selbst-Verbesserung)"})
@@ -204,6 +220,48 @@ def hinweis(befund, sprache="de"):
     zeilen = "\n".join(f"- „{f['satz'][:160]}“" for f in befund["falsch"][:3])
     return ("\n\n⚠ **Tat-Prüfung:** Das habe ich geschrieben, aber es steht nicht in meinem Protokoll – "
             "ich habe es also NICHT wirklich getan:\n" + zeilen)
+
+
+_NICHTS = {"öffnen": ("nichts geöffnet", "opened"), "klicken": ("nichts angeklickt", "clicked"), "tippen": ("nichts eingetragen", "entered"),
+           "senden": ("nichts verschickt", "sent"), "speichern": ("nichts gespeichert oder angelegt", "saved"), "löschen": ("nichts gelöscht", "deleted"),
+           "nachsehen": ("nicht nachgesehen", "looked up"), "schalten": ("nichts geschaltet", "switched"),
+           "programm_geaendert": ("nichts an meinem Programm geändert", "changed in my own program"), "auftrag": ("", "")}
+_FOLGE = re.compile(r"^\W*((alles )?(erledigt|fertig|geschafft|gemacht|done)\b|(er|sie|es|das|dies|du (findest|bekommst|siehst|hast|kannst))\b)", re.I)
+
+
+def bereinigen(text, befund, sprache="de"):
+    """Streicht jede unbelegte Behauptung samt dem Rest ihres Absatzes und sagt vorn, was nicht geschehen ist."""
+    if not befund["falsch"]:
+        return text
+    deutsch = str(sprache).lower().startswith("de")
+    saetze, bleibt, weg = [f["satz"] for f in befund["falsch"]], [], False
+    for zeile in (text or "").split("\n"):
+        stellen = [i for i in (zeile.find(s) for s in saetze) if i >= 0]
+        if stellen:
+            weg, rest = True, zeile[:min(stellen)].rstrip()
+            zeile = rest if re.search(r"\w", rest) else None
+        elif weg and _FOLGE.match(zeile):
+            zeile = None
+        if zeile is not None:
+            bleibt.append(zeile)
+    rest = "\n".join(z for z in bleibt if not re.match(r"^\W*(alles )?(erledigt|done)\W*$", z, re.I))
+    rest = re.sub(r"\n{3,}", "\n\n", rest).strip()
+    arten = {}
+    for f in befund["falsch"]:
+        arten[f["art"]] = "fehlgeschlagen" in f["grund"]
+    vorn = []
+    if "auftrag" in arten:
+        vorn.append("Es wurde **kein Auftrag gestartet**, im Hintergrund läuft nichts. Sag „Starte den Auftrag“, dann beginne ich wirklich." if deutsch
+                    else "I did not start a background task, nothing is running. Say “Start the task” and I will really begin.")
+    for art, fehl in arten.items():
+        if art == "auftrag":
+            continue
+        de, en = _NICHTS[art]
+        vorn.append((f"Ich habe **{de}**" + (": Es hat nicht geklappt oder war nicht erlaubt." if fehl else ".")) if deutsch else
+                    (f"I did not get anything {en}" + (": it failed or was not allowed." if fehl else ".")))
+    if any(a != "auftrag" for a in arten):
+        vorn.append("Soll ich es noch einmal versuchen?" if deutsch else "Shall I try again?")
+    return " ".join(vorn) + ("\n\n" + rest if rest else "")
 
 
 def merken(befund, ergebnis, modell="", frage=""):

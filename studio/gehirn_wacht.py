@@ -21,6 +21,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import notaus
 
 import claude_code
 import gesundheit
@@ -101,7 +102,7 @@ def stand():
 
 
 # ---------------- Claude sucht ----------------
-def _claude(auftrag, starten=subprocess.run, timeout=1500, modelle=None):
+def _claude(auftrag, starten=notaus.run, timeout=1500, modelle=None):
     """Claude Code mit Internet-Suche, sonst ohne Werkzeuge. -> Text (oder RuntimeError mit Grund)"""
     exe = claude_code.finden()
     if not exe:

@@ -14,6 +14,7 @@ import json
 import threading
 import time
 import uuid
+import notaus
 
 import pfade
 
@@ -55,6 +56,7 @@ def alle(nur_offene=False):
 
 def starten(auftrag, chat_id=None, titel=""):
     """Legt einen Auftrag an und weckt den Arbeiter. Gibt den Auftrag zurück."""
+    notaus.sperre()
     auftrag = (auftrag or "").strip()
     if not auftrag:
         raise ValueError("Leerer Auftrag")
@@ -72,6 +74,20 @@ def starten(auftrag, chat_id=None, titel=""):
 def abbrechen(aid):
     _aendern(aid, status="abgebrochen", fertig=time.time())
     return {"ok": True}
+
+
+def alle_abbrechen():
+    """Not-Aus: alles Offene abbrechen. -> Titel"""
+    weg = []
+    with _lock:
+        liste = _laden()
+        for a in liste:
+            if a["status"] in ("wartet", "läuft"):
+                a.update(status="abgebrochen", fertig=time.time())
+                weg.append(a.get("titel") or "Auftrag")
+        if weg:
+            _speichern(liste)
+    return weg
 
 
 def arbeiter_starten():
@@ -107,6 +123,8 @@ def _arbeiter():
                      sekunden=round(time.time() - start))
             a.update(status="fertig", ergebnis=ergebnis)
         except Exception as e:
+            if any(x["id"] == a["id"] and x["status"] == "abgebrochen" for x in _laden()):
+                continue
             _aendern(a["id"], status="fehler", fertig=time.time(), fehler=str(e)[:300])
             a.update(status="fehler", fehler=str(e)[:300], ergebnis=None)
         try:

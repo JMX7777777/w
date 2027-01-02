@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import time
+import notaus
 
 import uiautomation as auto
 
@@ -170,6 +171,7 @@ def _keys(spec):
 
 def run(name, args):
     """Führt eine Handlung aus (Bestätigung ist vorher schon passiert)."""
+    notaus.sperre()
     with auto.UIAutomationInitializerInThread():
         if name == "watson__klicken":
             e, c = _element(args["nr"])
@@ -220,6 +222,7 @@ def run(name, args):
                     return "Abgelehnt: In Bank-, Bezahl-, Login- oder Passwort-Fenstern drücke ich keine Tasten."
                 _front(hwnd)
             for seq in _keys(args["tasten"]):
+                notaus.sperre()
                 auto.SendKeys(seq, waitTime=0.15)
             return f"Gedrückt: {args['tasten']}"
 

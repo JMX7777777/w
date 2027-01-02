@@ -11,6 +11,7 @@ import threading
 import time
 from dataclasses import dataclass
 from typing import Callable
+import notaus
 
 import leerlauf
 import pfade
@@ -112,7 +113,7 @@ def _naechste(d, jetzt):
 def schritt(jetzt=None):
     """Die wichtigste fällige Aufgabe erledigen. -> Eintrag oder None (nichts zu tun oder der Nutzer ist da)"""
     jetzt = jetzt or time.time()
-    if not _an():
+    if not _an() or notaus.an():
         return None
     with _lock:
         d = _laden()
@@ -124,6 +125,8 @@ def schritt(jetzt=None):
         with leerlauf.aufgabe():
             leerlauf.vortritt()
             r = a.f()
+    except notaus.Angehalten:             # kein Fehler: später von vorn
+        return None
     except Exception as e:
         fehler = f"{type(e).__name__}: {str(e)[:200]}"
         if "fehler_melden" in H:

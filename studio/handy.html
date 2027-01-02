@@ -10,6 +10,7 @@
 <script src="/i18n.js"></script>
 <script src="/markdown.js"></script>
 <script src="/finanzen.js"></script>
+<script src="/notaus.js"></script>
 <script src="/pruefen.js"></script>
 <title>Watson</title>
 <script>/* Darstellung (19.12.2026): wie Handy / hell / dunkel – nur auf diesem Gerät gemerkt */
@@ -115,6 +116,7 @@ header button{width:40px;height:40px;padding:0;display:grid;place-items:center;b
 /* Lebenszeichen: was Walter gerade wirklich tut (lebenszeichen.py) */
 header b small.arbeitet:before{background:var(--accent2);box-shadow:0 0 10px var(--accent2);animation:denkPuls 1.2s ease-in-out infinite}
 header b small.weg:before{background:var(--muted);box-shadow:none}
+:root.angehalten #kopfZustand:before{background:var(--err);box-shadow:none}
 .denkListe{font-size:13px;color:var(--muted);margin:6px 6px -4px;display:flex;flex-direction:column;gap:3px}
 .denkListe div:before{content:"✓ ";color:var(--ok)}
 #laeuft{display:none;margin:0 10px 8px;padding:12px 14px;border-radius:20px;background:var(--glass);border:1px solid var(--line2);font-size:13.5px;-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);animation:rein .3s ease}
@@ -130,6 +132,7 @@ header b small.weg:before{background:var(--muted);box-shadow:none}
 #laeuft .lZeit{color:var(--muted);font-size:12px}
 /* ---------- Eingabe-Dock ---------- */
 footer{display:flex;align-items:flex-end;gap:8px;margin:0 10px calc(10px + env(safe-area-inset-bottom));padding:8px;border-radius:26px;background:var(--glass);border:1px solid var(--line2);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%)}
+footer textarea:placeholder-shown{white-space:nowrap;overflow:hidden}
 footer textarea{resize:none;max-height:140px;border:0;background:transparent;box-shadow:none!important;padding:10px 4px;-webkit-backdrop-filter:none;backdrop-filter:none}
 #dkLeiste{display:none;align-items:center;gap:8px;width:100%}
 footer.diktiert{flex-wrap:wrap}
@@ -388,7 +391,8 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
   <div class="muted small" style="max-width:320px">Diese Seite läuft auf deinem eigenen Computer und ist nur über deinen privaten, verschlüsselten Tunnel erreichbar.</div>
 </div>
 <div id="app" style="display:none">
-  <header><img src="/logo.png" alt=""><b><span id="kopfName">Watson</span><small id="kopfZustand">verbunden mit deinem Laptop</small></b>
+  <header><img src="/logo.png" alt=""><b><span id="kopfName">Watson</span><small id="kopfZustand">verbunden</small></b>
+    <button data-notaus title="Not-Aus: Watson sofort anhalten" aria-label="Not-Aus: Watson sofort anhalten"><svg class="i" viewBox="0 0 24 24"><path d="M8.2 3h7.6L21 8.2v7.6L15.8 21H8.2L3 15.8V8.2z"/><path d="M9.5 9.5h5v5h-5z" fill="currentColor"/></svg></button>
     <button id="neuBtn" title="Neues Gespräch" aria-label="Neues Gespräch"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     <button id="stimmeBtn" title="Stimme aufnehmen"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></button>
     <button id="menuBtn" title="Menü"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
@@ -402,7 +406,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
         <button id="pmRecherche"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Recherche</button>
         <button id="pmNeu"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg> Neues Gespräch</button>
       </div><input type="file" id="dateiWahl" multiple accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json,.html,.htm" style="display:none"></div>
-    <textarea id="eingabe" rows="1" placeholder="Schreib Watson etwas …"></textarea>
+    <textarea id="eingabe" rows="1" placeholder="Schreib mir …"></textarea>
     <button id="diktat" title="Einsprechen: tippen, sprechen, nochmal tippen – dann selbst absenden"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button id="gBtn" title="Gesprächsmodus: einfach reden"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h1M7 8v8M11 5v14M15 9v6M19 7v10M22 12h-1"/></svg></button>
     <div id="dkLeiste"><button id="dkX" title="Abbrechen"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -412,7 +416,7 @@ input[type=checkbox]{width:22px!important;height:22px;accent-color:var(--accent)
     <button class="primary" id="senden" title="Senden"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></footer>
 </div>
 <div id="menuSeite">
-  <header><button id="menuZurueck" title="Zurück" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><img src="/logo.png" alt=""><b><span id="menuTitel">Menü</span><small id="menuZustand"></small></b><button class="primary" id="menuPlus" title="Neues Gespräch" aria-label="Neues Gespräch"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button id="menuZu" title="Schließen" aria-label="Schließen"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <header><button id="menuZurueck" title="Zurück" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><img src="/logo.png" alt=""><b><span id="menuTitel">Menü</span><small id="menuZustand"></small></b><button data-notaus title="Not-Aus: Watson sofort anhalten" aria-label="Not-Aus: Watson sofort anhalten"><svg class="i" viewBox="0 0 24 24"><path d="M8.2 3h7.6L21 8.2v7.6L15.8 21H8.2L3 15.8V8.2z"/><path d="M9.5 9.5h5v5h-5z" fill="currentColor"/></svg></button><button class="primary" id="menuPlus" title="Neues Gespräch" aria-label="Neues Gespräch"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button id="menuZu" title="Schließen" aria-label="Schließen"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
   <div class="inhalt">
     <div id="menuStart">
       <button class="primary" id="mnNeu"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Neues Gespräch</span></button>
@@ -574,9 +578,10 @@ function zeigeLogin(vonSelbst = true) {
   $("#app").style.display = "none"; $("#login").style.display = "flex"; anmeldungZeigen();
   if (!nurFinger()) setTimeout(() => $("#pin").focus(), 100); else if (vonSelbst) fingerVonSelbst();
 }
-function zeigeApp() { $("#login").style.display = "none"; $("#app").style.display = "flex"; meldungenStarten(); lebenTakt(200); kgSenden(); }
+function zeigeApp() { $("#login").style.display = "none"; $("#app").style.display = "flex"; meldungenStarten(); notausHolen(); lebenTakt(200); kgSenden(); }
 // ---------- Lebenszeichen: Ist Walter wach, was tut er gerade, wie weit ist ein Hintergrund-Auftrag? ----------
 let denkAnzeige = null, lebenUhr = null, lebenFehler = 0, lebenLetzt = null, lebenStoppId = null;
+const notausHolen = () => fetch("/api/lebenszeichen", {credentials: "same-origin", cache: "no-store"}).then(r => r.json()).then(z => notausZeigen(z.notaus)).catch(() => {});
 const dauerText = s => s < 60 ? s + " s" : Math.round(s / 60) + " Min";
 function lebenTakt(ms) {
   clearTimeout(lebenUhr);
@@ -612,11 +617,11 @@ function seiteErneuern(neu) {
   location.reload();
 }
 function lebenZeigen(z) {
-  lebenLetzt = z; if (z) seiteErneuern(z.seite);
+  lebenLetzt = z; if (z) { seiteErneuern(z.seite); notausZeigen(z.notaus); }
   const k = $("#kopfZustand"), arbeitet = !!z && (!!z.chat || z.auftraege.length > 0);
   k.classList.toggle("weg", !z); k.classList.toggle("arbeitet", arbeitet);
-  k.textContent = !z ? "Laptop nicht erreichbar" : z.fragen ? "wartet auf dich" :
-    z.auftraege.length ? "arbeitet im Hintergrund" : z.chat ? "arbeitet gerade" : "verbunden mit deinem Laptop";
+  k.textContent = !z ? "Laptop nicht erreichbar" : z.notaus && z.notaus.an ? "angehalten" : z.fragen ? "wartet auf dich" :
+    z.auftraege.length ? "arbeitet im Hintergrund" : z.chat ? "arbeitet gerade" : "verbunden";
   if (denkAnzeige && z && z.chat && z.chat.schritte.length) {        // Gespräch: echte Schritte mit Haken
     const s = z.chat.schritte;
     denkAnzeige.wort.textContent = s[s.length - 1].text + " …";
@@ -673,6 +678,7 @@ let status0 = {};
 function nameZeigen(n) {
   name = n; if (window.watsonName) window.watsonName(n); $("#loginName").textContent = n; $("#kopfName").textContent = n; document.title = n;
 }
+notausStart(was => was === "stand" ? null : hx("notaus", {an: was === "ziehen"}));
 const LAPTOP_BIBEL = new URLSearchParams(location.search).has("bibel");   // Bibel-Fenster am Laptop (23.12.2026)
 async function start() {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -907,6 +913,7 @@ async function senden(anhangAlt = "") {
   if (DK.an) diktatAus();                                 // Senden beendet das Einsprechen
   const text = $("#eingabe").value.trim();
   if (!text || beschaeftigt) return;
+  if (notausAn()) { toast("Watson ist angehalten. Tippe erst auf „Weiter“."); return; }
   diktatGelernt(text);
   if (anhang && anhang.ok === false) { blase("🛡️ Bitte zuerst beim Dokument auf „So senden“ tippen (oder es entfernen).", "Hinweis"); return; }
   beschaeftigt = true; $("#senden").disabled = true; $("#eingabe").value = ""; groesse();
@@ -930,11 +937,11 @@ async function senden(anhangAlt = "") {
   stopp.onclick = () => api("/api/stopp", {}); denkt.appendChild(stopp);
   frageUhr = setInterval(fragenHolen, 1500);
   try {
-    const r = await api("/api/chat", {text: volltext, chat_id: chatId});
+    const r = await Promise.race([api("/api/chat", {text: volltext, chat_id: chatId}), notausFall()]);
     clearInterval(dUhr); denkt.remove(); denkListe.remove(); denkAnzeige = null;
     if (r.error && !r.text) blase(r.error, "Hinweis");
     else {
-      if (r.chat_id) { chatId = r.chat_id; try { localStorage.setItem("watsonChat", chatId); } catch (e) {} }
+      if (r.chat_id) { chatId = r.chat_id || chatId; try { localStorage.setItem("watsonChat", chatId); } catch (e) {} }
       if (r.user_id && meineBlase.isConnected) meineBlase.dataset.id = r.user_id;
       const b = blase(r.text, name); lernLeiste(b, r);   // Blick hinter die Kulissen steckt im ℹ️-Knopf
       if (r.lehrer) lehrerKarte(r.lehrer);
@@ -1117,7 +1124,7 @@ async function gFrage(text, gen) {
   finally { clearInterval(uhr); strom.stopp(); }
   if (gen !== GS.gen || !GS.an) return;
   if (r.error && !r.text) { $("#gAntw").textContent = r.error; blase(r.error, "Hinweis"); gPhase("hoert"); return; }
-  if (r.chat_id) { chatId = r.chat_id; try { localStorage.setItem("watsonChat", chatId); } catch (e) {} }
+  if (r.chat_id) { chatId = r.chat_id || chatId; try { localStorage.setItem("watsonChat", chatId); } catch (e) {} }
   const b = blase(r.text, name); lernLeiste(b, r); if (r.lehrer) lehrerKarte(r.lehrer);
   $("#gAntw").innerHTML = "<b>" + esc(name) + ":</b> " + esc(r.text.replace(/[*#`_>|]/g, "").slice(0, 400));
   if (!(await strom.schliessen(r))) await gSprechen(r.text, gen);
@@ -1764,7 +1771,7 @@ async function bbEintrag(art, id, x, zurueck) {
 }
 function toast(text) {                       // kurzer Hinweis unten (verschwindet von selbst)
   let t = document.getElementById("bbToast");
-  if (!t) { t = document.createElement("div"); t.id = "bbToast"; t.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:90vw;padding:10px 16px;border-radius:12px;background:rgba(20,24,34,.95);color:#fff;font-size:14px;z-index:9999;box-shadow:0 6px 24px rgba(0,0,0,.35);transition:opacity .3s"; document.body.append(t); }
+  if (!t) { t = document.createElement("div"); t.id = "bbToast"; t.style.cssText = "position:fixed;left:50%;bottom:calc(22px + var(--notH, 0px));transform:translateX(-50%);max-width:90vw;padding:10px 16px;border-radius:12px;background:rgba(20,24,34,.95);color:#fff;font-size:14px;z-index:9999;box-shadow:0 6px 24px rgba(0,0,0,.35);transition:opacity .3s"; document.body.append(t); }
   t.textContent = text; t.style.opacity = "1"; clearTimeout(t._u); t._u = setTimeout(() => t.style.opacity = "0", 3500);
 }
 // Stufe 4: Bibelschule – Lektionen (Lehrer-Seite, Arbeitsblatt, Folien) und Lesepläne
@@ -2386,6 +2393,8 @@ async function menuZeige(t) {
         <b>Darstellung</b><div class="bar" id="mDesign">${[["handy", "Wie Handy"], ["hell", "Hell"], ["dunkel", "Dunkel"]].map(([v, n]) => `<button data-d="${v}" class="${design === v ? "an" : ""}">${n}</button>`).join("")}</div>
         <b>Stimme</b><select id="mStimme">${STIMMEN.map(([v, n]) => `<option value="${v}" ${c.piper_voice === v ? "selected" : ""}>${n}</option>`).join("")}</select>
         <label class="zeile"><input type="checkbox" id="mVorlesen" style="width:auto" ${c.voice ? "checked" : ""}> Antworten am Laptop laut vorlesen</label>
+        <b>Not-Aus</b><label class="zeile"><input type="checkbox" id="mNotaus" style="width:auto" ${c.notaus_knopf !== false ? "checked" : ""}> Roten Stopp-Knopf oben zeigen</label>
+        <div class="small muted">Ein Tipp darauf, und Watson hört mit allem auf, bis du auf „Weiter“ tippst. Gilt am Handy und am Laptop.</div>
         <b>Spracherkennung</b><div id="mHoeren"><div class="small muted">Lade …</div></div>
         <b>Gehirn</b><select id="mGehirn"><option>${esc(c.model || "")}</option></select><div class="small muted" id="mGehirnZahl" style="margin-top:6px">Lade die Gehirn-Liste …</div>
         <b>Rangliste</b><div class="small muted">Diese Gehirne fragt Watson der Reihe nach, wenn „Rangliste“ gewählt ist oder ein Gehirn ausfällt. Oben = zuerst.</div>
@@ -2437,6 +2446,7 @@ async function menuZeige(t) {
       $("#lokal_zuerst").onchange = async e => { await hx("lokal_zuerst", {an: e.target.checked}); $("#mInfo").textContent = "✓ gespeichert"; };
       $("#mLokalMessen").onclick = async () => { const r = await hx("lokal_messen"); $("#mInfo").textContent = r.error || r.hinweis || "✓"; setTimeout(lokalZeigen, 1500); };
       $("#mStimme").onchange = async e => { await hx("einstellungen_setzen", {piper_voice: e.target.value, tts_engine: "piper"}); $("#mInfo").textContent = "✓ Stimme gespeichert"; };
+      $("#mNotaus").onchange = async e => { const an = e.target.checked, r = await hx("einstellungen_setzen", {notaus_knopf: an}); if (r && r.ok) notausZeigen({an: notausAn(), knopf: an}); else { e.target.checked = !an; toast("Das wurde nicht gespeichert. Bitte noch einmal tippen."); } };
       $("#mVorlesen").onchange = async e => { await hx("einstellungen_setzen", {voice: e.target.checked}); $("#mInfo").textContent = "✓ gespeichert"; };
       let rang = (c.rangliste || []).slice().sort((a, b) => a.rang - b.rang).map(r => r.model), namen = {};
       const rangZeigen = () => {

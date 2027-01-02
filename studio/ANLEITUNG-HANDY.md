@@ -136,6 +136,7 @@ Jetzt hast du ein **Watson-Symbol** und öffnest ihn mit einem Tipp.
 - **ℹ️:** zeigt dir, wie Watson die Antwort gemacht hat (welches Gehirn, welche Werkzeuge).
 - **Erlaubnis-Fragen:** Wenn Watson am Computer etwas tun möchte und dich fragen muss, kommt die Frage **auf dein Handy**.
 - **Stopp:** Während Watson arbeitet, kannst du mit **■ Stopp** jederzeit abbrechen.
+- **Not-Aus:** Der rote Knopf oben hält alles an: Antworten, Aufträge, Abläufe und Arbeit im Hintergrund. Watson macht erst weiter, wenn du auf **Weiter** tippst, auch nach einem Neustart. Magst du den Knopf nicht, schalte ihn in den Einstellungen aus.
 
 ### Wo du bist, da redet Watson
 

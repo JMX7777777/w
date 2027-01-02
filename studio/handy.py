@@ -40,7 +40,7 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api")) return;
-  if (!["/", "/index.html", "/markdown.js", "/i18n.js", "/finanzen.js", "/pruefen.js", "/logo.png", "/manifest.json"].includes(u.pathname)) return;
+  if (!["/", "/index.html", "/markdown.js", "/i18n.js", "/finanzen.js", "/pruefen.js", "/notaus.js", "/logo.png", "/manifest.json"].includes(u.pathname)) return;
   e.respondWith(fetch(e.request).then(r => { if (r.ok) { const k = r.clone(); caches.open(C).then(c => c.put(e.request, k)); } return r; })
     .catch(() => caches.match(e.request)));
 });
@@ -217,7 +217,7 @@ ERST_PIN_SPERRE = threading.Lock()
 
 def seitenstand():
     """Kennung der ausgelieferten Handy-Seite; ändert sich bei jeder neuen Fassung."""
-    return str(max((HIER / f).stat().st_mtime_ns for f in ("handy.html", "i18n.js", "markdown.js", "finanzen.js", "pruefen.js")))
+    return str(max((HIER / f).stat().st_mtime_ns for f in ("handy.html", "i18n.js", "markdown.js", "finanzen.js", "pruefen.js", "notaus.js")))
 
 
 def _ueber_tunnel(host):
@@ -559,7 +559,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._antwort(200, SW_JS.encode("utf-8"), "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"})
         if pfad == "/markdown.js":
             return self._antwort(200, (HIER / "markdown.js").read_bytes(), "text/javascript; charset=utf-8")
-        if pfad in ("/finanzen.js", "/pruefen.js"):
+        if pfad in ("/finanzen.js", "/pruefen.js", "/notaus.js"):
             return self._antwort(200, (HIER / pfad[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if pfad == "/i18n.js":
             return self._antwort(200, (HIER / "i18n.js").read_bytes(), "text/javascript; charset=utf-8")
@@ -588,6 +588,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._antwort(200, {"fragen": H["offene_fragen"]()})
         if pfad == "/api/lebenszeichen":               # was Walter gerade wirklich tut (lebenszeichen.py)
             z = H["api"].lebenszeichen()
+            z["notaus"] = H["api"].notaus_stand()
             z["fragen"] = len(H["offene_fragen"]())
             z["seite"] = seitenstand()                  # neuer als die offene Seite? -> sie erneuert sich selbst
             return self._antwort(200, z)
@@ -620,7 +621,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._antwort(404, {"error": "Nicht gefunden"})
 
     # Was das Handy darf (bewusst begrenzt: keine Schlüssel, kein Tresor, keine Vertrauensstufe)
-    HANDY_EINSTELLUNGEN = ("model", "piper_voice", "tts_engine", "voice", "rangliste", "spracherkennung_handy")
+    HANDY_EINSTELLUNGEN = ("model", "piper_voice", "tts_engine", "voice", "rangliste", "spracherkennung_handy", "notaus_knopf")
 
     def _handy_aktion(self, aktion, d):
         api = H["api"]
@@ -628,6 +629,8 @@ class Handler(BaseHTTPRequestHandler):
             cfg = api.get_config()
             return {**{k: cfg.get(k) for k in self.HANDY_EINSTELLUNGEN},
                     "assistent": (cfg.get("charakter") or {}).get("name") or "Watson"}
+        if aktion == "notaus":                          # alles anhalten / weiterarbeiten (notaus.py)
+            return api.notaus_ziehen("Handy") if d.get("an") else api.notaus_weiter("Handy")
         if aktion == "name_setzen":                     # Name des Assistenten (25.12.2026, Wunsch des Nutzers)
             roh = str(d.get("name") or "").strip(" ")
             neu = re.sub(r" +", " ", roh)
@@ -637,6 +640,8 @@ class Handler(BaseHTTPRequestHandler):
             return {"ok": True, "name": neu}
         if aktion == "einstellungen_setzen":
             teil = {k: d[k] for k in self.HANDY_EINSTELLUNGEN if k in d}
+            if "notaus_knopf" in teil:
+                teil["notaus_knopf"] = bool(teil["notaus_knopf"])
             if "voice" in teil:
                 teil["voice"] = bool(teil["voice"])
             if "spracherkennung_handy" in teil:
