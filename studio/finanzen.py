@@ -43,7 +43,7 @@ SPARBANKEN = {"30520000", "30520037"}                            # Renault Bank 
 ANDERES = "Andere Eingänge"
 EINGANG_KURZ = [*EINKOMMEN, "Umbuchung", "Sparen", "Gesundheit", "Erstattung", ANDERES]      # nur danach wird gefragt
 EINTRAEGE = [*EINKOMMEN, *NICHT_GEZAEHLT, "Erstattung", ANDERES]      # stehen auch in der Auswahl; löschen nimmt sie nur aus der Liste
-ANZEIGE = {"Lohnersatz": "Elterngeld, Arbeitslosengeld", "Umbuchung": "Eigenes Konto", "Erstattung": "Geld zurück", ANDERES: "Anderes Geld"}
+ANZEIGE = {"Lohnersatz": "Elterngeld, Arbeitslosengeld", "Umbuchung": "Eigenes Konto", "Erstattung": "Geld zurück", "Hauskauf": "Hauskauf und Nebenkosten", ANDERES: "Anderes Geld"}
 KEIN_VERTRAG = {"Lebensmittel", "Essen gehen", "Bargeld", *NICHT_GEZAEHLT}
 
 # (Kategorie, Richtung: "ein"/"aus"/"" = beide, Muster) – die erste passende Regel gilt
@@ -1183,9 +1183,10 @@ def _verlauf(b, heute, giro=""):
     """Einnahmen und Ausgaben je Monat. teil = der Monat ist nicht vollständig."""
     je = {}
     for x in b:
-        m = je.setdefault(x["tag"][:7], {"monat": x["tag"][:7], "ein": 0, "aus": 0})
+        m = je.setdefault(x["tag"][:7], {"monat": x["tag"][:7], "ein": 0, "aus": 0, "haus": 0})
         m["ein"] += _ein(x)
         m["aus"] += _aus(x)
+        m["haus"] -= x["cent"] if x["kat"] == "Hauskauf" else 0
     erster, letzter = b[0]["tag"], b[-1]["tag"]
     for k, m in je.items():
         m["teil"] = k < giro[:7] or (k == erster[:7] and int(erster[8:]) > 5) or k == heute.isoformat()[:7] or (k == letzter[:7] and int(letzter[8:]) < 25)
@@ -1211,9 +1212,10 @@ def _luecken(d):
 def _jahre(verlauf):
     je = {}
     for m in verlauf:
-        j = je.setdefault(m["monat"][:4], {"jahr": m["monat"][:4], "ein": 0, "aus": 0, "monate": 0})
+        j = je.setdefault(m["monat"][:4], {"jahr": m["monat"][:4], "ein": 0, "aus": 0, "haus": 0, "monate": 0})
         j["ein"] += m["ein"]
         j["aus"] += m["aus"]
+        j["haus"] += m["haus"]
         j["monate"] += 1
     return [je[j] for j in sorted(je, reverse=True)]
 
@@ -1430,6 +1432,8 @@ def _rueckblick(d, b, verlauf):
                 sonst[x["kat"]] = sonst.get(x["kat"], 0) + c
     rest = m["ein"] - m["aus"]
     s = [f"Im {name} kamen {euro(m['ein'])} herein und {euro(m['aus'])} gingen weg. " + (f"{euro(rest)} blieben übrig." if rest >= 0 else f"Das sind {euro(-rest)} mehr als hereinkam.")]
+    if m["haus"] > 0:
+        s.append(f"Für den Hauskauf gingen außerdem {euro(m['haus'])} weg. Das war dafür angespart und zählt hier nicht mit.")
     if je:
         k = max(je, key=je.get)
         s.append(f"Am meisten ging für „{_gname(d, k)}“ weg: {euro(je[k])}.")
@@ -1520,7 +1524,7 @@ def stand(monat=None, heute=None):
             "jahre": _jahre(verlauf_alle), "luecken": _luecken(d),
             "sparquote": round(100 * (ein_voll - sum(m["aus"] for m in voll)) / ein_voll) if ein_voll else None,
             "pro_tag": frei // tage if frisch and frei and frei > 0 else None, "kommend": _kommend(vertraege, eingaenge, heute),
-            "ziele": _ziele(d, heute), "spenden": _spenden(b), "unsortiert": _unsortiert(d, b, schon), "vorschlaege": _vorschlag_karten(d, vorschlaege), "kaeufe": _kaeufe(d, b), "haus": _haus(d, b), "hypothek": _hypothek(d, heute), "rueckblick": _rueckblick(d, b, verlauf_alle), "gemerkt": _gemerkt(d),
+            "ziele": _ziele(d, heute), "spenden": _spenden(b), "unsortiert": _unsortiert(d, b, schon), "vorschlaege": _vorschlag_karten(d, vorschlaege), "kaeufe": _kaeufe(d, b), "haus": _haus(d, b), "haus_monat": -sum(x["cent"] for x in b if x["tag"].startswith(monat) and x["kat"] == "Hauskauf"), "hypothek": _hypothek(d, heute), "rueckblick": _rueckblick(d, b, verlauf_alle), "gemerkt": _gemerkt(d),
             "konten": _konten(d), "zusammen": _kontostand(d, True)[0], "monate": monate, "von": b[0]["tag"], "bis": b[-1]["tag"], "alt_tage": (heute - datetime.date.fromisoformat(b[-1]["tag"])).days,
             "einnahmen": sum(map(_ein, im)), "haushalt": d["haushalt"], "arzt": _arzt(b), "eingang_liste": _liste(d, EINGANG_KURZ), "eingaenge_offen": _eingaenge_offen(d, b),
             "einkommen": sorted(({"name": k, "cent": c} for k in EINKOMMEN if (c := sum(x["cent"] for x in im if x["kat"] == k))), key=lambda x: -x["cent"]),

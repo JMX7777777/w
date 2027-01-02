@@ -196,6 +196,23 @@ def test_hauskauf_steht_fuer_sich(ordner):
     assert "Hauskauf" in s["kategorien_liste"] and "Hauskauf" not in s["budget_liste"]
 
 
+def test_hauskauf_steht_beim_monat_getrennt_dabei(ordner):
+    """02.01.2027: Im Monat muss klar stehen, was Nebenkosten fürs Haus waren und was wirklich zu viel ausgegeben wurde."""
+    s = lies(zeile("01.12.26", "Muster GmbH", "1.000,00", "Gehalt Dezember"), zeile("05.12.26", "Notariat Muster", "-1.200,00", "Kaufvertrag"), zeile("07.12.26", "REWE Markt", "-1.100,00", "x"), zeile("30.12.26", "REWE Markt", "-50,00", "x"))
+    assert s["haus_monat"] == 120000 and s["ausgaben"] - s["einnahmen"] == 15000
+    assert [(m["monat"], m["haus"]) for m in s["verlauf"]] == [("2026-12", 120000)] and s["jahre"][0]["haus"] == 120000
+    assert s["namen"]["Hauskauf"] == "Hauskauf und Nebenkosten"
+    import datetime
+    saetze = f.stand("2026-12", datetime.date(2027, 1, 2))["rueckblick"]["saetze"]
+    assert "150,00" in saetze[0] and "1.200,00" in saetze[1] and "Hauskauf" in saetze[1] and "nicht mit" in saetze[1]
+
+
+def test_ohne_hauskauf_kein_satz_dazu(ordner):
+    import datetime
+    lies(zeile("01.12.26", "Muster GmbH", "1.000,00", "Gehalt Dezember"), zeile("30.12.26", "REWE Markt", "-50,00", "x"))
+    s = f.stand("2026-12", datetime.date(2027, 1, 2))
+    assert s["haus_monat"] == 0 and not any("Hauskauf" in x for x in s["rueckblick"]["saetze"])
+
 def test_anbindung(ordner):
     import watson_studio as ws
     b = familie()["buchungen"][0]
