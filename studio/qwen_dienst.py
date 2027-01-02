@@ -83,6 +83,11 @@ def _schreiben(daten):
         pass
 
 
+def _erinnern(daten):
+    alt = notfall._lies(Path(daten) / MARKE)
+    _stand.update({k: alt[k] for k in ("tut", "zeit") if alt.get(k)})
+
+
 def lebt(daten):
     """Für Watson: Läuft sie? -> Stand oder None"""
     d = notfall._lies(Path(daten) / MARKE)
@@ -136,6 +141,7 @@ def main():
     else:
         return
     daten, fassung = notfall.daten_ordner(programm), _fassung(programm)
+    _erinnern(daten)
     threading.Thread(target=_arbeiter, args=(programm, daten), daemon=True).start()
     threading.Thread(target=_notaus_waechter, daemon=True).start()
     while True:

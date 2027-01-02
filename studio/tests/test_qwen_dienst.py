@@ -75,3 +75,11 @@ def test_hilfsprogramme_enden_mit_watson(tmp_path):
     while notfall._lebt(pid) and time.time() < bis:
         time.sleep(0.1)
     assert not notfall._lebt(pid)
+
+
+def test_nach_ihrem_neustart_weiss_sie_noch_was_sie_zuletzt_tat(monkeypatch, tmp_path):
+    monkeypatch.setattr(q, "_stand", {**q._stand, "tut": "Prüfung: Stelle 2 von 8", "zeit": 5})
+    q._schreiben(tmp_path)
+    monkeypatch.setattr(q, "_stand", {**q._stand, "tut": "", "zeit": 0})
+    q._erinnern(tmp_path)
+    assert q._stand["tut"] == "Prüfung: Stelle 2 von 8" and q._stand["zeit"] == 5
