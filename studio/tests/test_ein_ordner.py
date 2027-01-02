@@ -46,7 +46,7 @@ def test_alte_einbauten_bleiben_wo_sie_sind(tmp_path, monkeypatch):
 def test_cloud_sicherung_nimmt_die_neuen_ordner_nie_mit(tmp_path, monkeypatch):
     import sicherung
     w = tmp_path / "Watson"
-    for n in ("Daten", "Programm", "Gehirn", "Sicherungen", "Quelltext", "gedaechtnis"):
+    for n in ("Daten", "Programm", "Gehirn", "Sicherungen", "Quelltext", "Bitte prüfen", "gedaechtnis"):
         (w / n).mkdir(parents=True)
         (w / n / "x.txt").write_text(n)
     (w / "Daten" / "finanzen.dat").write_text("geheim")
@@ -59,7 +59,7 @@ def test_cloud_sicherung_nimmt_die_neuen_ordner_nie_mit(tmp_path, monkeypatch):
     monkeypatch.setattr(sicherung, "ZIEL", tmp_path / "cloud")
     namen = zipfile.ZipFile(sicherung.sichern()["datei"]).namelist()
     assert "gedaechtnis/x.txt" in namen and "studio/x.txt" in namen
-    assert not [n for n in namen if n.split("/")[0] in ("Daten", "Programm", "Gehirn", "Sicherungen", "Quelltext") or "finanzen" in n]
+    assert not [n for n in namen if n.split("/")[0] in ("Daten", "Programm", "Gehirn", "Sicherungen", "Quelltext", "Bitte prüfen") or "finanzen" in n]
 
 
 # ---------------- Der Umzug ----------------

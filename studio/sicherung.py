@@ -33,7 +33,7 @@ SKIP_DIRS = {".venv", "mcp-pakete", ".webview", "browser-profil", "__pycache__",
              "steuer-tresor", "finanzen-kopien",
              "notfall", "guter-stand",
              "uv-cache"}   # ffmpeg = Video-Werkzeug (groß, wird bei Bedarf neu geladen)
-EIGENE_ORDNER = {"programm", "daten", "gehirn", "sicherungen", "quelltext", "videos", "studio"}       # Daten kommen gefiltert als „studio“ hinein
+EIGENE_ORDNER = {"programm", "daten", "gehirn", "sicherungen", "quelltext", "videos", "studio", "bitte prüfen"}       # Daten kommen gefiltert als „studio“ hinein
 SKIP_FILES = {"einstellungen.json", "watson.db", "watson.db-wal", "watson.db-shm",
               "finanzen.dat", "finanzen.tmp", "finanzen-bauplan.json",                  # Bankdaten bleiben auf diesem Laptop, nie in die Cloud
               "handy_sitzungen.json", "handy_passkeys.json"}   # abgemeldete Handys dürfen nicht durch eine Sicherung zurückkommen
