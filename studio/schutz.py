@@ -9,7 +9,7 @@ Die Ratgeber melden das zusätzlich (SCHUTZ/AUSSEN), die Regeln hier greifen abe
 import re
 
 GESCHUETZT = {"tresor.py", "vertrauen.py", "pfade.py", "selbstverbesserung.py", "schutz.py", "werkbank.py",
-              "programmierer.py", "gesundheit.py", "einbau_retter.py", "claude_code.py", "tests/conftest.py", "alltag.py", "dauerarbeit.py", "qwen_lokal.py", "selbsttest.py", "code_kaefig.py", "codewerkstatt.py",
+              "programmierer.py", "gesundheit.py", "bedienprobe.py", "codepruefer.py", "einbau_retter.py", "claude_code.py", "tests/conftest.py", "alltag.py", "dauerarbeit.py", "qwen_lokal.py", "selbsttest.py", "code_kaefig.py", "codewerkstatt.py",
               "hermes_werkstatt.py", "hermes_tor.py", "zusatz_einrichten.py", "kundengespraech.py", "verbinden.py", "mcp_hub.py"}
 # In JEDER Datei (+ und - Zeilen): Schutz des Nutzers und Walters eigene Prüf-Verdrahtung (darf sich nicht aufweichen)
 SCHUTZ_WORTE = re.compile(r"passkey|webauthn|\bpin\b|passwort|totp|zwei.?schritt|_angemeldet|_heikel|erhoeht|"

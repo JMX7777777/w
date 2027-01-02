@@ -12,6 +12,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import notaus
+
 # ohne Fenster und mit niedriger Priorität (0x4000): die Tests bremsen den Nutzer nicht
 OHNE_FENSTER = 0x08004000 if sys.platform == "win32" else 0
 SCHLIMM = re.compile(r"undefined name|invalid syntax|unexpected|expected|indent|syntax", re.I)
@@ -39,7 +41,7 @@ def _tests(ordner, timeout):
     try:
         with tempfile.TemporaryDirectory(prefix="watson-testdaten-", ignore_cleanup_errors=True) as daten:
             # eigener Datenordner: Tests berühren nie die echten Daten des Nutzers (pfade.py liest WATSON_DATEN)
-            r = subprocess.run([_python(), "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"], cwd=str(ordner),
+            r = notaus.run([_python(), "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"], cwd=str(ordner),
                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
                                creationflags=OHNE_FENSTER, env=testumgebung(daten))
         ausgabe = (r.stdout or "") + (r.stderr or "")

@@ -136,6 +136,15 @@ def t_handy_menue():
     return (not fehlt, "vollständig" if not fehlt else "es fehlt: " + ", ".join(fehlt))
 
 
+def t_handy_bedienung():
+    """Wie ein Mensch: die Handy-Seite im Browser öffnen und überall drücken (bedienprobe.py)."""
+    import bedienprobe
+    r = bedienprobe.pruefen()
+    if r is None:
+        return (None, "kein Browser – übersprungen")
+    return (not r["funde"], f"{r['gedrueckt']}-mal gedrückt, alles reagiert" if not r["funde"] else "; ".join(r["funde"][:3])[:400])
+
+
 def t_finanzen():
     """Lassen sich die Finanz-Daten öffnen? Ins Ergebnis kommt nur ja oder nein, nie ein Inhalt."""
     import finanzen
@@ -155,7 +164,7 @@ def t_kalender():
 TESTS = [("Gehirn", t_gehirn), ("Internet-Suche", t_internet), ("YouTube", t_youtube),
          ("Gedächtnis", t_gedaechtnis), ("Datenbank", t_datenbank), ("Handy-Seite", t_handy_seite),
          ("Handy-Tunnel", t_handy_tunnel), ("Abläufe (n8n)", t_n8n), ("Stimme", t_stimme), ("Sicherung", t_sicherung),
-         ("Datenschutz-Wächter", t_waechter), ("Handy-Menü", t_handy_menue), ("Finanzen", t_finanzen), ("Kalender", t_kalender)]
+         ("Datenschutz-Wächter", t_waechter), ("Handy-Menü", t_handy_menue), ("Handy-Bedienung", t_handy_bedienung), ("Finanzen", t_finanzen), ("Kalender", t_kalender)]
 
 
 def lauf():

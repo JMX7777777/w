@@ -21,9 +21,9 @@ import threading
 import time
 from pathlib import Path
 
+import codepruefer
 import gesundheit
 import programmierer
-import qwen_lokal
 import schutz
 import werkbank
 
@@ -126,8 +126,6 @@ def _jagd_datei(d):
     grenze = time.time() - 14 * 86400
     kandidaten = sorted((p for p in Path(H["programm"]).glob("*.py") if p.name not in schutz.GESCHUETZT
                          and not p.name.startswith(("waechter", "test"))), key=lambda p: -p.stat().st_mtime)
-    verdaechtig = qwen_lokal.verdacht()
-    kandidaten.sort(key=lambda p: not verdaechtig.get(p.name))         # wo das kleine Gehirn etwas gefunden hat, zuerst
     return next((p.name for p in kandidaten if d["jagd"].get(p.name, 0) < grenze), None)
 
 
@@ -145,6 +143,7 @@ def _aufgaben(d):
                          "auftrag": f"Watson hat selbst bemerkt ({b['ort']}):\n{b.get('fehler', '')}\n\n"
                                     "Finde die Ursache im Programm und behebe sie."})
     aufgaben = [a for a in aufgaben if d["versuche"].get(a["schluessel"], 0) < MAX_VERSUCHE][:2]
+    aufgaben += [a for a in codepruefer.auftraege(H["programm"]) if d["versuche"].get(a["schluessel"], 0) < MAX_VERSUCHE][:1]
     wunsch = _offener_wunsch()
     if wunsch and d["versuche"].get("wunsch:" + wunsch[:80], 0) < MAX_VERSUCHE:
         text = re.sub(r"^- \[ \] [\d.: ]+:\s*", "", wunsch)
@@ -157,8 +156,7 @@ def _aufgaben(d):
                              "titel": f"Fehlersuche in {datei}",
                              "auftrag": f"Lies {datei} ganz und die Stellen, die es benutzen. Suche ECHTE Fehler "
                                         "(Absturz, falsches Ergebnis, Datenverlust, Wettlauf zwischen Threads). Wenn du "
-                                        "keinen echten Fehler mit konkretem Ablauf findest: ändere NICHTS. Stil zählt nicht."
-                                        + qwen_lokal.verdacht_text(datei)})
+                                        "keinen echten Fehler mit konkretem Ablauf findest: ändere NICHTS. Stil zählt nicht."})
     return aufgaben
 
 
@@ -215,7 +213,7 @@ def _bearbeiten(aufgabe):
     behalten = False
     try:
         auftrag = aufgabe["auftrag"] + lehren + "\n\nMASSSTAB (Richtschnur):\n" + H["massstab"]()
-        r = H["bauen"](w, auftrag, aufgabe["art"])
+        r = (aufgabe.get("bauen") or H["bauen"])(w, auftrag, aufgabe["art"])
         if not r["ok"]:
             if any(a in r["grund"] for a in ABBRUCH):           # nicht der Fehler der Aufgabe -> kein Versuch verbraucht
                 with _lock:
@@ -497,6 +495,8 @@ def nachtlauf(hoechstens=None):
             grund = f"Fehler bei „{aufgabe['titel']}“: {ex}"[:300]
         if e:
             gemacht.append(e)
+            if aufgabe.get("fund") and e["status"] != "fehlgeschlagen":
+                codepruefer.abhaken(aufgabe["fund"], "abgelehnt" if e["status"] == "nichts_geaendert" else e["status"], e["grund"] or e["erklaerung"])
             if e["status"] == "fehlgeschlagen" and any(a in e["grund"] for a in ABBRUCH):
                 grund = e["grund"]
                 break

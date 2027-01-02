@@ -18,7 +18,6 @@ def ruhe(monkeypatch, tmp_path):
     (tmp_path / "llama" / "llama-server.exe").write_bytes(b"x")
     (tmp_path / "qwen4" / "a-00001-of-00002.gguf").write_bytes(b"x")
     monkeypatch.setattr(q, "ORDNER", tmp_path)
-    monkeypatch.setattr(q, "VERDACHT", tmp_path / "verdacht.json")
     monkeypatch.setattr(q, "frei_gb", lambda: 9.0)
     monkeypatch.setattr(q, "hand_am_laptop", lambda: 3600)
     monkeypatch.setattr(q, "_p", None)
@@ -110,53 +109,6 @@ def test_ohne_erlaubnis_kein_start(monkeypatch):
     monkeypatch.setattr(q, "frei_gb", lambda: 1.0)
     with pytest.raises(RuntimeError, match="gerade nicht"):
         q.frage([{"role": "user", "content": "x"}])
-
-
-def test_fehlersuche_merkt_nur_belegte_stellen(monkeypatch, tmp_path):
-    (tmp_path / "m.py").write_text("def mitte(a):\n    a = sorted(a)\n    return a[len(a)]\n\n\ndef gut(a):\n    b = a + 1\n    return b\n", encoding="utf-8")
-    antworten = iter(['{"fehler": true, "zeile": "return a[len(a)]", "grund": "Index zu groß"}',
-                      '{"fehler": true, "zeile": "return erfunden(b)", "grund": "gibt es nicht"}'])
-    monkeypatch.setattr(q, "frage", lambda m, **k: ({"content": next(antworten)}, q.MODELL))
-    r = q.fehlersuche(tmp_path / "m.py")
-    assert r["angesehen"] == 2 and len(q.verdacht()["m.py"]) == 1
-    assert "Index zu groß" in q.verdacht_text("m.py") and q.verdacht_text("anders.py") == ""
-
-
-def test_fehlersuche_hoert_auf_wenn_der_nutzer_kommt(monkeypatch, tmp_path):
-    (tmp_path / "m.py").write_text("def a():\n    x = 1\n    return x\n\n\ndef b():\n    y = 1\n    return y\n", encoding="utf-8")
-    def frage(m, **k):
-        raise RuntimeError("gerade nicht")
-    monkeypatch.setattr(q, "frage", frage)
-    r = q.fehlersuche(tmp_path / "m.py")
-    assert r["abgebrochen"] and "m.py" not in q.verdacht()
-
-
-def test_naechste_datei_ohne_geschuetzte_und_ohne_wiederholung(tmp_path):
-    prog = tmp_path / "prog"
-    prog.mkdir()
-    for n in ("a.py", "b.py", "schutz.py", "waechter.py"):
-        (prog / n).write_text("x = 1\n", encoding="utf-8")
-    erste = q.naechste_datei(prog)
-    q._merken(erste.name, [])
-    zweite = q.naechste_datei(prog)
-    q._merken(zweite.name, [])
-    assert {erste.name, zweite.name} == {"a.py", "b.py"} and q.naechste_datei(prog) is None
-
-
-def test_verdacht_kommt_bei_claude_zuerst_dran(monkeypatch, tmp_path):
-    import selbstverbesserung as sv
-    monkeypatch.setitem(sv.H, "programm", tmp_path)
-    monkeypatch.setitem(sv.H, "fehler_gruppen", lambda: [])
-    monkeypatch.setitem(sv.H, "fehler_datei", tmp_path / "f.jsonl")
-    monkeypatch.setitem(sv.H, "wuensche_datei", tmp_path / "w.md")
-    for n in ("alt.py", "neu.py"):
-        (tmp_path / n).write_text("x = 1\n", encoding="utf-8")
-    import os
-    os.utime(tmp_path / "alt.py", (1, 1))
-    q._merken("alt.py", [{"funktion": "f", "zeile": "x = 1", "grund": "falsch"}])
-    a = sv._aufgaben({"versuche": {}, "jagd": {}})[0]
-    assert a["jagd"] == "alt.py" and "verdächtig" in a["auftrag"]
-    assert sv._aufgaben({"versuche": {}, "jagd": {"alt.py": time.time()}})[0]["jagd"] == "neu.py"
 
 
 def test_springt_nur_in_ruhigen_zeiten_fuer_die_gratis_gehirne_ein(monkeypatch):

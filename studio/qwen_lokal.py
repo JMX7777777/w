@@ -7,11 +7,9 @@ Gemessen am 01.01.2027 auf einem Windows-11-ARM-Laptop (Qwen4-35B-A3B, UD-IQ2_XX
     für Glaubensfragen und Antworten an den Nutzer wird es nicht benutzt.
 Es läuft nur, wenn niemand am Laptop ist, das Netzteil steckt und genug Speicher frei ist – und geht sofort, wenn der Nutzer kommt.
 """
-import ast
 import ctypes
 import json
 import os
-import re
 import subprocess
 import threading
 import time
@@ -20,10 +18,8 @@ from pathlib import Path
 import notaus
 
 import leerlauf
-import pfade
 
 ORDNER = Path(os.environ.get("LOCALAPPDATA", ".")) / "Watson-Gehirn"
-VERDACHT = pfade.DATEN / "verdacht.json"
 ADRESSE = "http://127.0.0.1:11435"
 MODELL = "lokal/qwen4-35b"
 DECKEL = 7.5                 # GB Arbeitsspeicher, mehr bekommt es nie
@@ -166,65 +162,3 @@ def frage(messages, tools=None, max_tokens=700, timeout=240):
     finally:
         _zuletzt = time.time()
     return {"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": msg["tool_calls"]} if msg.get("tool_calls") else {})}, MODELL
-
-
-# ---------------- Fehlersuche: liest Funktion für Funktion und merkt sich Verdächtiges für Claude ----------------
-SUCHAUFTRAG = ("Du bist ein sehr genauer Python-Prüfer. Hat die Funktion einen ECHTEN Fehler (Absturz bei normaler Eingabe oder falsches Ergebnis)? "
-               "Stil, fehlende Doku und Vermutungen über andere Funktionen zählen nicht. Im Zweifel: kein Fehler. Antworte NUR als JSON: "
-               "{\"fehler\": true|false, \"zeile\": \"die fehlerhafte Zeile, genau abgeschrieben\", \"grund\": \"ein Satz mit Beispiel-Eingabe\"}")
-
-
-def verdacht():
-    try:
-        return json.loads(VERDACHT.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
-def naechste_datei(programm):
-    """Zuletzt geänderte Datei, die seit ihrer letzten Änderung noch nicht gelesen wurde. Geschützte Dateien nie."""
-    import schutz
-    gelesen = VERDACHT.stat().st_mtime if VERDACHT.exists() else 0
-    d = verdacht()
-    dateien = [p for p in Path(programm).glob("*.py") if p.name not in schutz.GESCHUETZT and not p.name.startswith(("waechter", "test"))
-               and (p.name not in d or p.stat().st_mtime > d["_zeit"].get(p.name, gelesen))]
-    return max(dateien, key=lambda p: p.stat().st_mtime, default=None)
-
-
-def _merken(name, funde):
-    d = verdacht()
-    d[name] = funde
-    d.setdefault("_zeit", {})[name] = time.time()
-    tmp = VERDACHT.with_suffix(".tmp")
-    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(VERDACHT)
-
-
-def verdacht_text(name):
-    funde = verdacht().get(name) or []
-    return ("\n\nEin kleines Gehirn hat vorab gelesen und hält das für verdächtig (oft Fehlalarm, prüfe es selbst):\n" +
-            "\n".join(f"- {f['funktion']}: `{f['zeile']}` – {f['grund']}" for f in funde)) if funde else ""
-
-
-def fehlersuche(datei, hoechstens=40):
-    """Führt nichts aus und ändert nichts: nur lesen und merken. -> {"angesehen", "funde", "abgebrochen"}"""
-    text = Path(datei).read_text(encoding="utf-8")
-    funktionen = [n for n in ast.walk(ast.parse(text)) if isinstance(n, ast.FunctionDef) and 3 <= n.end_lineno - n.lineno + 1 <= 80]
-    funde, n = [], 0
-    for f in funktionen[:hoechstens]:
-        quelle = ast.get_source_segment(text, f) or ""
-        try:
-            msg, _ = frage([{"role": "system", "content": SUCHAUFTRAG}, {"role": "user", "content": quelle}], max_tokens=200)
-        except RuntimeError:
-            return {"angesehen": n, "funde": len(funde), "abgebrochen": True}
-        n += 1
-        m = re.search(r"\{.*\}", msg["content"], re.S)
-        try:
-            j = json.loads(m.group(0)) if m else {}
-        except ValueError:
-            continue
-        zeile = str(j.get("zeile") or "").strip()
-        if j.get("fehler") is True and len(zeile) > 3 and zeile in quelle:
-            funde.append({"funktion": f.name, "zeile": zeile[:200], "grund": str(j.get("grund") or "")[:300]})
-    _merken(Path(datei).name, funde)
-    return {"angesehen": n, "funde": len(funde), "abgebrochen": False}

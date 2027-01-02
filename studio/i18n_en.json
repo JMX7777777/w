@@ -1601,5 +1601,9 @@
  "Watson ist angehalten. Diese Antwort wurde abgebrochen.": "Watson is halted. This answer was cancelled.",
  "Watson ist angehalten. Tippe auf „Weiter“, dann arbeitet er wieder.": "Watson is halted. Tap “Continue” and he will work again.",
  "Das wurde nicht gespeichert. Bitte noch einmal tippen.": "That was not saved. Please tap again.",
- "Abgebrochen: {0}": "Cancelled: {0}"
+ "Abgebrochen: {0}": "Cancelled: {0}",
+ "{0} von {1} gelesen": "{0} of {1} read", "Programm-Prüfer": "Program checker",
+ "Qwen liest auf dem Laptop Stelle für Stelle. Ein Fehler zählt nur, wenn ein Test ihn beweist.": "Qwen reads the code on the laptop, piece by piece. A bug only counts if a test proves it.",
+ "Fehler bewiesen: {0}": "Bugs proven: {0}",
+ "Davon eingebaut: {0}": "Of these, fixed: {0}"
 }

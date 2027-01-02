@@ -161,7 +161,7 @@ def stand():
 
 # ---------------- Die Aufgaben ----------------
 # Diese Tests sagen etwas über das Programm. Kein Internet oder ein überlastetes Gehirn ist kein Programmfehler.
-REPARIERBAR = {"Gedächtnis", "Datenbank", "Handy-Seite", "Handy-Menü", "Finanzen", "Kalender", "Datenschutz-Wächter"}
+REPARIERBAR = {"Gedächtnis", "Datenbank", "Handy-Seite", "Handy-Menü", "Handy-Bedienung", "Finanzen", "Kalender", "Datenschutz-Wächter"}
 
 
 def selbstkontrolle():
@@ -218,14 +218,13 @@ def reparieren():
     return {"claude": 0 if gesperrt else 1, "text": f"{e['titel']}: {e['status']}", **({"weiter": 6 * 3600} if gesperrt else {})}
 
 
-def verdaechtiges_suchen():
-    """Qwen 4 liest eine Programm-Datei (qwen_lokal.py). Es ändert nichts, Claude prüft die Stellen später."""
-    import qwen_lokal
-    datei = qwen_lokal.naechste_datei(pfade.PROGRAMM)
-    if datei is None:
+def code_pruefen():
+    """Qwen 4 liest, beweist und repariert in einer Kopie (codepruefer.py). Eingebaut wird nur über „reparieren“."""
+    import codepruefer
+    r = codepruefer.schritt(pfade.PROGRAMM)
+    if not r["gelesen"] and not r["abgebrochen"]:
         return {"text": "alles gelesen", "weiter": 12 * 3600}
-    r = qwen_lokal.fehlersuche(datei)
-    return {"text": f"{datei.name}: {r['angesehen']} Stellen gelesen, {r['funde']} verdächtig" + (" (unterbrochen)" if r["abgebrochen"] else "")}
+    return {"text": f"{r['gelesen']} Stellen geprüft, {r['bewiesen']} Fehler bewiesen, {r['repariert']} davon repariert" + (" (unterbrochen)" if r["abgebrochen"] else "")}
 
 
 def standard(wachstum, neustarten):
@@ -261,7 +260,7 @@ def standard(wachstum, neustarten):
         Aufgabe("reparieren", "Fehler suchen und reparieren", 4 * 3600, reparieren, 5, netzteil=True, claude=True),
         Aufgabe("alltag_ki", "Alltagsprüfung mit Gehirn", 4 * 3600, alltag_ki, 6),
         Aufgabe("lernen", "Neues lernen", 8 * 3600, lernen, 7),
-        Aufgabe("verdacht", "Eigenes Programm lesen (Qwen 4, auf dem Laptop)", 1200, verdaechtiges_suchen, 8, netzteil=True, faellig=qwen_lokal.darf),
+        Aufgabe("verdacht", "Programm prüfen und reparieren (Qwen 4, auf dem Laptop)", 300, code_pruefen, 8, netzteil=True, faellig=qwen_lokal.darf),
     ]
 
 

@@ -75,14 +75,14 @@ def test_installation_bringt_pruefwerkzeuge_mit():
 
 
 def test_testzahl_auch_wenn_danach_noch_meldungen_kommen(tmp_path, monkeypatch):
-    import subprocess
+    import notaus
     import gesundheit
     (tmp_path / "tests").mkdir()
     class R:
         returncode = 0
         stdout = "....\n12 passed in 1.2s\n"
         stderr = "DeprecationWarning: irgendwas ist veraltet\n"
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: R())
+    monkeypatch.setattr(notaus, "run", lambda *a, **k: R())
     assert gesundheit._tests(tmp_path, 60)["bestanden"] == 12
 
 

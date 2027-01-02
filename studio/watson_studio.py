@@ -66,6 +66,7 @@ import praesentation     # PowerPoint aus Predigt oder Thema, auch im Stil einer
 import kundengespraech   # Gespräche mit Kunden mitschreiben und auswerten (25.12.2026)
 import codewerkstatt     # Projekte und n8n-Abläufe mit einer Programmier-KI (25.12.2026)
 import alltag            # Alltagsprüfung: rund 50 Aufgaben, wie der Nutzer sie stellt (01.01.2027)
+import codepruefer
 import dauerarbeit
 import qwen_lokal        # Qwen 4 auf dem Laptop, nur in ruhigen Zeiten (01.01.2027)
 import leerlauf          # Aufgaben im Leerlauf, Fragen haben Vorrang (25.12.2026)
@@ -2588,7 +2589,7 @@ class Api:
     # ---------- Selbst-Verbesserung (selbstverbesserung.py) ----------
     def selbst_liste(self):
         return {"eintraege": selbstverbesserung.liste(14), "arbeit": dauerarbeit.stand(), "alltag": alltag.stand(),
-                "schwach": alltag.dauerhaft_falsch()}
+                "schwach": alltag.dauerhaft_falsch(), "pruefer": codepruefer.stand(pfade.PROGRAMM)}
 
     def selbst_rueckgaengig(self, nr):
         protokoll("watson__selbstverbesserung", {"nr": nr}, "rückgängig")
