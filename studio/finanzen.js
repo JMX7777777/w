@@ -165,6 +165,10 @@
     e.onclick = ev => { e.remove(); if (tat && ev.target.closest("[data-tat]")) tat(); };
     document.body.append(e); ruhe(e, 600); uhr = setTimeout(() => e.remove(), knopf ? 8000 : 4500);
   }
+  // „Rückgängig“ wirkt immer, auch wenn die Liste zu ist oder eine andere Seite offen; gezeichnet wird, was gerade zu sehen ist
+  let sichtbar = null;
+  const auffrischen = () => sichtbar && sichtbar.m.isConnected && sichtbar.m.querySelector(".fz") && ![...sichtbar.m.querySelectorAll("[data-notiz]")].some(n => n.value !== n.defaultValue) ? sichtbar.neu() : null;
+  const nimmZurueck = async (ruf, nr) => { const r = await ruf("zurueck", {nr}); await auffrischen(); melde(r.error || "✓ Zurückgenommen."); };
   // kurz nach einer Änderung zählt kein Tipp: Ein Doppeltipp träfe sonst den nächsten Eintrag
   const ruhe = (el, ms) => { el.fzRuhe = Date.now() + ms; if (!el.fzWacht) { el.fzWacht = true; el.addEventListener("click", ev => { if (Date.now() < el.fzRuhe) { ev.stopPropagation(); ev.preventDefault(); } }, true); } };
 
@@ -179,10 +183,16 @@
         <div class="fzListe">${w.ids(d).map(k => st.offen === k ? `<div class="fzEintrag offen"><input type="text" maxlength="30" value="${esc(G(k))}" aria-label="Neuer Name für ${esc(G(k))}" data-name><button class="primary" data-sichern="${esc(k)}">Speichern</button></div>` :
           `<div class="fzEintrag"><button class="n ${k === w.jetzt ? "an" : ""}" data-id="${esc(k)}">${esc(G(k))}${!w.wahl && anzahl[k] ? `<small>${wieviele(anzahl[k])}</small>` : ""}</button><button data-stift="${esc(k)}" aria-label="${esc(G(k))} umbenennen">${STIFT}</button>${k === "Sonstiges" ? '<span style="width:46px"></span>' : `<button data-eimer="${esc(k)}" aria-label="${esc(G(k))} löschen">${EIMER}</button>`}</div>`).join("")}</div>`;
       const $ = s => box.querySelector(s), alle = (s, f) => box.querySelectorAll(s).forEach(f); $(".fzListe").scrollTop = oben;
-      const stift = k => { st.offen = k; male(); const i = box.querySelector("[data-name]"); i.focus({preventScroll: true}); i.select(); i.scrollIntoView({block: "center"}); };
+      const stift = k => { melde(""); st.offen = k; male(); const i = box.querySelector("[data-name]"); i.focus({preventScroll: true}); i.select(); i.scrollIntoView({block: "center"}); };
       const sichern = () => tun("gruppe_name", {id: st.offen, name: $("[data-name]").value}, () => { st.offen = ""; melde("✓ Umbenannt."); });
       const dazu = () => { const n = $("[data-neuname]").value.trim(); if (!n) return $("[data-neuname]").focus(); tun("gruppe_neu", {name: n}, r => { st.neu = ""; melde(`✓ „${n}“ ist jetzt in der Liste.`, w.wahl && "Gleich wählen", () => w.wahl(r.id)); }); };
-      const holen = () => { const x = st.weg[st.weg.length - 1]; if (!x || !box.isConnected) return; tun(d.gruppen_weg.some(y => y.id === x.id) ? "gruppe_zurueck" : "gruppe_neu", {id: x.id, name: x.name}, () => { st.weg.pop(); melde(`✓ „${x.name}“ ist wieder da.`, st.weg.length && "Noch eins zurück", holen); }); };
+      const holen = async () => {
+        const x = st.weg[st.weg.length - 1]; if (!x) return;
+        const was = d.gruppen_weg.some(y => y.id === x.id) ? "gruppe_zurueck" : "gruppe_neu", daten = {id: x.id, name: x.name}, gut = () => { st.weg.pop(); melde(`✓ „${x.name}“ ist wieder da.`, st.weg.length && "Noch eins zurück", holen); };
+        if (box.isConnected) return tun(was, daten, gut);
+        const r = await w.ruf(was, daten); if (r.error) return melde(r.error);
+        await auffrischen(); gut();
+      };
       $("[data-neuname]").oninput = e => { st.neu = e.target.value; };
       alle("[data-id]", b => b.onclick = () => w.wahl ? w.wahl(b.dataset.id) : stift(b.dataset.id));
       alle("[data-stift]", b => b.onclick = () => stift(b.dataset.stift));
@@ -195,7 +205,12 @@
     };
     const tun = async (was, daten, gut) => {
       const knoepfe = [...box.querySelectorAll("button")]; if (knoepfe[0].disabled) return; knoepfe.forEach(b => b.disabled = true);
+      if (st.alt) {                                                            // beim letzten Mal kam nach dem Speichern keine Antwort mehr
+        const x = await w.ruf("stand", {monat: Z.monat}); knoepfe.forEach(b => b.disabled = false); if (x.error) return melde(x.error);
+        st.alt = false; st.offen = ""; d = x; N = d.namen || {}; w.danach(d); male(); ruhe(box, 600); return melde("Die Liste ist wieder aktuell. Bitte noch einmal tippen.");
+      }
       const r = await w.ruf(was, daten), s = r.error ? r : await w.ruf("stand", {monat: Z.monat});
+      if (!r.error && s.error) { st.alt = true; w.danach(null); }
       if (s.error) { knoepfe.forEach(b => b.disabled = false); melde(s.error); return; }      // alles Getippte bleibt stehen
       d = s; N = d.namen || {}; gut(r); w.danach(d); male(); ruhe(box, 600);
     };
@@ -215,12 +230,12 @@
       blatt.id = "fzBlatt"; blatt.className = "fz fzBlatt"; blatt.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Gruppe wählen"><div class="fzBlattKopf"><h3>Wohin gehört das?</h3><button data-zu aria-label="Schließen" style="min-width:46px;min-height:46px">✕</button></div>${leer ? '<button data-leer style="min-height:46px;margin-bottom:8px">Zuordnung zurücknehmen</button>' : ""}<div style="display:flex;flex-direction:column;min-height:0"></div></div>`;
       const weg = () => { blatt.remove(); document.removeEventListener("keydown", taste); }, taste = e => { if (e.key === "Escape") blatt.zu(); };
       blatt.zu = () => { weg(); if (anders && !s.closest(".fzZu")) neu(); };
-      const nimm = id => { weg(); if (![...s.options].some(x => x.value === id)) s.add(new Option(G(id), id)); s.value = id; s.dispatchEvent(new Event("change")); };
+      const nimm = id => { weg(); ruhe(s.closest(".fz").parentElement, 400); if (![...s.options].some(x => x.value === id)) s.add(new Option(G(id), id)); s.value = id; s.dispatchEvent(new Event("change")); };
       blatt.onclick = e => { if (e.target === blatt) blatt.zu(); };
       blatt.querySelector("[data-zu]").onclick = blatt.zu; if (leer) blatt.querySelector("[data-leer]").onclick = () => nimm("");
       document.addEventListener("keydown", taste); document.body.append(blatt); ruhe(blatt, 400); melde("");
       liste(blatt.firstChild.lastChild, d, {ruf, jetzt: s.value, wahl: nimm, ids: x => ein ? eingangsliste(x) : x.kategorien_liste, danach: x => {
-        d = x; anders = true; [...s.options].forEach(o => { if (o.value) o.textContent = G(o.value); }); const ziel = x.gruppen_weg.find(g => g.id === s.value && g.nach); if (ziel) { if (![...s.options].some(o => o.value === ziel.nach)) s.add(new Option(G(ziel.nach), ziel.nach)); s.value = ziel.nach; }      // die gewählte Gruppe ist gerade gelöscht worden
+        anders = true; if (!x) return; d = x; [...s.options].forEach(o => { if (o.value) o.textContent = G(o.value); }); const ziel = x.gruppen_weg.find(g => g.id === s.value && g.nach); if (ziel) { if (![...s.options].some(o => o.value === ziel.nach)) s.add(new Option(G(ziel.nach), ziel.nach)); s.value = ziel.nach; }      // die gewählte Gruppe ist gerade gelöscht worden
         b.firstChild.textContent = text(); }});
     };
   }
@@ -298,7 +313,7 @@
   // o: {ruf(was, daten), datei(File), ja(text), oeffnen(url), speichern(art, jahr) -> Meldung}
   window.finanzenZeigen = async (m, o) => {
     if (!document.getElementById("fzCss")) document.head.insertAdjacentHTML("beforeend", `<style id="fzCss">${css}</style>`);
-    const neu = () => window.finanzenZeigen(m, o);
+    const neu = () => window.finanzenZeigen(m, o); sichtbar = {m, neu};
     try { sessionStorage.setItem("fzReiter", Z.reiter); } catch (e) { /* siehe oben */ }
     window.finanzenTief = () => Z.reiter !== "start";          // „Zurück“ führt erst zur Übersicht, dann ins Menü
     window.finanzenHoch = () => { Z.reiter = "start"; Z.offen = Z.kat = Z.suche = ""; Z.brief = null; neu(); };
@@ -327,7 +342,7 @@
         if (feld) { [...feld.options].forEach(x => x.selected = x.defaultSelected); feld.fzText?.(); }
         return null;
       }
-      await neu(); melde(gut || "", r.zurueck && "Rückgängig", () => m.querySelector(".fz") && tun("zurueck", {nr: r.zurueck}, "✓ Zurückgenommen."));
+      await neu(); melde(gut || "", r.zurueck && "Rückgängig", () => nimmZurueck(o.ruf, r.zurueck));
       return r;
     };
     alle('[data-f="datei"]', b => b.onclick = () => $("#fzDatei").click());
@@ -360,7 +375,7 @@
     });
     alle("[data-neu]", s => s.onchange = () => { Z.offen = ""; if (s.value) tun("kategorie", {wer: s.dataset.neu, kategorie: s.value}, "✓ Gemerkt.", s); });
     const holen = () => alle("[data-gz]", b => b.onclick = () => tun("gruppe_zurueck", {id: b.dataset.gz}, "✓ Wieder in der Liste.")); holen();
-    if ($("#fzGruppen")) liste($("#fzGruppen"), d, {ruf: o.ruf, ids: x => [...x.gruppen.map(g => g.id), ...x.eintraege.map(g => g.id)], danach: x => { $("#fzGeloescht").innerHTML = geloescht(x); holen(); }});
+    if ($("#fzGruppen")) liste($("#fzGruppen"), d, {ruf: o.ruf, ids: x => [...x.gruppen.map(g => g.id), ...x.eintraege.map(g => g.id)], danach: x => { if (!x) return; $("#fzGeloescht").innerHTML = geloescht(x); holen(); }});
     alle('[data-neu],[data-ein],[data-vg],[data-zukat],[data-gr]', s => { if (s.options.length > 1 || !("gr" in s.dataset)) wahlfeld(s, d, o.ruf, neu); });
     alle("[data-ein]:not([data-zukat])", s => s.onchange = () => { if (s.value) tun("eingang", {wer: s.dataset.ein, kategorie: s.value}, "✓ Gemerkt.", s); });
     knopf("haushalt", () => tun("haushalt", {namen: [...m.querySelectorAll("[data-haushalt]")].map(x => x.value)}, "✓ Gemerkt."));
@@ -380,7 +395,7 @@
       const gewaehlt = w && (w.selectedIndex !== [...w.options].findIndex(x => x.defaultSelected) || u.selectedIndex !== Math.max(0, [...u.options].findIndex(x => x.defaultSelected)));
       if (!r.error && gewaehlt) r = await o.ruf("kategorie", {id, wer: z.dataset.wer, umfang: w.value ? u.value : "nur", kategorie: w.value});
       if (r.error) { melde(r.error); k.disabled = false; return; }
-      Z.offen = ""; await neu(); melde("✓ Gemerkt.", r.zurueck && "Rückgängig", () => m.querySelector(".fz") && tun("zurueck", {nr: r.zurueck}, "✓ Zurückgenommen."));
+      Z.offen = ""; await neu(); melde("✓ Gemerkt.", r.zurueck && "Rückgängig", () => nimmZurueck(o.ruf, r.zurueck));
     });
     alle("[data-gweg]", b => b.onclick = () => tun("zuordnung_weg", {id: b.dataset.gweg}, "✓ Vergessen."));
     const umsatzWeg = async (text, daten) => { if (!await o.ja(text)) return; Z.monat = ""; Z.jahr = ""; const r = await o.ruf("loeschen", {umfang: "umsaetze", ...daten}); Z.meldung = r.error || `✓ ${r.anzahl} ${r.anzahl === 1 ? "Buchung" : "Buchungen"} gelöscht. Du kannst sie jederzeit neu einlesen.`; neu(); };
