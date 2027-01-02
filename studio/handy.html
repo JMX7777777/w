@@ -1771,7 +1771,7 @@ async function bbEintrag(art, id, x, zurueck) {
 }
 function toast(text) {                       // kurzer Hinweis unten (verschwindet von selbst)
   let t = document.getElementById("bbToast");
-  if (!t) { t = document.createElement("div"); t.id = "bbToast"; t.style.cssText = "position:fixed;left:50%;bottom:calc(22px + var(--notH, 0px));transform:translateX(-50%);max-width:90vw;padding:10px 16px;border-radius:12px;background:rgba(20,24,34,.95);color:#fff;font-size:14px;z-index:9999;box-shadow:0 6px 24px rgba(0,0,0,.35);transition:opacity .3s"; document.body.append(t); }
+  if (!t) { t = document.createElement("div"); t.id = "bbToast"; t.style.cssText = "position:fixed;left:50%;bottom:calc(22px + var(--notH, 0px));transform:translateX(-50%);max-width:90vw;padding:10px 16px;border-radius:12px;background:rgba(20,24,34,.95);color:#fff;font-size:14px;z-index:9999;box-shadow:0 6px 24px rgba(0,0,0,.35);transition:opacity .3s;pointer-events:none"; document.body.append(t); }
   t.textContent = text; t.style.opacity = "1"; clearTimeout(t._u); t._u = setTimeout(() => t.style.opacity = "0", 3500);
 }
 // Stufe 4: Bibelschule – Lektionen (Lehrer-Seite, Arbeitsblatt, Folien) und Lesepläne

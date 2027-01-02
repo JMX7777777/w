@@ -39,6 +39,7 @@ import selbst
 import tatpruefung
 import lebenszeichen
 import notaus
+import logo
 import vorhaben
 import herzschlag
 import meinungsbuch
@@ -4264,30 +4265,7 @@ if __name__ == "__main__":
     except Exception:
         pass
 
-    def _set_icon():
-        """Watson-Logo als Fenster- und Taskleisten-Symbol setzen."""
-        try:
-            ico = str(HERE / "assets" / "watson.ico")
-            u = ctypes.windll.user32
-            u.FindWindowW.restype = ctypes.c_void_p
-            u.LoadImageW.restype = ctypes.c_void_p
-            u.LoadImageW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
-            u.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_void_p]
-            hwnd = None
-            for _ in range(40):
-                hwnd = u.FindWindowW(None, "Watson")
-                if hwnd:
-                    break
-                time.sleep(0.25)
-            if not hwnd:
-                return
-            big = u.LoadImageW(None, ico, 1, 256, 256, 0x10)
-            small = u.LoadImageW(None, ico, 1, 32, 32, 0x10)
-            u.SendMessageW(hwnd, 0x80, 1, big)
-            u.SendMessageW(hwnd, 0x80, 0, small)
-        except Exception:
-            pass
-    threading.Thread(target=_set_icon, daemon=True).start()
+    logo.wache(lambda: fenstertitel(load_config()))      # Logo an jedem Fenster, auch an später geöffneten
 
     # ---------- Win+W Schnelltaste: Watson überall öffnen ----------
     def _schnelltaste():
@@ -4340,5 +4318,5 @@ if __name__ == "__main__":
     import shutil
     for _c in ("Cache", "Code Cache"):
         shutil.rmtree(pfade.DATEN / ".webview" / "EBWebView" / "Default" / _c, ignore_errors=True)
-    webview.start(private_mode=False, storage_path=str(pfade.DATEN / ".webview"))
+    webview.start(icon=logo.ICO, private_mode=False, storage_path=str(pfade.DATEN / ".webview"))
     n8n_hub.stop()   # beim Schließen von Watson auch das mitgestartete n8n beenden
