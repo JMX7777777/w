@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 
 import pfade
+import steuermappe
 import tresor
 import zweistufe
 
@@ -581,6 +582,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._video_datei()
         if pfad == "/api/pp/datei":
             return self._pp_datei()
+        if pfad == "/api/handy/steuer":
+            return self._steuer_holen()
         if pfad == "/api/fragen":
             return self._antwort(200, {"fragen": H["offene_fragen"]()})
         if pfad == "/api/lebenszeichen":               # was Walter gerade wirklich tut (lebenszeichen.py)
@@ -1302,6 +1305,30 @@ class Handler(BaseHTTPRequestHandler):
                     break
                 rest -= len(stueck)
 
+    def _steuer_datei(self):
+        """Ein Papier für den Steuer-Tresor: nur in den Arbeitsspeicher, auf der Platte liegt es verschlüsselt."""
+        from urllib.parse import parse_qs, urlparse
+        n = int(self.headers.get("Content-Length") or 0)
+        if not self._angemeldet():
+            self.close_connection = True
+            return self._antwort(401, {"error": "Bitte zuerst mit deiner PIN anmelden."})
+        if n <= 0 or n > steuermappe.GROESSTE:
+            self.close_connection = True
+            return self._antwort(400, {"error": "Die Datei ist leer oder größer als 25 MB."})
+        q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+        return self._antwort(200, H["api"].steuer_datei(q.get("name", "")[:120], self.rfile.read(n), q.get("jahr", ""), q.get("thema", "")))
+
+    def _steuer_holen(self):
+        """Ein Papier (id) ansehen oder die ganze Mappe (jahr) herunterladen."""
+        from urllib.parse import parse_qs, quote, urlparse
+        q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+        try:
+            r = steuermappe.holen(q["id"]) if q.get("id") else steuermappe.mappe(q.get("jahr", ""))
+        except (ValueError, OSError):
+            return self._antwort(404, {"error": "Das gibt es nicht mehr."})
+        zeigen = r["typ"] in ("application/pdf", "image/jpeg", "image/png")
+        return self._antwort(200, r["inhalt"], r["typ"], {"Content-Disposition": f"{'inline' if zeigen else 'attachment'}; filename*=UTF-8''" + quote(r["name"])})
+
     def _finanzen_datei(self):
         """Umsatz-Datei der Bank: nur in den Arbeitsspeicher, nie in die Ablage und nie an ein Gehirn."""
         from urllib.parse import parse_qs, urlparse
@@ -1486,6 +1513,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._kunde_ton()
         if pfad == "/api/handy/finanzen_datei":
             return self._finanzen_datei()
+        if pfad == "/api/handy/steuer_datei":
+            return self._steuer_datei()
         if pfad == "/api/handy/datei":
             try:
                 return self._handy_datei()

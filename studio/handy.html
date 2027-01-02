@@ -2539,6 +2539,12 @@ async function menuZeige(t) {
           document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
           return `✓ Gespeichert bei deinen Downloads: ${r.name}`;
         },
+        papier: async (f, jahr, fach) => (await fetch(`/api/handy/steuer_datei?name=${encodeURIComponent(f.name)}&jahr=${jahr}&thema=${fach}`, {method: "POST", body: f})).json(),
+        herausgeben: async (id, jahr) => {
+          if (id) { window.open("/api/handy/steuer?id=" + encodeURIComponent(id), "_blank"); return ""; }
+          const a = document.createElement("a"); a.href = "/api/handy/steuer?jahr=" + jahr; a.download = `Steuer-${jahr}.zip`; document.body.appendChild(a); a.click(); a.remove();
+          return "✓ Die Steuer-Mappe wird in deine Downloads geladen.";
+        },
         datei: async f => (await fetch("/api/handy/finanzen_datei?name=" + encodeURIComponent(f.name), {method: "POST", body: f})).json()});
     } else if (t === "verbinden") {
       await verbindenZeigen(m);

@@ -54,6 +54,7 @@ import mitdenken
 import ziele
 import claude_code
 import finanzen
+import steuermappe
 import pruefen
 import werkzeug_wahl
 import erfinder
@@ -3276,6 +3277,18 @@ class Api:
                 return finanzen.ziel_dazu(d.get("id"), str(d.get("betrag") or "")[:20])
             if was == "ziel_weg":
                 return finanzen.ziel_weg(d.get("id"))
+            if was == "kredit":
+                return finanzen.kredit_setzen(d)
+            if was == "kredit_weg":
+                return finanzen.kredit_weg(d.get("id"))
+            if was == "steuer":
+                return steuermappe.stand(str(d.get("jahr") or "")[:4])
+            if was == "steuer_egal":
+                return steuermappe.egal(d.get("jahr"), d.get("thema"), bool(d.get("an")))
+            if was == "steuer_fach":
+                return steuermappe.verschieben(d.get("id"), d.get("jahr"), d.get("thema"))
+            if was == "steuer_weg":
+                return steuermappe.loeschen(d.get("id"))
             if was == "export":
                 return finanzen.export(d.get("art"), d.get("jahr"))
             if was == "loeschen":
@@ -3292,6 +3305,25 @@ class Api:
         if r.get("error"):
             return r
         return self._in_downloads(r["name"], r["text"].encode("utf-8"))
+
+    def steuer_datei(self, name, inhalt, jahr, thema=""):
+        """Ein Papier in den Steuer-Tresor legen. inhalt: Bytes (Handy) oder base64-Text (Laptop)."""
+        try:
+            if isinstance(inhalt, str):
+                inhalt = base64.b64decode(inhalt[:34_000_000])
+            return steuermappe.ablegen(str(name or ""), inhalt, str(jahr or ""), str(thema or ""))
+        except ValueError as e:
+            return {"error": str(e)}
+        except OSError:
+            return {"error": "Speichern hat nicht geklappt. Bitte noch einmal versuchen."}
+
+    def steuer_speichern(self, pid="", jahr=""):
+        """Laptop: ein Papier oder die ganze Mappe in den Ordner „Downloads“ legen."""
+        try:
+            r = steuermappe.holen(pid) if pid else steuermappe.mappe(jahr)
+        except (ValueError, OSError) as e:
+            return {"error": str(e) if isinstance(e, ValueError) else "Das hat nicht geklappt. Bitte noch einmal versuchen."}
+        return self._in_downloads(r["name"], r["inhalt"])
 
     def _in_downloads(self, name, inhalt):
         ziel = Path.home() / "Downloads" / name

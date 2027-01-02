@@ -25,6 +25,7 @@ import zlib
 
 import kontoauszug
 import finanzen_worte
+import hypothek
 import pfade
 import termine
 
@@ -97,7 +98,7 @@ def _dpapi(daten, zu):
 
 
 def _laden():
-    leer = {"buchungen": [], "konten": {}, "eigene": {}, "budgets": {}, "vertraege": {}, "ziele": [], "ok": [], "amazon": {}, "eigene_zweck": {}, "alle_ok": [], "gemerkt": [], "paypal": [], "geprueft": {}, "eigene_ein": {}, "haushalt": [], "liste_weg": [], "gruppen_neu": [], "gruppen_name": {}, "gruppen_weg": {}}
+    leer = {"buchungen": [], "konten": {}, "eigene": {}, "budgets": {}, "vertraege": {}, "ziele": [], "ok": [], "amazon": {}, "eigene_zweck": {}, "alle_ok": [], "gemerkt": [], "paypal": [], "geprueft": {}, "eigene_ein": {}, "haushalt": [], "liste_weg": [], "gruppen_neu": [], "gruppen_name": {}, "gruppen_weg": {}, "kredite": [], "hauswert": 0}
     if not DATEI.exists():
         return leer
     try:
@@ -263,10 +264,17 @@ def _konto_id(d, nummer, name, karte, neu, aus_pdf):
     return _schluessel("konto", eng or name)
 
 
+KREDIT_VIELLEICHT = re.compile(re.escape(kontoauszug.KEIN_AUSZUG) + "|zu viele Seiten")
+
+
 def _einlesen_pdf(roh):
     try:
         a = kontoauszug.lesen(roh)
-    except kontoauszug.NichtAufgegangen as e:
+    except ValueError as e:
+        if gefunden := hypothek.lesen(roh) if KREDIT_VIELLEICHT.search(str(e)) else {}:       # kein Auszug, sondern Vertrag oder Jahresauszug der Hypothek
+            return {"neu": 0, "doppelt": 0, "vorgemerkt": 0, "unlesbar": 0, "konto": "", "hypothek": gefunden}
+        if not isinstance(e, kontoauszug.NichtAufgegangen):
+            raise
         ziel = DATEI.with_name("finanzen-bauplan.json")                         # ohne Inhalte, nur auf diesem PC; die letzten 10 Dateien
         with _lock:
             try:
@@ -1272,6 +1280,95 @@ def _haus(d, b):
     return {"cent": -sum(x["cent"] for x in l), "buchungen": [_ansehen(d, x) for x in l[:40]]}
 
 
+def _prozent(text):
+    m = re.fullmatch(r"(\d{1,2})(?:[.,](\d{1,3}))?\s*%?", str(text or "").strip())
+    if not m or int(m[1]) > 20:
+        raise ValueError("Bitte den Zinssatz eintragen, zum Beispiel 3,65.")
+    return int(m[1]) * 1000 + int((m[2] or "").ljust(3, "0"))
+
+
+def _datum(text, was):
+    try:
+        return datetime.date.fromisoformat(str(text)).isoformat()
+    except ValueError:
+        raise ValueError(f"Bitte ein Datum wählen: {was}.") from None
+
+
+def _positiv(text, was, leer=False):
+    if leer and not str(text or "").strip():
+        return 0
+    try:
+        c = cent(text)
+    except ValueError:
+        c = 0
+    if c <= 0:
+        raise ValueError(f"Bitte {was} eintragen.")
+    return c
+
+
+def kredit_setzen(was):
+    """Hypothek eintragen oder (mit id) ändern. Der Hauswert gilt für alle Kredite zusammen."""
+    k = {"name": re.sub(r"\s+", " ", str(was.get("name") or "")).strip()[:40] or "Hypothek", "rest": _positiv(was.get("rest"), "die Restschuld"), "zins": _prozent(was.get("zins")),
+         "rate": _positiv(was.get("rate"), "die Monatsrate"), "stand": _datum(was.get("stand"), "Seit wann gilt die Restschuld"),
+         "bindung": _datum(was["bindung"], "Ende der Zinsbindung") if was.get("bindung") else ""}
+    wert = _positiv(was.get("wert"), "den Kaufpreis", leer=True)
+    with _lock:
+        d = _laden()
+        alt = next((x for x in d["kredite"] if x["id"] == was.get("id")), None)
+        if alt:
+            alt.update(k)
+        else:
+            d["kredite"].append({"id": _schluessel("kredit", k["name"], len(d["kredite"]), datetime.datetime.now()), **k})
+        d["hauswert"] = wert
+        _speichern(d)
+    return {"ok": True}
+
+
+def kredit_weg(kid):
+    with _lock:
+        d = _laden()
+        d["kredite"] = [k for k in d["kredite"] if k["id"] != kid]
+        if not d["kredite"]:
+            d["hauswert"] = 0
+        _speichern(d)
+    return {"ok": True}
+
+
+def _hypothek(d, heute):
+    """Haus und Hypothek. Zählt erst zum Vermögen, wenn der Kredit läuft: Vorher liegt das Geld noch auf dem Konto."""
+    l = [hypothek.bild(k, heute) for k in d["kredite"]]
+    an, schuld, geld = any(k["gilt"] for k in l), sum(k["rest"] for k in l if k["gilt"]), _kontostand(d, True)[0]
+    eigen = d["hauswert"] - schuld if an and d["hauswert"] else None
+    return {"kredite": l, "wert": d["hauswert"], "schuld": schuld if an else sum(k["rest"] for k in l), "ab": "" if an or not l else min(k["stand"] for k in l),
+            "eigen": eigen, "vermoegen": geld if eigen is None else (geld or 0) + eigen}
+
+
+def _rueckblick(d, b, verlauf):
+    """Der letzte ganze Monat in drei Sätzen: was hereinkam und wegging, was am meisten kostete, was auffällt."""
+    voll = [m for m in verlauf if not m["teil"]]
+    if not voll:
+        return None
+    m = voll[-1]
+    name, davor = f"{MONATE[int(m['monat'][5:]) - 1]}", [x["monat"] for x in voll[:-1]][-6:]
+    je, sonst = {}, {}
+    for x in b:
+        if c := _aus(x):
+            if x["tag"][:7] == m["monat"]:
+                je[x["kat"]] = je.get(x["kat"], 0) + c
+            elif x["tag"][:7] in davor:
+                sonst[x["kat"]] = sonst.get(x["kat"], 0) + c
+    rest = m["ein"] - m["aus"]
+    s = [f"Im {name} kamen {euro(m['ein'])} herein und {euro(m['aus'])} gingen weg. " + (f"{euro(rest)} blieben übrig." if rest >= 0 else f"Das sind {euro(-rest)} mehr als hereinkam.")]
+    if je:
+        k = max(je, key=je.get)
+        s.append(f"Am meisten ging für „{_gname(d, k)}“ weg: {euro(je[k])}.")
+    if davor and je:
+        mehr = {k: c - round(sonst.get(k, 0) / len(davor)) for k, c in je.items()}
+        k = max(mehr, key=mehr.get)
+        s.append(f"Auffällig: Für „{_gname(d, k)}“ waren es {euro(mehr[k])} mehr als sonst." if mehr[k] >= 5000 else "Sonst war alles wie gewohnt.")
+    return {"monat": m["monat"], "saetze": s}
+
+
 def _gemerkt(d):
     out = [{"id": "n" + _schluessel("name", n), "wer": n, "zweck": "", "kategorie": k} for n, k in d["eigene"].items()]
     out += [{"id": "z" + _schluessel("zweck", s), "wer": s.split("|")[0], "zweck": s.split("|")[1], "kategorie": k} for s, k in d["eigene_zweck"].items()]
@@ -1352,7 +1449,7 @@ def stand(monat=None, heute=None):
             "jahre": _jahre(verlauf_alle), "luecken": _luecken(d),
             "sparquote": round(100 * (ein_voll - sum(m["aus"] for m in voll)) / ein_voll) if ein_voll else None,
             "pro_tag": frei // tage if frisch and frei and frei > 0 else None, "kommend": _kommend(vertraege, eingaenge, heute),
-            "ziele": _ziele(d, heute), "spenden": _spenden(b), "unsortiert": _unsortiert(d, b, schon), "vorschlaege": _vorschlag_karten(d, vorschlaege), "kaeufe": _kaeufe(d, b), "haus": _haus(d, b), "gemerkt": _gemerkt(d),
+            "ziele": _ziele(d, heute), "spenden": _spenden(b), "unsortiert": _unsortiert(d, b, schon), "vorschlaege": _vorschlag_karten(d, vorschlaege), "kaeufe": _kaeufe(d, b), "haus": _haus(d, b), "hypothek": _hypothek(d, heute), "rueckblick": _rueckblick(d, b, verlauf_alle), "gemerkt": _gemerkt(d),
             "konten": _konten(d), "zusammen": _kontostand(d, True)[0], "monate": monate, "von": b[0]["tag"], "bis": b[-1]["tag"], "alt_tage": (heute - datetime.date.fromisoformat(b[-1]["tag"])).days,
             "einnahmen": sum(map(_ein, im)), "haushalt": d["haushalt"], "arzt": _arzt(b), "eingang_liste": _liste(d, EINGANG_KURZ), "eingaenge_offen": _eingaenge_offen(d, b),
             "einkommen": sorted(({"name": k, "cent": c} for k in EINKOMMEN if (c := sum(x["cent"] for x in im if x["kat"] == k))), key=lambda x: -x["cent"]),
@@ -1609,7 +1706,8 @@ def schnellantwort(frage, heute=None):
     sparen = re.fullmatch(r"(wo|wie|was) (kann|könnte|können) (ich|wir) (geld |noch |etwas |mehr )*(ein)?sparen", t)
     kommt = re.search(r"\b(welche|was)\b.*\b(abbuchungen|zahlungen)\b.*\b(kommen|kommt|stehen)\b", t)
     doppelt = re.search(r"\b(doppelt|zweimal) abgebucht\b", t)
-    if not (aus or ein or geld or vertrag or spende or sparen or kommt or doppelt):
+    schuld = re.search(r"\brestschuld\b|\bwie ?viel schulden? (haben )?(ich|wir)\b.*\b(haus|hypothek|noch)\b", t)
+    if not (aus or ein or geld or vertrag or spende or sparen or kommt or doppelt or schuld):
         return None
     try:
         d, b, vertraege, eingaenge = _alles(heute)
@@ -1617,6 +1715,11 @@ def schnellantwort(frage, heute=None):
         return str(e)
     if not b:
         return "Ich habe noch keine Umsätze von dir. Öffne „Finanzen“ und lies dort deine Umsatz-Datei von der DKB ein."
+    if schuld:
+        x = _hypothek(d, heute)
+        if not x["kredite"]:
+            return "Die Hypothek ist noch nicht eingetragen. Öffne „Finanzen“ und tippe auf „Euer Haus“."
+        return f"Eure Restschuld beträgt nach meiner Rechnung **{euro(x['schuld'])}**." + (f" Das Haus gehört euch damit zu {round(100 * x['eigen'] / x['wert'])} %." if x["eigen"] and x["eigen"] > 0 else "")
     if doppelt:
         h = [x["text"] for x in _hinweise(d, b, vertraege, [], [], "", heute) if x["art"] == "doppelt"]
         return "Das ist mir aufgefallen:\n\n" + "\n".join("- " + x for x in h) if h else "In den letzten 60 Tagen ist mir nichts Doppeltes aufgefallen."

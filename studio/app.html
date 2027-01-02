@@ -1004,6 +1004,8 @@ function showTab(t) {
   if (t === "pruefen") pruefenZeigen($("#prSeite"), {ruf: (was, d) => P().pruefen(was, d), zettel: async d => { const r = await P().pruefen_zettel(d); return r.error ? r : {text: `Gespeichert im Ordner „Downloads“: ${r.name}`}; }});
   if (t === "finanzen") finanzenZeigen($("#fzSeite"), {ruf: (w, d) => P().finanzen(w, d), ja: text => frage("Daten löschen?", text, {ja: "Löschen", nein: "Abbrechen"}), oeffnen: u => P().open_link(u),
     speichern: async (art, jahr) => { const r = await P().finanzen_export(art, jahr); return r.error || `✓ Gespeichert im Ordner „Downloads“: ${r.name}`; },
+    papier: (f, jahr, fach) => new Promise((gut, schlecht) => { const l = new FileReader(); l.onerror = schlecht; l.onload = () => P().steuer_datei(f.name, String(l.result).split(",")[1] || "", jahr, fach).then(gut, schlecht); l.readAsDataURL(f); }),
+    herausgeben: async (id, jahr) => { const r = await P().steuer_speichern(id, jahr); return r.error || `✓ Gespeichert im Ordner „Downloads“: ${r.name}`; },
     datei: f => new Promise((gut, schlecht) => { const l = new FileReader(); l.onerror = schlecht; l.onload = () => P().finanzen_datei(f.name, String(l.result).split(",")[1] || "").then(gut, schlecht); l.readAsDataURL(f); })});
   if (t === "verbinden") vbZeigen();
   if (t === "ablaeufe") renderFlows();

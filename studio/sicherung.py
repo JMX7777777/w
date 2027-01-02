@@ -7,7 +7,7 @@ Gesichert wird alles, was man NICHT einfach neu installieren kann:
   - Einstellungen OHNE Schlüssel (OpenRouter- und n8n-Schlüssel kommen nie in die Sicherung)
   - n8n-Abläufe (ohne Zugangsdaten)
 Nicht gesichert (lässt sich neu installieren): .venv, mcp-pakete, Browser-Profil, n8n-Programm.
-Bewusst nicht gesichert: Kundengespräche (Daten anderer Menschen gehören nicht in die Cloud), Finanzen (Bankdaten), Kopien der Code-Werkstatt.
+Bewusst nicht gesichert: Kundengespräche (Daten anderer Menschen gehören nicht in die Cloud), Finanzen (Bankdaten), Steuer-Tresor, Kopien der Code-Werkstatt.
 
 Ziel: OneDrive\\Watson-Sicherungen\\Watson-Sicherung_JJJJ-MM-TT_HHMM.zip – die letzten 14 bleiben.
 """
@@ -29,7 +29,8 @@ SECRET_KEYS = ("api_key", "n8n_api_key", "google_client_secret")
 
 SKIP_DIRS = {".venv", "mcp-pakete", ".webview", "browser-profil", "__pycache__", ".playwright-mcp", "node_modules",
              "ffmpeg", "code-sicherungen", "video_eingang",
-             "kundengespraeche", "arbeit", "papierkorb"}   # ffmpeg = Video-Werkzeug (groß, wird bei Bedarf neu geladen)
+             "kundengespraeche", "arbeit", "papierkorb",
+             "steuer-tresor"}   # ffmpeg = Video-Werkzeug (groß, wird bei Bedarf neu geladen)
 SKIP_FILES = {"einstellungen.json", "watson.db", "watson.db-wal", "watson.db-shm",
               "finanzen.dat", "finanzen.tmp", "finanzen-bauplan.json",                  # Bankdaten bleiben auf diesem Laptop, nie in die Cloud
               "handy_sitzungen.json", "handy_passkeys.json"}   # abgemeldete Handys dürfen nicht durch eine Sicherung zurückkommen
